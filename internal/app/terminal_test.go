@@ -59,8 +59,8 @@ func TestTerminalSessionSharedWithPreviewAndMesh(t *testing.T) {
 		t.Fatal("preview did not apply geometry already observed by the parent")
 	}
 	m.disposePreview()
-	m.chart = widget.New(nil, 10, 10, widget.WithTerminalSession(m.terminal))
-	m.clearChart()
+	m.widget = widget.New(nil, 10, 10, widget.WithTerminalSession(m.terminal))
+	m.clearWidget()
 	m.Update(uv.CellSizeEvent{Width: 12, Height: 24})
 	if w, h := m.cellPixelSize(); w != 12 || h != 24 {
 		t.Fatal("closing a consumer closed the shared session")

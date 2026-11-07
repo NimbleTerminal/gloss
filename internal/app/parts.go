@@ -27,7 +27,7 @@ type partsResult struct {
 // pickingParts says whether the part list is open over a mesh.
 
 // hasParts says whether the mesh on screen is made of parts to choose among.
-func (m *Model) hasParts() bool { return m.chart != nil && len(m.parts) > 1 && m.assemble != nil }
+func (m *Model) hasParts() bool { return m.widget != nil && len(m.parts) > 1 && m.assemble != nil }
 
 // partShown says whether part i is on screen.
 func (m *Model) partShown(i int) bool {
@@ -113,7 +113,7 @@ func (m *Model) showParts(shown []bool, focus bool) tea.Cmd {
 }
 
 func (m *Model) assembled(r partsResult) tea.Cmd {
-	if r.generation != m.generation || m.chart == nil {
+	if r.generation != m.generation || m.widget == nil {
 		return nil
 	}
 	if r.err != nil {
@@ -122,19 +122,19 @@ func (m *Model) assembled(r partsResult) tea.Cmd {
 	}
 	m.partsShown, m.triangles, m.mesh = r.shown, r.mesh.Triangles(), r.mesh
 	if m.tint != nil {
-		// Painted before the chart sees it, so that one frame shows both.
+		// Painted before the widget sees it, so that one frame shows both.
 		r.mesh.Recolor(*m.tint, m.tintAll)
 	}
-	// The chart draws only through the commands it returns: every one must
+	// The widget draws only through the commands it returns: every one must
 	// reach the runtime, or it waits for a frame that never comes.
 	shown := m.setMesh(r.mesh)
 	if !r.focus {
 		return shown
 	}
 	// The part fills the picture, seen from where the camera was.
-	camera := m.chart.Camera()
+	camera := m.widget.Camera()
 	fit := document.View{Alpha: camera.Alpha, Beta: camera.Beta, Projection: camera.Projection}.CameraFor(r.mesh, m.frameAspect())
-	return tea.Batch(shown, m.chart.SetCamera(fit))
+	return tea.Batch(shown, m.widget.SetCamera(fit))
 }
 
 // partsView lists the parts in a box no taller than h rows, the cursor
@@ -173,15 +173,15 @@ func (m *Model) partsView(w, h int) string {
 // there too while it still stands at home: a mesh may have come before
 // the terminal said its size.
 func (m *Model) refit() tea.Cmd {
-	if m.chart == nil || m.mesh == nil || m.homeView == nil {
+	if m.widget == nil || m.mesh == nil || m.homeView == nil {
 		return nil
 	}
-	atHome := m.chart.Camera() == m.home
+	atHome := m.widget.Camera() == m.home
 	m.home = m.homeView.CameraFor(m.mesh, m.frameAspect())
 	if !atHome {
 		return nil
 	}
-	return m.chart.SetCamera(m.home)
+	return m.widget.SetCamera(m.home)
 }
 
 // frameAspect is the mesh picture's width over its height in pixels:
@@ -204,8 +204,8 @@ func (m *Model) frameAspect() float64 {
 func (m *Model) meshFrame(content string, w int) string {
 	lines := append([]string{""}, strings.Split(content, "\n")...)
 	lines = append(lines, "")
-	title := " " + m.chart.Camera().Projection.String()
-	if err := m.chart.Err(); err != nil {
+	title := " " + m.widget.Camera().Projection.String()
+	if err := m.widget.Err(); err != nil {
 		title += " · " + safe(err.Error())
 	}
 	pad := func(line string) string {

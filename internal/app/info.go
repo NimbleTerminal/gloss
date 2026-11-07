@@ -80,8 +80,8 @@ func (m *Model) terminalFields() []document.Field {
 	if meshes == "" {
 		meshes = i18n.T("app.info.webgpu", "WebGPU, or software without it")
 	}
-	if m.chart != nil {
-		meshes = m.chart.RenderMode().String()
+	if m.widget != nil {
+		meshes = m.widget.RenderMode().String()
 	}
 	program := os.Getenv("TERM_PROGRAM")
 	if program != "" {

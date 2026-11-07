@@ -25,7 +25,7 @@ func painted(t *testing.T) *Model {
 	m := viewing(t, Options{Files: []string{"part.stl"}, Render3D: "software"}, "")
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	send(m, document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
-	if m.chart == nil || m.mesh == nil {
+	if m.widget == nil || m.mesh == nil {
 		t.Fatal("no mesh on screen")
 	}
 	return m
@@ -218,7 +218,7 @@ func click(m *Model, x, y int) {
 func TestColorPickerTakesTheMouse(t *testing.T) {
 	m := painted(t)
 	defer m.Close()
-	camera := m.chart.Camera()
+	camera := m.widget.Camera()
 	send(m, press("C"))
 	m.View() // The box says where it sits as it is drawn.
 	p := m.colorPicker
@@ -231,8 +231,8 @@ func TestColorPickerTakesTheMouse(t *testing.T) {
 	if want := palettes[0].swatches[1]; shade(m) != want || !m.pickingColor() {
 		t.Fatalf("swatch click: color=%v want %v picking=%v", shade(m), want, m.pickingColor())
 	}
-	if m.chart.Camera() != camera {
-		t.Fatalf("a click on the picker moved the mesh: %+v", m.chart.Camera())
+	if m.widget.Camera() != camera {
+		t.Fatalf("a click on the picker moved the mesh: %+v", m.widget.Camera())
 	}
 	// The gap between swatches is nothing.
 	x, y = at(p, 1*swatchCells+swatchCells-1, p.rows.body+1)
@@ -313,7 +313,7 @@ func colored3MF(t *testing.T) *Model {
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	res.Generation = m.generation
 	send(m, res)
-	if m.chart == nil || m.mesh == nil || !m.mesh.HasColors() {
+	if m.widget == nil || m.mesh == nil || !m.mesh.HasColors() {
 		t.Fatal("no colored mesh on screen")
 	}
 	return m
@@ -356,7 +356,7 @@ func TestColoredModelCanBeRecoloredAndReset(t *testing.T) {
 
 func renderedBackdrop(t *testing.T, m *Model) color.RGBA {
 	t.Helper()
-	img, _, err := m.chart.Snapshot(16, 16)
+	img, _, err := m.widget.Snapshot(16, 16)
 	if err != nil {
 		t.Fatal(err)
 	}

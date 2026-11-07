@@ -244,18 +244,18 @@ func TestEitherCaseOfOOpensTheBrowser(t *testing.T) {
 
 func TestProjectionMovesToFive(t *testing.T) {
 	m := viewing(t, Options{Files: []string{filepath.Join(folder(t), "alpha.png")}}, "stl")
-	m.chart = widget.New(nil, 100, 28, widget.WithRenderMode(nt3d.Software))
-	before := m.chart.Camera().Projection
+	m.widget = widget.New(nil, 100, 28, widget.WithRenderMode(nt3d.Software))
+	before := m.widget.Camera().Projection
 	send(m, press("5"))
-	if m.chart.Camera().Projection == before {
+	if m.widget.Camera().Projection == before {
 		t.Fatal("5 did not change the projection")
 	}
 	send(m, press("5"))
-	if m.chart.Camera().Projection != before {
+	if m.widget.Camera().Projection != before {
 		t.Fatal("5 did not change the projection back")
 	}
 	send(m, press("o"))
-	if m.opener == nil || m.chart.Camera().Projection != before {
+	if m.opener == nil || m.widget.Camera().Projection != before {
 		t.Fatal("o must open the browser and leave the projection alone")
 	}
 }

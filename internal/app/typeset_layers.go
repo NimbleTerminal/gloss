@@ -37,7 +37,7 @@ func (m *Model) syncTypesetLayers() tea.Cmd {
 	l := m.typesetLayers
 	return tea.Batch(
 		l.SetTerminal(m.kitty, cw, ch),
-		l.SetVisible(m.markdown == nil),
+		l.SetVisible(m.showingTypesetPage()),
 		m.typesetLayers.SetSize(max(1, m.width), max(1, m.bodyHeight())),
 		m.typesetLayers.SetBackground(m.pictureBackground()),
 	)

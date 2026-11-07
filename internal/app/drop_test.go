@@ -209,15 +209,15 @@ func TestDropLeavesTheCameraAlone(t *testing.T) {
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
 	m.kind = "stl"
-	m.chart = widget.New(nil, 80, 28, widget.WithRenderMode(nt3d.Software))
-	camera := m.chart.Camera()
+	m.widget = widget.New(nil, 80, 28, widget.WithRenderMode(nt3d.Software))
+	camera := m.widget.Camera()
 	camera.Beta += 30
-	m.chart.SetCamera(camera)
+	m.widget.SetCamera(camera)
 	_, cmd := m.Update(tea.PasteMsg{Content: samples + "shapes.svg " + samples + "readme.md"})
 	if cmd == nil {
 		t.Fatal("drop was ignored")
 	}
-	if m.chart == nil || m.chart.Camera() != camera {
+	if m.widget == nil || m.widget.Camera() != camera {
 		t.Fatal("a pending drop moved the camera")
 	}
 	m.Update(cmd())

@@ -100,7 +100,7 @@ func (m *Model) typesetPagePoint(x, y int, clamp bool) (image.Point, bool) {
 // typesetSelectMouse follows a left drag over the typeset page. It says
 // whether the message was the page's, so that nothing else answers it.
 func (m *Model) typesetSelectMouse(msg tea.Msg) (tea.Cmd, bool) {
-	if m.typeset == nil || m.markdown != nil || m.help || m.screen != screenDocument || m.layer != layerNone || m.isPreview {
+	if !m.showingTypesetPage() || m.help || m.screen != screenDocument || m.layer != layerNone || m.isPreview {
 		return nil, false
 	}
 	switch v := msg.(type) {

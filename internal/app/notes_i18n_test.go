@@ -140,7 +140,7 @@ func TestMeshKeysFitInChinese(t *testing.T) {
 	m := New(Options{Files: []string{"model.stl"}, Render: "glyph"})
 	t.Cleanup(func() { m.Close() })
 	m.width, m.height = 80, 30
-	m.chart = widget.New(nil, 80, 28, widget.WithRenderMode(nt3d.Software))
+	m.widget = widget.New(nil, 80, 28, widget.WithRenderMode(nt3d.Software))
 	lines := strings.Split(m.meshFrame("x", 80), "\n")
 	footer := lines[len(lines)-1]
 	if !strings.Contains(footer, "拖动 环绕") || !strings.HasSuffix(strings.TrimRight(footer, " "), "f 适应") {

@@ -257,7 +257,7 @@ func (m *Model) typesetHoverMouse(msg tea.Msg) tea.Cmd {
 	var marks []document.TypesetMark
 	switch v := msg.(type) {
 	case tea.MouseMotionMsg:
-		if v.Button == tea.MouseNone && m.layer == layerNone && !m.help && !m.isPreview && m.markdown == nil {
+		if v.Button == tea.MouseNone && m.layer == layerNone && !m.help && !m.isPreview && m.showingTypesetPage() {
 			if i := m.typesetItemIndex(v.X, v.Y); i >= 0 && m.typesetItems[i].Kind == document.TypesetLinkItem {
 				marks = m.typesetItems[i].Marks
 			}
@@ -306,7 +306,7 @@ func (m *Model) jumpFootnote(target string) tea.Cmd {
 // pageFragment says address names a place on the HTML page shown as its
 // CSS lays it out, "#" and an element's id.
 func (m *Model) pageFragment(address string) bool {
-	return m.kind == "html" && m.typeset != nil && m.markdown == nil && len(address) > 1 && address[0] == '#'
+	return m.kind == "html" && m.showingTypesetPage() && len(address) > 1 && address[0] == '#'
 }
 
 // goToFragment scrolls the HTML page to the element its fragment names;

@@ -14,7 +14,7 @@ type lineInput struct{ draft []rune }
 // typesetLined says the typeset page on show is a document whose blocks are
 // its lines, which the loader numbers and goes to.
 func (m *Model) typesetLined() bool {
-	return m.typeset != nil && m.markdown == nil && m.typesetShown != nil && m.typesetShown.Lines > 0
+	return m.showingTypesetPage() && m.typesetShown != nil && m.typesetShown.Lines > 0
 }
 
 // lineKey gives the text and typeset views their line keys: # shows file
@@ -23,7 +23,7 @@ func (m *Model) typesetLined() bool {
 // source view has both. # arms the numbers even so, for the next view that
 // has lines.
 func (m *Model) lineKey(k string) (tea.Cmd, bool) {
-	typeset := m.typeset != nil && m.markdown == nil
+	typeset := m.showingTypesetPage()
 	if m.markdown == nil && !typeset {
 		return nil, false
 	}

@@ -208,7 +208,7 @@ func (m *Model) viewPicture() (pictureItem, bool) {
 	if m.loading || m.err != nil || m.kind == "" || len(m.opts.Files) == 0 {
 		return pictureItem{}, false
 	}
-	if m.markdown != nil || m.typeset != nil || m.sheet != nil || m.chart != nil {
+	if m.markdown != nil || m.typeset != nil || m.sheet != nil || m.widget != nil {
 		return pictureItem{}, false
 	}
 	file := m.opts.Files[m.index]

@@ -80,12 +80,12 @@ func (m *Model) export() tea.Cmd {
 		save = func(name string, data []byte) (string, error) { return saveFile(".", name, data) }
 	}
 	view := document.Result{CPU: m.exportOnCPU()}
-	if m.chart != nil {
-		camera := m.chart.Camera()
+	if m.widget != nil {
+		camera := m.widget.Camera()
 		view.Camera = &camera
 	}
 	at := m.mapExportView()
-	if m.typeset != nil && m.markdown == nil {
+	if m.showingTypesetPage() {
 		frame = m.typesetExportFrame()
 	}
 	if m.animation != nil {

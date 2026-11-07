@@ -55,7 +55,7 @@ func (m *Model) View() tea.View {
 		// the last row is erased on the way out. The prompt lands there.
 		content, mouse = body+"\n"+bar+"\n", tea.MouseModeNone
 	}
-	if m.height < 3 || (m.screen == screenDocument && m.chart != nil && m.height < 5) {
+	if m.height < 3 || (m.screen == screenDocument && m.widget != nil && m.height < 5) {
 		content = ansi.Truncate(i18n.T("app.enlarge", "gloss: enlarge terminal"), w, "")
 	}
 	v := tea.NewView(content)
@@ -102,8 +102,8 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 	case m.mapView != nil:
 		// Drags pan it and the wheel zooms.
 		body, mouse, plain = m.mapView.View().Content, tea.MouseModeCellMotion, false
-	case m.chart != nil:
-		v := m.chart.View()
+	case m.widget != nil:
+		v := m.widget.View()
 		body, mouse, plain = m.meshFrame(v.Content, w), v.MouseMode, false
 		// Kitty's grid already fills the widget's viewport. Measuring its
 		// placeholder graphemes again to pad the same rectangle is expensive
@@ -221,7 +221,7 @@ func (m *Model) layered(body string, w, h int) string {
 	case layerInfo:
 		// The mesh view keeps its own title on the first row.
 		top := 0
-		if m.chart != nil {
+		if m.widget != nil {
 			top = 1
 		}
 		return overlay(body, m.infoBox(w, h-top), w, top)
@@ -389,7 +389,7 @@ func (m *Model) detail(w, h int) string {
 	case m.mapFile != nil:
 		n := len(m.mapFile.Data.Features)
 		detail = strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.features", "%s feature", "%s features", n), n) + " · " + i18n.Tf("app.status.zoom", "zoom %d", m.mapView.Zoom())
-	case m.chart != nil:
+	case m.widget != nil:
 		detail = strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.triangles", "%s triangle", "%s triangles", m.triangles), m.triangles)
 		if m.triangles == 0 && m.points > 0 {
 			detail = strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.points", "%s point", "%s points", m.points), m.points)
@@ -403,7 +403,7 @@ func (m *Model) detail(w, h int) string {
 		if m.bg != nil {
 			detail += " · " + i18n.Tf("app.status.background", "background #%02x%02x%02x", m.bg.R, m.bg.G, m.bg.B)
 		}
-	case m.typeset != nil && m.markdown == nil:
+	case m.showingTypesetPage():
 		format := map[string]string{"markdown": "Markdown", "json": "JSON", "html": "HTML"}[m.kind]
 		if m.kind == "text" {
 			format = i18n.T("app.status.textFormat", "Text")
@@ -529,7 +529,7 @@ func (m *Model) hints() string {
 	}
 	keys := keyRow{quitKey(), helpKey(), menuKey(), filesKey(), i18n.T("app.keys.pages", "n/p pages"), zoomKey(), exportKey(), infoKey()}
 	switch {
-	case m.typeset != nil && m.markdown == nil:
+	case m.showingTypesetPage():
 		keys = keyRow{quitKey(), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), i18n.T("app.keys.screen", "Space/b screen"), zoomKey(), i18n.T("app.keys.fitWidth", "f fit width"), i18n.T("app.keys.source", "s source"), i18n.T("app.keys.text", "t text"), exportKey()}
 		if m.kind == "html" {
 			// Its source is its text: s and t both go there.
@@ -592,7 +592,7 @@ func (m *Model) hints() string {
 			keys = append(keys, i18n.T("app.keys.findPlace", "/ find a place"))
 		}
 		keys = append(keys, helpKey(), menuKey(), filesKey(), exportKey(), infoKey())
-	case m.chart != nil && m.mesh != nil:
+	case m.widget != nil && m.mesh != nil:
 		keys = keyRow{quitKey(), helpKey(), menuKey(), filesKey(), exportKey(), infoKey(), i18n.T("app.keys.color", "C color"), i18n.T("app.keys.background", "B bg-color")}
 		if m.hasParts() {
 			keys = append(keys, i18n.T("app.keys.parts", "c parts"))

@@ -40,7 +40,7 @@ type Options struct {
 	// remove, never overwrites another, and is not the user's document. Nil
 	// where there is no such folder.
 	Scratch                func(name string, data []byte) (string, error)
-	STLCamera              *nt3d.Camera    // Optional initial/reset view for an embedded gallery.
+	Camera                 *nt3d.Camera    // Optional initial/reset view for an embedded gallery.
 	Views                  []document.View // Views of a mesh asked for: the first is where the viewer starts.
 	Times                  []time.Duration // Moments of a video asked for: an export draws them, the viewer starts at the first.
 	FrameCount             int             // Frames of a video to export, spread through it.
@@ -104,70 +104,74 @@ type Options struct {
 	MarkdownBase      string // Base directory for piped Markdown assets.
 }
 
-// meshState is what the model keeps for a mesh on a chart: the chart itself,
-// the parts and paint chosen for it, and the camera it starts from. It is
-// embedded in Model, so its fields read as the model's own.
+// meshState is what the model keeps for a mesh on a 3D widget: the widget
+// itself, the parts and paint chosen for it, and the camera it starts from. It
+// is embedded in Model, so its fields read as the model's own.
 type meshState struct {
-	chart       *widget.Model
-	video       *ntvideo.Model  // A video being played; its first frame stands in elsewhere.
-	videoInfo   *document.Video // The file it plays, as the loader found it.
-	mapView     *ntmaps.Model   // A GeoJSON or GPX file's map.
-	mapFile     *document.Map   // What it shows, as the loader read it.
-	placeInput  *placeInput     // The find-a-place prompt, while it is open.
+	widget      *widget.Model
 	triangles   int
 	points      int             // A point cloud's, which has no triangles.
 	parts       []document.Part // What a 3MF build places, when a mesh is made of parts.
 	assemble    func([]bool) (*document.Mesh, error)
-	partsShown  []bool // Which parts are on the chart; nil for all.
+	partsShown  []bool // Which parts are on the widget; nil for all.
 	partPicker  *partPicker
-	mesh        *document.Mesh // The mesh on the chart.
+	mesh        *document.Mesh // The mesh on the widget.
 	tint        *color.RGBA    // Paint given to the mesh, if any.
 	bg          *color.RGBA    // Background chosen behind the mesh, if any.
 	tintAll     bool           // On every face, not only the plain ones.
 	colorPicker *colorPicker
 	savedCamera *nt3d.Camera
-	// Where a video was when the menu set it aside, to go back to.
-	savedVideoAt time.Duration
-	home         nt3d.Camera    // Where the camera starts, and returns on reset.
-	homeView     *document.View // The view the home is fitted from, when it is a fit.
+	home        nt3d.Camera    // Where the camera starts, and returns on reset.
+	homeView    *document.View // The view the home is fitted from, when it is a fit.
 }
 
-// textState is what the model keeps for a Markdown or sheet document, and the
-// view to return to when a fetched file closes.
-type textState struct {
-	typesetLinks       []document.TypesetLink
-	typesetSelect      *document.TypesetSelection // The text selected, or being selected, on the typeset page.
-	typesetSelectShown *document.TypesetSelection // The selection the shown picture highlights.
-	typesetSelected    string                     // The shown selection's text.
-	typesetDragging    bool                       // A left button is down on the typeset page.
-	typesetDragFrom    image.Point                // Where it went down, on the page.
-	pressedLink        string
-	hoverLinkPoint     image.Point
-	hoverLinkActive    bool
-	linkPoint          image.Point
-	typesetPlayback    *ntanimation.Composite
-	typesetLayers      *playback.Layers
-	typesetPaused      bool
-	typesetPending     *document.Result // A page view whose overlays wait for the view to settle.
-	typesetSettle      uint64
-	search             *textSearch
-	searchWorker       *searchWorker
-	markdown           *markdownView
-	typeset            *document.Markdown
-	typesetWidth       int
-	typesetRevision    uint64
-	typesetActive      uint64
-	typesetWaitSize    bool
-	typesetCancel      context.CancelFunc
-	// The document being loaded, and what ends its loads when the pager
-	// leaves it: another file, a reload, or closing.
-	document                string
-	documentCtx             context.Context
-	documentCancel          context.CancelFunc
+// videoState is what the model keeps for a video player.
+type videoState struct {
+	video     *ntvideo.Model  // A video being played; its first frame stands in elsewhere.
+	videoInfo *document.Video // The file it plays, as the loader found it.
+	// Where a video was when the menu set it aside, to go back to.
+	savedVideoAt time.Duration
+}
+
+// mapState is what the model keeps for a map view and its place lookup prompt.
+type mapState struct {
+	mapView    *ntmaps.Model // A GeoJSON, GPX, or PMTiles file's map.
+	mapFile    *document.Map // What it shows, as the loader read it.
+	placeInput *placeInput   // The find-a-place prompt, while it is open.
+}
+
+// typesetState is what the model keeps for a typeset or HTML graphical page:
+// its viewport, selection, item focus, link hover, go-to-line, and lay-ahead
+// state, and whether the graphical page or its source/search text view is shown.
+type typesetState struct {
+	typeset                 *document.Markdown
+	typesetMode             typesetMode
+	typesetWidth            int
+	typesetRevision         uint64
+	typesetActive           uint64
+	typesetWaitSize         bool
+	typesetCancel           context.CancelFunc
 	typesetTop, typesetLeft int
+	typesetChunk            int
 	typesetEnd              bool
-	lineNumbers             bool                   // Show file line numbers, where the view's rows are file lines.
-	lineInput               *lineInput             // The go-to-line prompt, while it is open.
+	typesetShown            *document.TypesetViewport
+	typesetTheme            string
+	typesetFont             string
+	typesetLinks            []document.TypesetLink
+	typesetSelect           *document.TypesetSelection // The text selected, or being selected, on the typeset page.
+	typesetSelectShown      *document.TypesetSelection // The selection the shown picture highlights.
+	typesetSelected         string                     // The shown selection's text.
+	typesetDragging         bool                       // A left button is down on the typeset page.
+	typesetDragFrom         image.Point                // Where it went down, on the page.
+	pressedLink             string
+	hoverLinkPoint          image.Point
+	hoverLinkActive         bool
+	linkPoint               image.Point
+	typesetPlayback         *ntanimation.Composite
+	typesetLayers           *playback.Layers
+	typesetPaused           bool
+	typesetPending          *document.Result // A page view whose overlays wait for the view to settle.
+	typesetSettle           uint64
 	typesetGoLine           int                    // A line the typeset page is asked to put at the top, until it answers.
 	typesetGoLink           string                 // A document-local footnote target awaiting layout.
 	typesetGoTop            int                    // A page top to reveal the focused item at, until it answers; -1 for none.
@@ -180,14 +184,26 @@ type textState struct {
 	typesetHoverShown       []document.TypesetMark // The text the shown picture tints.
 	typesetTabPending       int                    // A Tab step to take again on the next page view, which lays more.
 	typesetAhead            bool                   // Ask the next page view to lay on to the next item.
-	chopLines               bool                   // Cut long lines at the right edge instead of wrapping them.
-	typesetShown            *document.TypesetViewport
-	typesetTheme            string
-	typesetFont             string
-	savedMarkdown           *markdownView
-	sheet                   *sheetView
-	savedSheet              *sheetView // The cell to return to when a fetched file closes.
-	savedFocus              int        // 1 + the Markdown item to focus again when the document comes back; 0 for none.
+}
+
+// textState is what the model keeps for a Markdown or sheet document, and the
+// view to return to when a fetched file closes.
+type textState struct {
+	search       *textSearch
+	searchWorker *searchWorker
+	markdown     *markdownView
+	// The document being loaded, and what ends its loads when the pager
+	// leaves it: another file, a reload, or closing.
+	document       string
+	documentCtx    context.Context
+	documentCancel context.CancelFunc
+	lineNumbers    bool          // Show file line numbers, where the view's rows are file lines.
+	lineInput      *lineInput    // The go-to-line prompt, while it is open.
+	chopLines      bool          // Cut long lines at the right edge instead of wrapping them.
+	savedMarkdown  *markdownView
+	sheet          *sheetView
+	savedSheet     *sheetView // The cell to return to when a fetched file closes.
+	savedFocus     int        // 1 + the Markdown item to focus again when the document comes back; 0 for none.
 }
 
 // browserState is what the file browser remembers between visits.
@@ -211,6 +227,9 @@ type Model struct {
 	openWithPicker    *openWithPicker
 	openWithOperation int
 	meshState
+	videoState
+	mapState
+	typesetState
 	textState
 	helpOffset int // Rows the help page is scrolled, where it is taller than the screen.
 	browserState
@@ -240,7 +259,6 @@ type Model struct {
 	playback                 *playback.Controller
 	still                    *stillPicture
 	zoom                     int
-	typesetChunk             int
 	panX, panY               float64
 	screen                   screen // What fills the body.
 	layer                    layer  // What floats over a document.
@@ -327,8 +345,8 @@ func (m *Model) Close() error {
 	if m.preview != nil {
 		_ = m.preview.Close()
 	}
-	if m.chart != nil {
-		_ = m.chart.Close()
+	if m.widget != nil {
+		_ = m.widget.Close()
 	}
 	if m.video != nil {
 		_ = m.video.Release()
@@ -380,8 +398,8 @@ func (m *Model) quit() tea.Cmd {
 		markdownCleanup = m.markdown.keep(m.keepOnMainScreen)
 	}
 	var keepMesh tea.Cmd
-	if m.chart != nil {
-		keepMesh = m.chart.Keep()
+	if m.widget != nil {
+		keepMesh = m.widget.Keep()
 	}
 	if m.video != nil {
 		m.video.Pause()
@@ -513,14 +531,14 @@ func (m *Model) showRestoring(i int, restore func()) tea.Cmd {
 
 // Close releases renderer resources; Kitty images must also be explicitly
 // deleted while the terminal is still running.
-func (m *Model) clearChart() tea.Cmd {
-	if m.chart == nil {
+func (m *Model) clearWidget() tea.Cmd {
+	if m.widget == nil {
 		return nil
 	}
-	chart := m.chart
-	m.chart = nil
-	cleanup := chart.Dispose()
-	_ = chart.Close()
+	w := m.widget
+	m.widget = nil
+	cleanup := w.Dispose()
+	_ = w.Close()
 	return cleanup
 }
 
@@ -530,7 +548,7 @@ func (m *Model) clearGraphics() tea.Cmd {
 	m.typesetChunk = 0
 	m.typesetGoLine, m.lineInput = 0, nil
 	m.typesetGoLink, m.typesetGoTop = "", -1
-	m.typeset = nil
+	m.typeset, m.typesetMode = nil, typesetPage
 	m.typesetLinks = nil
 	m.clearTypesetFocus()
 	m.typesetItems, m.typesetDone, m.typesetFocusShown = nil, false, nil
@@ -548,10 +566,11 @@ func (m *Model) clearGraphics() tea.Cmd {
 		// A new file, a reload or a drop leaves no menu holding the mouse.
 		m.closeLayer()
 	}
-	return tea.Batch(stopped, m.clearStandalone(), m.clearStill(), m.clearFontPicker(), overlayCleanup, m.clearQR(), m.clearChart(), m.clearVideo(), m.clearMap(), m.clearMarkdown())
+	return tea.Batch(stopped, m.clearStandalone(), m.clearStill(), m.clearFontPicker(), overlayCleanup, m.clearQR(), m.clearWidget(), m.clearVideo(), m.clearMap(), m.clearMarkdown())
 }
 
 func (m *Model) clearMarkdown() tea.Cmd {
+	m.typesetMode = typesetPage
 	if m.markdown == nil {
 		return nil
 	}
@@ -779,13 +798,13 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			cmd = tea.Batch(cmd, m.load(false))
 		}
 		if m.typeset != nil {
-			if m.markdown == nil {
+			if m.showingTypesetPage() {
 				cmd = tea.Sequence(cmd, m.refreshImage())
 			}
 			cmd = tea.Batch(cmd, m.queueTypesetReflow())
 		}
-		if m.chart != nil {
-			return tea.Batch(cmd, m.chart.SetSize(m.width, m.meshHeight()), m.refit())
+		if m.widget != nil {
+			return tea.Batch(cmd, m.widget.SetSize(m.width, m.meshHeight()), m.refit())
 		}
 		if m.mapView != nil {
 			return tea.Batch(cmd, m.mapView.SetSize(m.width, m.bodyHeight()))
@@ -854,7 +873,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 	case tea.MouseWheelMsg:
-		if m.typeset != nil && m.markdown == nil && !m.help && m.screen == screenDocument {
+		if m.showingTypesetPage() && !m.help && m.screen == screenDocument {
 			// Scrolling gives up a Tab still waiting for more of the page,
 			// as a key does.
 			m.typesetTabPending, m.typesetAhead = 0, false
@@ -927,7 +946,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	cmds = append(cmds, picCmd)
 	if nw, nh := m.cellPixelSize(); (cw != nw || ch != nh) && m.typeset != nil {
 		cmds = append(cmds, m.queueTypesetReflow())
-		if m.markdown == nil {
+		if m.showingTypesetPage() {
 			cmds = append(cmds, m.refreshImage())
 		}
 	}
@@ -938,17 +957,17 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		cmds = append(cmds, m.markdown.setKitty(m.kitty))
 	}
 	_, mouseMessage := msg.(tea.MouseMsg)
-	if m.chart != nil && !((m.help || m.listing()) && mouseMessage) {
-		before := m.chart.Camera()
-		_, cmd := m.chart.Update(meshMessage(msg))
+	if m.widget != nil && !((m.help || m.listing()) && mouseMessage) {
+		before := m.widget.Camera()
+		_, cmd := m.widget.Update(meshMessage(msg))
 		cmds = append(cmds, cmd)
 		// The mesh widget orbits the camera toward horizontal drags. In a model
 		// viewer, drag the object instead. Preserve picking, pan, and keys.
 		if motion, ok := msg.(tea.MouseMotionMsg); ok && motion.Mod&tea.ModShift == 0 {
-			after := m.chart.Camera()
+			after := m.widget.Camera()
 			if after.Beta != before.Beta {
 				after.Beta = 2*before.Beta - after.Beta
-				cmds = append(cmds, m.chart.SetCamera(after))
+				cmds = append(cmds, m.widget.SetCamera(after))
 			}
 		}
 	}
@@ -977,9 +996,9 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 		animationCleanup = tea.Batch(animationCleanup, m.clearStill())
 	}
 
-	cleanup := tea.Batch(animationCleanup, m.clearQR(), m.clearMarkdown(), m.clearChart(), m.clearMap())
+	cleanup := tea.Batch(animationCleanup, m.clearQR(), m.clearMarkdown(), m.clearWidget(), m.clearMap(), m.clearVideo())
 	m.sheet = nil
-	m.typeset, m.typesetWidth = v.Typeset, v.TypesetWidth
+	m.typeset, m.typesetMode, m.typesetWidth = v.Typeset, typesetPage, v.TypesetWidth
 	overlays := m.acceptTypesetView(v)
 	if m.typeset != nil && m.savedFocus > 0 {
 		if i := m.savedFocus - 1; i < len(m.typesetItems) {
@@ -1031,7 +1050,7 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 	return tea.Sequence(cleanup, tea.Batch(m.refreshImage(), overlays), m.queueTypesetReflow())
 }
 
-// showMesh puts a loaded mesh on a new chart, at the camera it starts from.
+// showMesh puts a loaded mesh on a new 3D widget, at the camera it starts from.
 func (m *Model) showMesh(v document.Result, cleanup tea.Cmd) tea.Cmd {
 	mode := nt3d.WebGPU
 	switch m.opts.Render3D {
@@ -1045,7 +1064,7 @@ func (m *Model) showMesh(v document.Result, cleanup tea.Cmd) tea.Cmd {
 		m.err = err
 		return cleanup
 	}
-	m.chart = widget.New(scene, m.width, m.meshHeight(),
+	m.widget = widget.New(scene, m.width, m.meshHeight(),
 		widget.WithTerminalSession(m.terminal),
 		widget.WithKittyMedium(ntpicture.KittyMediumSharedMemory),
 		widget.WithGPUFailure(widget.FallBackOnGPUFailure),
@@ -1063,26 +1082,26 @@ func (m *Model) showMesh(v document.Result, cleanup tea.Cmd) tea.Cmd {
 	switch {
 	case len(m.opts.Views) > 0:
 		m.homeView = &m.opts.Views[0]
-	case m.opts.STLCamera != nil:
+	case m.opts.Camera != nil:
 		m.homeView = nil
 	}
-	if m.opts.STLCamera != nil {
-		m.home = *m.opts.STLCamera
+	if m.opts.Camera != nil {
+		m.home = *m.opts.Camera
 	}
 	if m.homeView != nil {
 		m.home = m.homeView.CameraFor(v.Mesh, m.frameAspect())
 	}
 	if m.savedCamera != nil {
-		setup = append(setup, m.chart.SetCamera(*m.savedCamera))
+		setup = append(setup, m.widget.SetCamera(*m.savedCamera))
 		m.savedCamera = nil
 	} else {
-		setup = append(setup, m.chart.SetCamera(m.home))
+		setup = append(setup, m.widget.SetCamera(m.home))
 	}
-	// Apply a capability already established before this chart existed.
-	_, applied := m.chart.Update(struct{}{})
+	// Apply a capability already established before this widget existed.
+	_, applied := m.widget.Update(struct{}{})
 	setup = append(setup, applied)
-	m.triangles, m.points, m.err = v.Mesh.Triangles(), v.Mesh.Points(), m.chart.Err()
-	return tea.Sequence(cleanup, tea.Batch(setup...), m.chart.Init())
+	m.triangles, m.points, m.err = v.Mesh.Triangles(), v.Mesh.Points(), m.widget.Err()
+	return tea.Sequence(cleanup, tea.Batch(setup...), m.widget.Init())
 }
 
 func (m *Model) refreshImage() tea.Cmd {

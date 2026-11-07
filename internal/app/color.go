@@ -103,19 +103,19 @@ func (m *Model) background() color.RGBA {
 // setBackground puts the color behind the mesh.
 func (m *Model) setBackground(c color.RGBA) tea.Cmd {
 	m.bg = &c
-	if m.chart == nil {
+	if m.widget == nil {
 		return nil
 	}
-	return m.chart.SetBackground(c)
+	return m.widget.SetBackground(c)
 }
 
 // resetBackground puts the default color back behind the mesh.
 func (m *Model) resetBackground() tea.Cmd {
 	m.bg = nil
-	if m.chart == nil {
+	if m.widget == nil {
 		return nil
 	}
-	return m.chart.SetBackground(meshBackground)
+	return m.widget.SetBackground(meshBackground)
 }
 
 // Backdrop is the palette for the background: darks and lights that let a
@@ -160,7 +160,7 @@ func (p *colorPicker) hexString() string { return fmt.Sprintf("#%02x%02x%02x", p
 
 // paint gives the mesh the color, on the faces the scope says.
 func (m *Model) paint(c color.RGBA, all bool) tea.Cmd {
-	if m.mesh == nil || m.chart == nil {
+	if m.mesh == nil || m.widget == nil {
 		return nil
 	}
 	m.tint, m.tintAll = &c, all
@@ -171,7 +171,7 @@ func (m *Model) paint(c color.RGBA, all bool) tea.Cmd {
 
 // unpaint puts the file's own colors back.
 func (m *Model) unpaint() tea.Cmd {
-	if m.mesh == nil || m.chart == nil {
+	if m.mesh == nil || m.widget == nil {
 		return nil
 	}
 	m.tint, m.tintAll = nil, false

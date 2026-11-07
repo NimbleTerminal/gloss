@@ -33,7 +33,7 @@ func kittyMeshModel(tb testing.TB, cols, rows int) *Model {
 	tb.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	drainAnimation(tb, m, m.load(false))
-	if m.chart == nil || !m.meshKitty() {
+	if m.widget == nil || !m.meshKitty() {
 		tb.Fatal("no Kitty mesh")
 	}
 	return m
@@ -52,7 +52,7 @@ func TestMeshBodyIsUnframed(t *testing.T) {
 	for _, size := range [][2]int{{200, 52}, {80, 24}, {40, 12}} {
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
 		w, h := m.width, m.bodyHeight()
-		grid := m.meshFrame(m.chart.View().Content, w)
+		grid := m.meshFrame(m.widget.View().Content, w)
 		body, _ := m.body(w, h)
 		if body != grid || lipgloss.NewStyle().Width(w).Height(h).Render(grid) != grid {
 			t.Fatalf("mesh body at %dx%d needs framing", w, h)

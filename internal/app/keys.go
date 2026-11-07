@@ -26,7 +26,7 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	if m.fontPicker != nil {
 		return m.fontPickerKey(k), true
 	}
-	if k == "f" && m.typeset != nil && m.markdown == nil && m.layer == layerNone && !m.help && m.screen == screenDocument {
+	if k == "f" && m.showingTypesetPage() && m.layer == layerNone && !m.help && m.screen == screenDocument {
 		return m.openFontPicker(), true
 	}
 	if m.themePicker != nil {
@@ -146,10 +146,8 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	if m.layer == layerNone {
 		if k == "/" && m.searchable() {
 			var cmd tea.Cmd
-			if m.typeset != nil && m.markdown == nil {
-				m.markdown = newMarkdownView(m.typeset, m.terminal)
-				m.markdown.raw = m.kind == "markdown"
-				cmd = tea.Sequence(m.clearPicture(), m.layoutMarkdown())
+			if m.showingTypesetPage() {
+				cmd = m.showTypesetText()
 				m.note = i18n.T("app.note.searchText", "searching text view")
 			}
 			m.editSearch()
@@ -180,7 +178,7 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		}
 		return m.moveFocus(step), true
 	}
-	if k == "esc" && m.typeset != nil && m.markdown == nil {
+	if k == "esc" && m.showingTypesetPage() {
 		// A selection on the page goes before the page does.
 		if cmd, ok := m.typesetSelectKey(k); ok {
 			return cmd, true
@@ -217,7 +215,7 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 			return a.setSpeed(0), true
 		}
 	}
-	if m.chart != nil && m.mesh != nil && (k == "C" || k == "B") {
+	if m.widget != nil && m.mesh != nil && (k == "C" || k == "B") {
 		m.openColorPicker(k == "B")
 		m.layer = layerColor
 		return nil, true
@@ -256,14 +254,12 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	}
 	if k == "s" && m.typeset != nil {
 		m.clearSearch()
-		if m.markdown != nil {
-			return tea.Sequence(m.clearMarkdown(), m.refreshImage()), true
+		if !m.showingTypesetPage() {
+			return m.showTypesetPage(), true
 		}
-		m.markdown = newMarkdownView(m.typeset, m.terminal)
-		m.markdown.raw = m.kind == "markdown"
-		return tea.Sequence(m.clearPicture(), m.layoutMarkdown()), true
+		return m.showTypesetText(), true
 	}
-	if m.typeset != nil && m.markdown == nil && !m.loading {
+	if m.showingTypesetPage() && !m.loading {
 		if cmd, ok := m.typesetSelectKey(k); ok {
 			return cmd, true
 		}
@@ -314,8 +310,8 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		return m.toggleInfo(), true
 	case "5":
 		// nt3d binds the projection to o, which opens the browser here.
-		if m.chart != nil {
-			_, cmd := m.chart.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
+		if m.widget != nil {
+			_, cmd := m.widget.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
 			return cmd, true
 		}
 		return nil, true
@@ -335,7 +331,7 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		return m.movePage(m.pages), true
 	case "g":
 		m.autoKitty = false
-		if m.chart == nil {
+		if m.widget == nil {
 			m.toggleGraphics()
 			if m.video != nil {
 				return m.video.SetRenderMode(m.videoRenderMode()), true
@@ -350,24 +346,24 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		}
 		return nil, false // The mesh has a glyph toggle of its own.
 	case "r":
-		if m.chart != nil {
+		if m.widget != nil {
 			// NTCharts toggles rotation on r too, but it counts the key as
 			// input and waits out its idle delay before turning, so the key
 			// seems to do nothing. Set the camera instead: rotation starts
 			// at once.
-			cam := m.chart.Camera()
+			cam := m.widget.Camera()
 			cam.AutoRotate = !cam.AutoRotate
-			return m.chart.SetCamera(cam), true
+			return m.widget.SetCamera(cam), true
 		}
 		return m.pictureKey(k), true
 	case "0", "f":
-		if m.chart != nil {
-			return m.chart.SetCamera(m.home), true
+		if m.widget != nil {
+			return m.widget.SetCamera(m.home), true
 		}
 		m.zoom, m.panX, m.panY = 0, 0, 0
 		return m.refreshImage(), true
 	}
-	if m.chart != nil || m.mapView != nil {
+	if m.widget != nil || m.mapView != nil {
 		return nil, false // Orbit, pan, zoom and the rest are the widget's.
 	}
 	return m.pictureKey(k), true

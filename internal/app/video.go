@@ -19,6 +19,9 @@ const videoSeek = 5 * time.Second
 // first frame until Space, with a scrub bar on its last row. Its picture
 // shares the pager's terminal session and image IDs.
 func (m *Model) showVideo(v document.Result, cleanup tea.Cmd) tea.Cmd {
+	if m.video != nil {
+		cleanup = tea.Batch(cleanup, m.clearVideo())
+	}
 	m.source = nil
 	m.videoInfo = v.Video
 	source := v.Video.Path
@@ -200,8 +203,8 @@ func trackName(t ntvideo.Track) string {
 	return i18n.Tf("app.video.track", "track %s", t.ID)
 }
 
-// videoState names a player's state in the language in use.
-func videoState(s ntvideo.State) string {
+// videoStateLabel names a player's state in the language in use.
+func videoStateLabel(s ntvideo.State) string {
 	switch s {
 	case ntvideo.Idle:
 		return i18n.T("app.video.idle", "idle")
@@ -230,7 +233,7 @@ func (m *Model) videoDetail() string {
 	if s.Duration > 0 {
 		detail += "/" + document.Clock(s.Duration)
 	}
-	state := videoState(s.State)
+	state := videoStateLabel(s.State)
 	if s.Err != nil {
 		state = s.Err.Error()
 	}

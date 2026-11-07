@@ -73,11 +73,11 @@ func TestExportKeySavesTheCurrentDocument(t *testing.T) {
 func TestExportFollowsTheCamera(t *testing.T) {
 	var out saved
 	m := viewing(t, Options{Files: []string{samples + "gloss.stl"}, MaxEdge: 96, Save: out.save(t)}, "stl")
-	m.chart = widget.New(nil, 100, 28, widget.WithRenderMode(nt3d.Software))
+	m.widget = widget.New(nil, 100, 28, widget.WithRenderMode(nt3d.Software))
 	for _, beta := range []float64{40, 130} {
-		camera := m.chart.Camera()
+		camera := m.widget.Camera()
 		camera.Beta = beta
-		m.chart.SetCamera(camera)
+		m.widget.SetCamera(camera)
 		_, cmd := m.Update(press("e"))
 		if cmd == nil {
 			t.Fatal("e did nothing")
@@ -215,13 +215,13 @@ func TestViewerStartsFromTheViewAskedFor(t *testing.T) {
 	m := viewing(t, Options{Files: []string{"part.stl"}, Render3D: "software", Views: views}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	want := views[0].CameraFor(mesh, m.frameAspect())
-	if got := m.chart.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
+	if got := m.widget.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
 		t.Fatalf("camera %+v, want the first view asked for, fitted: %+v", got, want)
 	}
 	// Reset returns there, not to nt3d's own view.
 	m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	m.Update(press("f"))
-	if got := m.chart.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
+	if got := m.widget.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
 		t.Fatalf("after reset: %+v", got)
 	}
 	plain := viewing(t, Options{Files: []string{"part.stl"}, Render3D: "software"}, "")
@@ -230,7 +230,7 @@ func TestViewerStartsFromTheViewAskedFor(t *testing.T) {
 	// the mesh rather than nt3d's own.
 	d := nt3d.DefaultCamera()
 	fitted := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}.CameraFor(mesh, plain.frameAspect())
-	if got := plain.chart.Camera(); got.Alpha != d.Alpha || got.Distance != fitted.Distance || got.Distance == d.Distance {
+	if got := plain.widget.Camera(); got.Alpha != d.Alpha || got.Distance != fitted.Distance || got.Distance == d.Distance {
 		t.Fatalf("with no view asked for: %+v, want %+v", got, fitted)
 	}
 }

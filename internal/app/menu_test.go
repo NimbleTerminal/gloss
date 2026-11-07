@@ -115,36 +115,36 @@ func TestPreviewMouseCoordinatesAndCapture(t *testing.T) {
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.preview.loading = false
-	m.preview.chart = widget.New(nil, m.previewWidth(), m.bodyHeight(), widget.WithRenderMode(nt3d.Software))
+	m.preview.widget = widget.New(nil, m.previewWidth(), m.bodyHeight(), widget.WithRenderMode(nt3d.Software))
 	if m.View().MouseMode != tea.MouseModeAllMotion {
 		t.Fatal("preview does not request mouse events")
 	}
-	before := m.preview.chart.Camera()
+	before := m.preview.widget.Camera()
 	left := m.width - m.previewWidth()
 	for i := 0; i < 100; i++ {
 		m.Update(tea.MouseClickMsg{X: left + 20, Y: 10, Button: tea.MouseLeft})
 		m.Update(tea.MouseMotionMsg{X: left + 23, Y: 12, Button: tea.MouseLeft})
 		m.Update(tea.MouseReleaseMsg{X: 1, Y: 12, Button: tea.MouseLeft})
-		if m.preview.chart.Camera().Beta != before.Beta {
+		if m.preview.widget.Camera().Beta != before.Beta {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
-	after := m.preview.chart.Camera()
+	after := m.preview.widget.Camera()
 	if after.Beta != before.Beta-6 || after.Alpha != before.Alpha+4 {
 		t.Fatalf("preview orbit failed: %+v -> %+v", before, after)
 	}
 	m.Update(tea.MouseMotionMsg{X: left + 30, Y: 12, Button: tea.MouseLeft})
-	if m.preview.chart.Camera() != after || m.previewDrag {
+	if m.preview.widget.Camera() != after || m.previewDrag {
 		t.Fatal("outside release did not end drag")
 	}
 	m.Update(tea.MouseClickMsg{X: 5, Y: 10, Button: tea.MouseLeft})
 	m.Update(tea.MouseMotionMsg{X: left + 25, Y: 10, Button: tea.MouseLeft})
-	if m.preview.chart.Camera() != after {
+	if m.preview.widget.Camera() != after {
 		t.Fatal("list click reached chart")
 	}
 	m.Update(tea.MouseWheelMsg{X: left + 20, Y: 10, Button: tea.MouseWheelUp})
-	if m.preview.chart.Camera().Distance == after.Distance {
+	if m.preview.widget.Camera().Distance == after.Distance {
 		t.Fatal("preview wheel did not zoom")
 	}
 }
@@ -162,7 +162,7 @@ func TestPreviewDisposalDeletesAllGraphics(t *testing.T) {
 			}
 			old.opts.Render3D = "software"
 			drainAnimation(t, m, old.showMesh(document.Result{Mesh: mesh}, nil))
-			if !old.meshKitty() || old.chart.PictureStatus().Presented == 0 {
+			if !old.meshKitty() || old.widget.PictureStatus().Presented == 0 {
 				t.Fatal("mesh was not presented in Kitty mode")
 			}
 
@@ -210,7 +210,7 @@ func TestPreviewDisposalDeletesAllGraphics(t *testing.T) {
 			if len(deleted) < 2 {
 				t.Fatalf("%s: missing mesh image delete in %q", action, output)
 			}
-			if old.chart != nil {
+			if old.widget != nil {
 				t.Fatal("renderer remains open")
 			}
 			if m.preview != nil && m.preview.ownerID == old.ownerID {
@@ -403,5 +403,48 @@ func TestVideoInTheViewer(t *testing.T) {
 	m.Update(press("m"))
 	if m.video != nil || !m.listing() {
 		t.Fatal("the menu should set the video aside")
+	}
+}
+
+// Reloading a video closes the player it replaces before starting the new one.
+func TestVideoReloadClosesPreviousPlayer(t *testing.T) {
+	m := New(Options{Files: []string{"clip.mp4"}, Render: "glyph"})
+	defer m.Close()
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m.kind = "video"
+	revoked := 0
+	loadResult := func() document.Result {
+		return document.Result{
+			Generation: m.generation,
+			Kind:       "video",
+			Page:       1,
+			Pages:      1,
+			Video:      &document.Video{Path: "clip.mp4", Revoke: func() { revoked++ }},
+			Image:      image.NewRGBA(image.Rect(0, 0, 16, 9)),
+		}
+	}
+	m.loaded(loadResult())
+	first := m.video
+	if first == nil || first.Closed() {
+		t.Fatal("expected initial video player to be open")
+	}
+
+	m.Update(press("r"))
+	cmd := m.loaded(loadResult())
+	stepCmd(m, cmd)
+	if !first.Closed() {
+		t.Fatal("expected first video player to be closed on reload")
+	}
+	if revoked != 1 {
+		t.Fatalf("expected previous video URL to be revoked once, got %d", revoked)
+	}
+	if m.video == nil || m.video == first || m.video.Closed() {
+		t.Fatal("expected a new open video player after reload")
+	}
+
+	second := m.video
+	stepCmd(m, m.showVideo(loadResult(), nil))
+	if !second.Closed() || revoked != 2 {
+		t.Fatalf("expected showVideo guard to close replaced player: closed=%v revoked=%d", second.Closed(), revoked)
 	}
 }

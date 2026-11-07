@@ -89,8 +89,8 @@ func (m *Model) openMenu(selection int) tea.Cmd {
 	m.selection, m.suspended = selection, true
 	m.keepLayer()
 	m.savedMarkdown = m.markdown
-	if m.chart != nil {
-		camera := m.chart.Camera()
+	if m.widget != nil {
+		camera := m.widget.Camera()
 		m.savedCamera = &camera
 	}
 	if m.video != nil {

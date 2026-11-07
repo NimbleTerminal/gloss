@@ -55,12 +55,12 @@ func Test3MFStatus(t *testing.T) {
 	}
 	m := viewing(t, Options{Files: []string{"part.3mf"}, Render3D: "software"}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "3mf", Page: 1, Pages: 1, Mesh: mesh})
-	if view := m.View().Content; m.chart == nil || !strings.Contains(view, "3MF · 1 triangle") {
+	if view := m.View().Content; m.widget == nil || !strings.Contains(view, "3MF · 1 triangle") {
 		t.Fatalf("a 3MF mesh:\n%s", view)
 	}
 	m = viewing(t, Options{Files: []string{"plate.3mf"}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "3mf", Page: 1, Pages: 1, Image: image.NewRGBA(image.Rect(0, 0, 8, 6))})
-	if view := m.View().Content; m.chart != nil || !strings.Contains(view, "3MF · thumbnail") {
+	if view := m.View().Content; m.widget != nil || !strings.Contains(view, "3MF · thumbnail") {
 		t.Fatalf("a 3MF shown by its thumbnail:\n%s", view)
 	}
 }
@@ -72,12 +72,12 @@ func Test3MFPreviewsByThumbnailAndOpensAsAMesh(t *testing.T) {
 	t.Cleanup(func() { m.Close() })
 	send(m, tea.WindowSizeMsg{Width: 120, Height: 30})
 	pump(m, m.Init(), 0)
-	if m.preview == nil || m.preview.source == nil || m.preview.chart != nil || m.preview.source.Bounds().Dx() != 8 {
+	if m.preview == nil || m.preview.source == nil || m.preview.widget != nil || m.preview.source.Bounds().Dx() != 8 {
 		t.Fatalf("the preview is not the thumbnail: %+v", m.preview)
 	}
 	send(m, enter)
-	if m.listing() || m.chart == nil || m.source != nil || m.kind != "3mf" {
-		t.Fatalf("opened: menu=%v chart=%v kind=%q", m.listing(), m.chart != nil, m.kind)
+	if m.listing() || m.widget == nil || m.source != nil || m.kind != "3mf" {
+		t.Fatalf("opened: menu=%v chart=%v kind=%q", m.listing(), m.widget != nil, m.kind)
 	}
 }
 
@@ -85,7 +85,7 @@ func Test3MFExportsFromTheCamera(t *testing.T) {
 	var out saved
 	m := viewing(t, Options{Files: []string{write3MF(t, filepath.Join(t.TempDir(), "part.3mf"))}, MaxEdge: 64, Render3D: "software", Save: out.save(t)}, "")
 	pump(m, m.load(false), 0)
-	if m.chart == nil {
+	if m.widget == nil {
 		t.Fatalf("not loaded: %v", m.err)
 	}
 	send(m, press("e"))
@@ -120,7 +120,7 @@ func assembled(t *testing.T) (*Model, *[]bool) {
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	send(m, document.Result{Generation: m.generation, Kind: "3mf", Page: 1, Pages: 1, Mesh: mesh,
 		Parts: []document.Part{{Name: "Base", Triangles: 1}, {Name: "Lid", Triangles: 1}, {Name: "Hinge", Triangles: 1}}, Assemble: assemble})
-	if m.chart == nil {
+	if m.widget == nil {
 		t.Fatalf("no chart: err=%v generation=%d loading=%v kind=%q", m.err, m.generation, m.loading, m.kind)
 	}
 	return m, &last
@@ -182,9 +182,9 @@ func TestPartsChangesKeepTheChartDrawing(t *testing.T) {
 	m, _ := assembled(t)
 	drawing := func(step string) {
 		t.Helper()
-		camera := m.chart.Camera()
+		camera := m.widget.Camera()
 		camera.Alpha += 5
-		cmd := m.chart.SetCamera(camera)
+		cmd := m.widget.SetCamera(camera)
 		if cmd == nil {
 			t.Fatalf("after %s, the chart no longer draws", step)
 		}
@@ -214,7 +214,7 @@ func TestMeshViewKeepsRendererDetailsForTheInfoBox(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(title, m.chart.Camera().Projection.String()) || !strings.Contains(footer, "drag orbit") || !strings.Contains(footer, "5 projection") {
+	if !strings.Contains(title, m.widget.Camera().Projection.String()) || !strings.Contains(footer, "drag orbit") || !strings.Contains(footer, "5 projection") {
 		t.Errorf("title %q footer %q", title, footer)
 	}
 	if !strings.Contains(status, "STL · 1 triangle") {
@@ -240,16 +240,16 @@ func TestMeshStartsFittedToTheFrame(t *testing.T) {
 	send(m, document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	d := nt3d.DefaultCamera()
 	want := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}.CameraFor(mesh, m.frameAspect())
-	if got := m.chart.Camera(); got.Distance != want.Distance || got.Alpha != d.Alpha {
+	if got := m.widget.Camera(); got.Distance != want.Distance || got.Alpha != d.Alpha {
 		t.Fatalf("start camera %+v, want fitted %+v", got, want)
 	}
 	// f goes back to that fitted start.
-	c := m.chart.Camera()
+	c := m.widget.Camera()
 	c.Distance *= 3
-	send(m, m.chart.SetCamera(c))
+	send(m, m.widget.SetCamera(c))
 	send(m, press("f"))
-	if m.chart.Camera().Distance != want.Distance {
-		t.Fatalf("f did not return to the fitted view: %+v", m.chart.Camera())
+	if m.widget.Camera().Distance != want.Distance {
+		t.Fatalf("f did not return to the fitted view: %+v", m.widget.Camera())
 	}
 }
 
@@ -263,14 +263,14 @@ func TestFitFollowsTheFrameUntilTheCameraMoves(t *testing.T) {
 	send(m, tea.WindowSizeMsg{Width: 160, Height: 30})
 	d := nt3d.DefaultCamera()
 	want := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}.CameraFor(mesh, m.frameAspect())
-	if got := m.chart.Camera(); got.Distance != want.Distance || m.home.Distance != want.Distance {
+	if got := m.widget.Camera(); got.Distance != want.Distance || m.home.Distance != want.Distance {
 		t.Fatalf("after the size came: camera %v home %v, want %v", got.Distance, m.home.Distance, want.Distance)
 	}
-	moved := m.chart.Camera()
+	moved := m.widget.Camera()
 	moved.Alpha += 10
-	send(m, m.chart.SetCamera(moved))
+	send(m, m.widget.SetCamera(moved))
 	send(m, tea.WindowSizeMsg{Width: 60, Height: 40})
-	if got := m.chart.Camera(); got.Alpha != moved.Alpha || got.Distance != moved.Distance {
+	if got := m.widget.Camera(); got.Alpha != moved.Alpha || got.Distance != moved.Distance {
 		t.Fatalf("a resize moved the camera the user had placed: %+v", got)
 	}
 	if m.home.Distance == want.Distance {

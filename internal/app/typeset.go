@@ -38,6 +38,31 @@ type typesetReflowResult struct {
 	result   document.Result
 }
 
+// typesetMode is which face of a typeset document the pager shows: the
+// graphical page, or the source/search text view allocated over it by s or /.
+type typesetMode int
+
+const (
+	typesetPage typesetMode = iota
+	typesetText
+)
+
+func (m *Model) showingTypesetPage() bool {
+	return m.typeset != nil && m.typesetMode == typesetPage && m.markdown == nil
+}
+
+func (m *Model) showTypesetText() tea.Cmd {
+	m.typesetMode = typesetText
+	m.markdown = newMarkdownView(m.typeset, m.terminal)
+	m.markdown.raw = m.kind == "markdown"
+	return tea.Sequence(m.clearPicture(), m.layoutMarkdown())
+}
+
+func (m *Model) showTypesetPage() tea.Cmd {
+	m.typesetMode = typesetPage
+	return tea.Sequence(m.clearMarkdown(), m.refreshImage())
+}
+
 func (m *Model) stopTypeset() {
 	if m.typesetCancel != nil {
 		m.typesetCancel()
@@ -168,7 +193,7 @@ func (m *Model) typesetReflowed(msg typesetReflowResult) tea.Cmd {
 		// The part of the page is right; only the selection is behind.
 		overlays = tea.Batch(overlays, m.queueTypesetReflow())
 	}
-	if m.markdown != nil {
+	if !m.showingTypesetPage() {
 		return overlays
 	}
 	return tea.Batch(m.showPicture(m.source), overlays)

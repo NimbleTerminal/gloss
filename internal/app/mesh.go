@@ -8,15 +8,15 @@ import (
 
 func (m *Model) meshHeight() int { return max(1, m.bodyHeight()-2) }
 func (m *Model) meshKitty() bool {
-	return m.chart != nil && m.chart.PictureMode() == ntpicture.PictureKitty
+	return m.widget != nil && m.widget.PictureMode() == ntpicture.PictureKitty
 }
 
 func (m *Model) setMesh(mesh *document.Mesh) tea.Cmd {
-	if err := mesh.SetScene(m.chart.Scene()); err != nil {
+	if err := mesh.SetScene(m.widget.Scene()); err != nil {
 		m.err = err
 		return nil
 	}
-	return m.chart.Refresh()
+	return m.widget.Refresh()
 }
 
 // The widget owns only the picture; Gloss adds the projection row above it.
