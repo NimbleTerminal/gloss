@@ -100,7 +100,7 @@ var domains = []domain{
 	},
 	{
 		ID: "handoff", Title: "Handing files over, and showing them",
-		Summary: "Asking the user for a file, or showing them one, when the caller has no terminal of its own: an agent, for instance. `--pick` prints the paths the user sends; `--serve` shows them a page. Without a terminal on standard input both detach, print one line of JSON, and are answered later with `--resume`, which waits for the answer. `--status` asks at once, as JSON, how the pick stands, and changes nothing; it still answers after `--resume`. `--cancel` ends the session, deleting its folder. All three take the resume token, not the one in the page's address.",
+		Summary: "Asking the user for a file, or showing them one, when the caller has no terminal of its own: an agent, for instance. `--pick` prints the paths the user sends; `--serve` shows them a page. Without a terminal on standard input both detach, print one line of JSON, and exit at once. Show that page's address, then ask `--status` between turns; `--resume` collects a settled answer and waits only while the page is still open. `--status` changes nothing and still answers after `--resume`. `--cancel` ends the session, deleting its folder. All three take the resume token, not the one in the page's address.",
 		Flags:   []string{"accept", "pick", "pick-web", "listen", "advertise-host", "serve", "no-open", "prompt", "prompt-loc", "timeout", "resume", "status", "cancel"},
 		Examples: []example{
 			{"Ask in the terminal", "gloss --pick --prompt \"Which report?\""},
@@ -114,10 +114,11 @@ var domains = []domain{
 	},
 	{
 		ID: "remote", Title: "Steering a running viewer",
-		Summary: "A viewer started with `--socket NAME` answers other programs on a Unix socket, `gloss-NAME.sock` in the temporary folder (or at the path given). `gloss --remote NAME FILE` opens the file in that viewer, whatever it is doing: help, a search, a picker or the file browser gets out of the way. With `--reload` the viewer loads its file again, with `--quit` it ends, and with nothing it prints the file it shows; `--json` gives the viewer's whole answer. The socket is the user's alone, and the viewer treats what arrives as paths to probe, as it does a drop. On Unix, `SIGUSR1` reloads too. An editor or terminal multiplexer keeps one gloss pane and points it at each file in turn.",
-		Flags:   []string{"socket", "remote", "reload", "quit"},
+		Summary: "A viewer started with `--socket NAME` answers other programs on a Unix socket, `gloss-NAME.sock` in the temporary folder (or at the path given). `gloss --remotes` lists the viewers listening on such a name. `gloss --remote NAME FILE` opens the file in that viewer, whatever it is doing: help, a search, a picker or the file browser gets out of the way. With `--reload` the viewer loads its file again, with `--quit` it ends, and with nothing it prints the file it shows; `--json` gives the viewer's whole answer. The socket is the user's alone, and the viewer treats what arrives as paths to probe, as it does a drop. On Unix, `SIGUSR1` reloads too. An editor or terminal multiplexer keeps one gloss pane and points it at each file in turn.",
+		Flags:   []string{"socket", "remote", "remotes", "reload", "quit"},
 		Examples: []example{
 			{"A viewer that takes requests, in one pane", "gloss --socket preview README.md"},
+			{"Which of those viewers are listening?", "gloss --remotes"},
 			{"Show another file in it, from another pane or a script", "gloss --remote preview notes.pdf --page 3"},
 			{"Reload after a build rewrote the file", "gloss --remote preview --reload\npkill -USR1 gloss"},
 			{"Which file is it showing? Then close it", "gloss --remote preview\ngloss --remote preview --quit"},

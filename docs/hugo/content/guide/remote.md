@@ -13,11 +13,22 @@ point it at files from anywhere:
 
 ```sh
 gloss --socket preview README.md          # in one pane: a viewer that takes requests
+gloss --remotes                           # which named viewers are listening?
 gloss --remote preview notes.pdf --page 3 # from another: show this, on page 3
 gloss --remote preview --reload           # the file was rewritten: load it again
 gloss --remote preview                    # which file is it showing? (prints its path)
 gloss --remote preview --quit             # close it
 ```
+
+`gloss --remotes` prints one name a line, each a name `--remote` accepts.
+`--json` prints an array instead: the socket path and, when the viewer can
+say, the file on screen, its kind, and its page. Exit status 0 with no lines
+(or `[]`) means nothing is listening. The list is named sockets in the
+temporary folder, readable by your user alone, that answer a status request.
+A file left behind by a viewer that quit is skipped, and nothing is deleted.
+A viewer started with a path, rather than a name, is not in the list. When
+more sockets are present than gloss will ask, the rest are counted on
+standard error and left alone.
 
 `--socket NAME` makes the viewer listen on a Unix domain socket,
 `gloss-NAME.sock` in the temporary folder (`$TMPDIR`, or `/tmp`); a name with a
@@ -94,7 +105,13 @@ arguments to `gloss`:
 grex report.pdf --page 3          # open on the right
 grex left --menu *.png            # open on the left
 grex below notes.md               # open below
+git diff | grex below             # a pipe, and no file, is the document
 ```
+
+The split opens beside the pane that ran `grex`. A pipe is kept, so reloading
+still has it, and it has to fit gloss's 128 MiB input cap. From a prompt the
+new pane takes focus. From a pipe, or any shell that is not a terminal, focus
+stays where it is.
 
 `gloss.lua` defines three actions and binds one key:
 

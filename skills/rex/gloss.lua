@@ -15,6 +15,7 @@
 -- beside this file, is the script that keeps the split in step; the toggle
 -- starts it detached. grex, also installed by `gloss skill install rex`, wraps
 -- `rex split` for the shell: `grex [right|left|above|below] [GLOSS_ARGS...]`.
+-- A pipe and no file is the document, beside the pane that ran it.
 -- The gloss binary is the login shell's, or GLOSS in Rex's environment.
 
 local LABEL = "gloss-preview"

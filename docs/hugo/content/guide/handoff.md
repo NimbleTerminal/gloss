@@ -264,6 +264,12 @@ it can be asked as often as wanted, and `--resume` then answers as it would have
 Collecting the answer does not end the session: `--status` still reports the
 settled state, paths and all, and `--resume` gives the answer again.
 
+An agent that works in turns shows the human the `url` and stops. The startup
+object means the page is waiting, not that files were chosen. The next look is
+`--status`. `--resume` collects once `settled` is true, and then returns at
+once. While the page is still open, `--resume` waits; `--resume --timeout 30s`
+bounds that wait and leaves the page up.
+
 ```json
 {"protocol":1,"state":"waiting","settled":false,"seconds_left":412}
 {"protocol":1,"state":"picked","settled":true,"paths":["/tmp/gloss-1234/invoice.pdf"]}

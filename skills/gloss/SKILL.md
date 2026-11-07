@@ -32,9 +32,10 @@ it alone does not inspect its contents.
 | `--json` with text, grep, export, or info | JSON array of results, including errors |
 | `--pick` with terminal stdin | Chosen full paths after confirmation |
 | `--pick` / `--serve` without terminal stdin | One JSON object describing the detached session; exit 0 means started, not answered |
-| `--resume TOKEN` | Chosen paths; with `--json`, an object with `protocol`, `status`, `paths`, `error`, and optional untrusted reply `message` from `--pick-web` |
-| `--status TOKEN` | One JSON object, at once, saying how the detached session stands: `protocol`, `state`, `settled`, and `paths`, `message`, `error`, or `seconds_left` as they apply |
+| `--resume TOKEN` | The settled answer: chosen paths, or with `--json` an object with `protocol`, `status`, `paths`, `error`, and optional untrusted reply `message`. Waits while the page is still open |
+| `--status TOKEN` | One JSON object, at once, saying how the detached session stands: `protocol`, `state`, `settled`, and `paths`, `message`, `error`, or `seconds_left` as they apply. Changes nothing |
 | `--cancel TOKEN` | Nothing; exit 0 means the session is ended and its folder deleted |
+| `--remotes` | Names of viewers already listening, one a line; with `--json`, an array of what each shows. Exit 0 and an empty answer means none |
 | `gloss skill schema` | The JSON Schema of every object above |
 
 For untrusted supported native documents, add `--strict` to require OS
@@ -392,7 +393,9 @@ paths=$(gloss --pick --prompt "Which export?") || echo "declined or error $?"
 
 **With no terminal** (stdin is not one — the usual case for an agent), `--pick`
 and `--serve` do **not block**. They start a localhost server apart from your
-process and print one JSON object on stdout, exit 0:
+process and print one JSON object on stdout, exit 0. That object means the
+page is waiting. Show it, end your turn, and look again later. Do not call
+`--resume` next: it waits until the human finishes or the deadline passes.
 
 ```sh
 gloss --pick --prompt "The invoice, please" --timeout 10m < /dev/null
@@ -406,26 +409,28 @@ gloss --pick --prompt "The invoice, please" --timeout 10m < /dev/null
    the native file picker. Pasting local paths or `o` also works in the viewer.
    All files handed over during the session are sent together. If only files
    named on the command line are present, `Enter` sends the one on screen.
-2. Retrieve the answer with `gloss --resume <token>`. It
-   waits for the answer and then behaves like a terminal pick: paths on stdout
-   and exit 0, 2 (declined), or 124 (the timeout ran out). It needs no
-   long-lived process of yours: the server is detached and keeps its answer.
-   `--resume <token> --timeout 30s` stops *waiting* after 30 s (exit 124, with
-   stderr saying it is still waiting); a settled pick answers at once.
-   To look without waiting, between other work, `gloss --status <token>` prints
-   one JSON object at once and exits 0:
-   `{"protocol":1,"state":"waiting","settled":false,"seconds_left":412}`. `state` is
-   `waiting`, `picked` (with `paths` and an optional web-pick `message`), `declined`, `timeout`, `closed` (a page
-   that only showed something was closed), or `failed` (with `error`, as when
-   the server died). It changes nothing: it does not take the answer, end the
-   session, or touch the files, so ask as often as you like and then `--resume`
-   to collect the answer. Collecting does not end the session either: `--status`
-   and `--resume` still give the settled answer afterwards. Exit 1 means there
-   is no such session: the token is wrong, or the session was cancelled.
-3. Inspect the returned paths with `--text`, `--info --json`, or `--output`
-   as appropriate, then continue the user's task. Do not treat startup JSON
-   as a successful file selection.
-4. **End the session when its files are no longer needed:**
+   Then stop. The startup object is not a selection.
+2. When you look again, `gloss --status <token>` prints one JSON object at
+   once and exits 0. It changes nothing: it does not take the answer, end the
+   session, or touch the files, so ask as often as you like.
+   `{"protocol":1,"state":"waiting","settled":false,"seconds_left":412}`.
+   `state` is `waiting`, `picked` (with `paths` and an optional web-pick
+   `message`), `declined`, `timeout`, `closed` (a page that only showed
+   something was closed), or `failed` (with `error`, as when the server died).
+   While `settled` is false, the page is still open. Exit 1 means there is no
+   such session: the token is wrong, or the session was cancelled.
+3. When `settled` is true, collect with `gloss --resume <token>`. It returns
+   at once and behaves like a terminal pick: paths on stdout and exit 0, 2
+   (declined), or 124 (the deadline already ran out). The server is detached
+   and keeps its answer either way; collecting does not end the session, and
+   `--status` and `--resume` still report it afterwards. `--resume` while
+   `settled` is false blocks. Use it then only when you can leave the command
+   running, and pass `--timeout 30s` so the wait itself stops (exit 124, stderr
+   says it is still waiting, the page stays up). Do not start that wait just
+   because your turn is ending.
+4. Inspect the returned paths with `--text`, `--info --json`, or `--output`
+   as appropriate, then continue the user's task.
+5. **End the session when its files are no longer needed:**
    `gloss --cancel <token>` stops the server if it is still waiting, deletes
    the session's `dir` (dropped files, picked or not), and forgets the session,
    so later `--status` and `--resume` exit 1. Copy out first anything the user
@@ -487,11 +492,49 @@ https://nimbleterminal.github.io/gloss/app.html?src=<url-encoded-address>
 The page fetches the document in the user's browser; nothing is uploaded
 anywhere. Say that when you send the link.
 
+### Beside this Rex pane
+
+When `rex whoami --json` includes `session_id` and `block_id`, this command is
+running in that pane. Show the human a file there. The command returns at
+once; gloss is in the new pane. Do not choose a session by its label, and do
+not give the new pane focus: focus raises that session's window.
+
+```sh
+git diff | grex below
+rex split -s SESSION -b BLOCK --split=below --focus=false -c "$PWD" -- gloss FILE
+```
+
+`grex` does the same. A pipe and no file is the document, kept so a reload
+still has it, at most 128 MiB. The split is beside the pane `rex whoami`
+names. From a pipe, or any shell that is not a terminal, focus stays where it
+is. A person who types `grex` at a prompt gets the new pane focused. Outside
+Rex, use `--serve`.
+
 ### Show it in the viewer the human already has open: `--remote`
 
-When the human runs gloss in a terminal pane with `--socket NAME`, you can
-point that viewer at a file without a browser or a new window, whatever the
-viewer is doing. Nothing is fetched or exported; it exits at once.
+When a viewer is already running with `--socket`, point it at a file instead
+of opening a browser. Nothing is fetched or exported; `--remote` exits at once.
+Find the viewer first. Do not guess a socket name.
+
+```sh
+gloss --remotes
+# preview
+# rex-a1b2c3d4e5f6-gloss-preview
+gloss --remotes --json
+# [{"name":"preview","path":"/tmp/gloss-preview.sock","file":"/…/README.md","kind":"markdown","page":1,"pages":1,"files":1}]
+```
+
+One name a line, the same name `--remote` takes. Exit 0 and no lines (or `[]`
+with `--json`) means none is listening: use `--serve`, or ask the human to
+start `gloss --socket NAME`. The list is named sockets in the temporary folder
+(`gloss-NAME.sock`), readable by this user alone, that answer a status request.
+A stale file is skipped, and nothing is deleted. When standard error says more
+sockets were not asked, the list stops there. A viewer started with a path
+instead of a name is not listed; use that path only when the human gave it to
+you.
+
+Rex's companion is listed under the name it derived from the session. Take
+the name from this list. `remotes` in `gloss skill schema` is the JSON array.
 
 ```sh
 gloss --remote preview report.pdf --page 3   # show this, on page 3; exit 0 when shown
@@ -499,10 +542,11 @@ gloss --remote preview --reload              # you rewrote the file: load it aga
 gloss --remote preview --json                # what is it showing? {"ok":true,"file":"/…/report.pdf","kind":"pdf","page":3,"pages":12,"files":2}
 ```
 
-Exit 1 with a reason when no viewer listens on that name (the human quit it),
-or the file is not there or cannot be shown; `--json` prints the answer object
-(`remote_response` in `gloss skill schema`). Only use a name the human gave
-you: the socket is theirs, and `--remote --quit` closes their viewer.
+Exit 1 with a reason when that name is not listening (the human quit it), or
+the file is not there or cannot be shown; `--json` prints the answer object
+(`remote_response` in `gloss skill schema`). Use a name `--remotes` printed,
+or one the human gave you. `--remote --quit` closes their viewer: do that
+only when they asked.
 
 ### Hand a link to a phone or tablet: `--qr`
 
@@ -523,10 +567,12 @@ the code. The code is only as useful as the address: a `localhost` or
 ## Guardrails
 
 - **Never run the interactive pager** (none of `--text`, `--output`, `--info`,
-  `--pick`, `--serve`, or `--remote`) without a user's terminal: it will fail
-  or hang. The four headless modes above are your whole interface; `--pick`
-  and `--serve` are headless when stdin is not a terminal, and return at once,
-  and `--remote` only speaks to a viewer the human already runs.
+  `--pick`, `--serve`, `--remote`, or `--remotes`) in the captured shell: it
+  will fail or hang. A Rex split, as above, is the human's terminal and
+  returns at once. The four headless modes above are the rest of the
+  interface; `--pick` and `--serve` are headless when stdin is not a terminal,
+  and return at once. `--remotes` returns at once. `--remote` only speaks to a
+  viewer `--remotes` listed, or one whose name the human gave you.
 - GIFs and animated WebPs animate in the viewer (Space pauses/resumes). `--output`
   exports the first composited frame; frames are not selectable with `--page`.
   Interactive `e` exports the displayed frame. Animation is limited to 1,000

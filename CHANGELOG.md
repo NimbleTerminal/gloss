@@ -1,5 +1,15 @@
 # `gloss` CHANGELOG
 
+## Unreleased
+
+- `gloss --remotes` lists viewers already listening on a named socket, one
+  name a line (`--json` for the file each is showing).
+- The agent skill tells a turn-based caller to show a detached page's address
+  and stop, look later with `--status`, and `--resume` only once it has settled.
+- `grex` opens beside the pane that ran it. A pipe with no file is the
+  document (`git diff | grex below`). From a pipe, or a shell that is not a
+  terminal, the new pane does not take focus.
+
 ## `v0.6.0` (2026-11-06)
 
 - Steer a running viewer from another program: `gloss --socket NAME` listens,

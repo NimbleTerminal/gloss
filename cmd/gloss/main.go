@@ -76,6 +76,7 @@ type options struct {
 
 	Socket       string // Name or path of the socket the viewer answers requests on; see internal/remote.
 	Remote       string // Name or path of the socket of the viewer to send the files to, instead of showing them.
+	Remotes      bool   // List the viewers listening on a named socket in the temporary folder.
 	Reload, Quit bool   // What to ask that viewer, when not to open the files.
 	pageExplicit bool   // --page was given: a remote open says where to start.
 
@@ -154,18 +155,12 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 	f.StringVar(&opts.Cancel, "cancel", "", "end a session started without a terminal, by its resume token: stop its server and delete its folder, dropped files and answer alike")
 	f.StringVar(&opts.Socket, "socket", "", "answer other programs on a Unix socket called NAME, $TMPDIR/gloss-NAME.sock, or at a path: gloss --remote NAME then opens files in this viewer, whatever it is doing")
 	f.StringVar(&opts.Remote, "remote", "", "send the files to the viewer started with --socket NAME, which shows them, and exit; with none, print the file it shows (--json for details)")
+	f.BoolVar(&opts.Remotes, "remotes", false, "list viewers listening on a named socket in the temporary folder, one name a line; with --json, what each shows")
 	f.BoolVar(&opts.Reload, "reload", false, "with --remote, have the viewer load the file on its screen again")
 	f.BoolVar(&opts.Quit, "quit", false, "with --remote, end the viewer")
 	f.StringVar(&opts.Detached, "detached", "", "")
 	_ = f.MarkHidden("detached")
 	showVersion := f.BoolP("version", "V", false, "print version")
-	// The skill verb replaced these two options; they work, unlisted, for scripts
-	// that have them.
-	showSkill := f.Bool("skill", false, "")
-	skillInstall := f.String("install", "", "")
-	f.Lookup("install").NoOptDefVal = "auto"
-	_ = f.MarkHidden("skill")
-	_ = f.MarkHidden("install")
 	showHelp := f.BoolP("help", "h", false, "show help")
 	// The reference is written from these options; see docs.go.
 	docsMan := f.String("docs-man", "", "")
@@ -403,8 +398,8 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 	switch {
 	case opts.Grep != nil && (opts.Output != "" || opts.OutputDir != "" || opts.Info || opts.Serve || opts.Pick || opts.Menu || opts.Preview || opts.KeepScreen || opts.VideoSandbox || opts.FetchAllowed):
 		return opts, false, fmt.Errorf("--grep prints the matches and exits; it cannot be combined with an export, --info, or the viewer's options")
-	case opts.JSON && !opts.Apps && opts.Grep == nil && !opts.Info && !opts.Text && opts.Output == "" && opts.OutputDir == "" && opts.Resume == "" && !opts.PickWeb && opts.Remote == "":
-		return opts, false, fmt.Errorf("--json goes with --info, --text, --grep, an export, --pick-web, --resume, or --remote")
+	case opts.JSON && !opts.Apps && opts.Grep == nil && !opts.Info && !opts.Text && opts.Output == "" && opts.OutputDir == "" && opts.Resume == "" && !opts.PickWeb && opts.Remote == "" && !opts.Remotes:
+		return opts, false, fmt.Errorf("--json goes with --info, --text, --grep, an export, --pick-web, --resume, --remote, or --remotes")
 	case opts.Info && (opts.Output != "" || opts.OutputDir != "" || opts.Text || opts.Serve || opts.Pick || opts.Menu || opts.Preview || opts.KeepScreen || opts.VideoSandbox):
 		return opts, false, fmt.Errorf("--info prints and exits; it cannot be combined with the viewer's or export's options")
 	case opts.Text && (opts.Serve || opts.Pick || opts.Menu || opts.Preview || opts.KeepScreen || opts.VideoSandbox || opts.FetchAllowed):
@@ -468,6 +463,8 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 		return opts, false, fmt.Errorf("--detached is for gloss's own use")
 	}
 	switch {
+	case opts.Remotes && (len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.PickWeb || opts.Info || opts.Text || opts.Grep != nil || opts.Output != "" || opts.OutputDir != "" || opts.Print || opts.Apps || opts.QR != "" || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.Detached != "" || opts.Socket != "" || opts.Remote != "" || opts.Reload || opts.Quit || len(opts.Globs) > 0 || opts.Menu || opts.Preview || opts.FetchAllowed || opts.Prompt != "" || opts.Timeout != 0):
+		return opts, false, fmt.Errorf("--remotes only lists viewers: it takes no files and no other mode (--json excepted)")
 	case f.Changed("remote") && opts.Remote == "":
 		return opts, false, fmt.Errorf("--remote needs the name of the viewer's socket")
 	case f.Changed("socket") && opts.Socket == "":
@@ -553,6 +550,9 @@ func run(args []string) (err error) {
 	}
 	if opts.Resume != "" {
 		return handoff.Resume(handoffConfig(opts), os.Stdout, os.Stderr)
+	}
+	if opts.Remotes {
+		return listRemotes(os.TempDir(), opts.JSON, os.Stdout, os.Stderr)
 	}
 	if opts.Remote != "" {
 		return sendRemote(opts, os.Stdout, os.Stderr)

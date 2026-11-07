@@ -29,6 +29,7 @@ var schemaShapes = []struct {
 	{"resumed", "The one object --resume --json prints; also the confirmed answer of --pick-web --json with terminal stdin.", handoff.Resumed{}, false},
 	{"remote_request", "The one line of JSON a program writes to the socket of a viewer started with --socket; gloss --remote writes it.", remote.Request{}, false},
 	{"remote_response", "The one line of JSON the viewer answers with; --remote --json prints it.", remote.Response{}, false},
+	{"remotes", "What --remotes --json prints: one object per viewer listening on a named socket in the temporary folder.", remote.Listed{}, true},
 }
 
 // writeSchema prints the JSON Schema of the shapes, as one document: each in

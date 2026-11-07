@@ -209,11 +209,14 @@ func TestRexLuaMatchesTheFlags(t *testing.T) {
 }
 
 // grex splits in the direction named (right by default) and passes the
-// remaining arguments to gloss.
+// remaining arguments to gloss. These tests have no terminal, so grex leaves
+// focus alone and anchors to the pane whoami names.
 func TestGrexSplitsAndForwardsArguments(t *testing.T) {
 	bin := t.TempDir()
 	calls := filepath.Join(bin, "calls")
-	fake := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + calls + "\n"
+	fake := "#!/bin/sh\n" +
+		"if [ \"$1\" = whoami ]; then printf '%s\\n' '{\"session_id\":\"session:test\",\"block_id\":\"block:test\"}'; exit 0; fi\n" +
+		"printf '%s\\n' \"$*\" >> " + calls + "\n"
 	if err := os.WriteFile(filepath.Join(bin, "rex"), []byte(fake), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -229,11 +232,11 @@ func TestGrexSplitsAndForwardsArguments(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"a.pdf", "--page", "3"}, "split --split=right -c " + wd + " -- /custom/gloss a.pdf --page 3"},
-		{[]string{"left", "a.pdf", "--page", "3"}, "split --split=left -c " + wd + " -- /custom/gloss a.pdf --page 3"},
-		{[]string{"below", "--menu", "a.png", "b.png"}, "split --split=below -c " + wd + " -- /custom/gloss --menu a.png b.png"},
-		{[]string{"up", "notes.md"}, "split --split=above -c " + wd + " -- /custom/gloss notes.md"},
-		{[]string{"down"}, "split --split=below -c " + wd + " -- /custom/gloss"},
+		{[]string{"a.pdf", "--page", "3"}, "split --split=right --focus=false -s session:test -b block:test -c " + wd + " -- /custom/gloss a.pdf --page 3"},
+		{[]string{"left", "a.pdf", "--page", "3"}, "split --split=left --focus=false -s session:test -b block:test -c " + wd + " -- /custom/gloss a.pdf --page 3"},
+		{[]string{"below", "--menu", "a.png", "b.png"}, "split --split=below --focus=false -s session:test -b block:test -c " + wd + " -- /custom/gloss --menu a.png b.png"},
+		{[]string{"up", "notes.md"}, "split --split=above --focus=false -s session:test -b block:test -c " + wd + " -- /custom/gloss notes.md"},
+		{[]string{"down"}, "split --split=below --focus=false -s session:test -b block:test -c " + wd + " -- /custom/gloss"},
 	} {
 		_ = os.Remove(calls)
 		cmd := exec.Command(grex, tt.args...)
@@ -277,8 +280,89 @@ func TestGrexSplitsAndForwardsArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "split --split=right -c " + wd + " -- " + newGloss + " model.3mf"
+	want := "split --split=right --focus=false -s session:test -b block:test -c " + wd + " -- " + newGloss + " model.3mf"
 	if strings.TrimSpace(string(got)) != want {
 		t.Errorf("fallback: got %q, want %q", strings.TrimSpace(string(got)), want)
+	}
+}
+
+// A pipe with no file is the document, and it outlives grex. A named file
+// leaves the pipe alone. Past the cap, grex opens nothing.
+func TestGrexTakesAPipe(t *testing.T) {
+	bin := t.TempDir()
+	calls := filepath.Join(bin, "calls")
+	fake := "#!/bin/sh\n" +
+		"if [ \"$1\" = whoami ]; then printf '%s\\n' '{\"session_id\":\"session:test\",\"block_id\":\"block:test\"}'; exit 0; fi\n" +
+		"printf '%s\\n' \"$*\" >> " + calls + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "rex"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	grex := filepath.Join(bin, "grex")
+	if err := os.WriteFile(grex, []byte(skills.RexGrex), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	t.Setenv("REX", filepath.Join(bin, "rex"))
+	t.Setenv("GLOSS", "/custom/gloss")
+	wd := t.TempDir()
+
+	cmd := exec.Command(grex, "below")
+	cmd.Dir = wd
+	cmd.Stdin = strings.NewReader("diff --git a/a b/a\n")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("pipe: %v\n%s", err, out)
+	}
+	got, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := strings.Fields(strings.TrimSpace(string(got)))
+	if len(fields) == 0 || !strings.HasPrefix(fields[len(fields)-1], os.TempDir()) {
+		t.Fatalf("pipe command: %s", got)
+	}
+	path := fields[len(fields)-1]
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "diff --git a/a b/a\n" {
+		t.Fatalf("piped file: %q", body)
+	}
+	want := "split --split=below --focus=false -s session:test -b block:test -c " + wd + " -- /custom/gloss " + path
+	if strings.TrimSpace(string(got)) != want {
+		t.Errorf("pipe: got %q, want %q", strings.TrimSpace(string(got)), want)
+	}
+
+	// A named file is the document. The pipe is not copied over it.
+	_ = os.Remove(calls)
+	cmd = exec.Command(grex, "notes.md")
+	cmd.Dir = wd
+	cmd.Stdin = strings.NewReader("NOT THIS")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("file: %v\n%s", err, out)
+	}
+	got, err = os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = "split --split=right --focus=false -s session:test -b block:test -c " + wd + " -- /custom/gloss notes.md"
+	if strings.TrimSpace(string(got)) != want {
+		t.Errorf("file: got %q, want %q", strings.TrimSpace(string(got)), want)
+	}
+
+	_ = os.Remove(calls)
+	t.Setenv("GREX_MAX_BYTES", "8")
+	cmd = exec.Command(grex, "below", "--page", "3")
+	cmd.Dir = wd
+	cmd.Stdin = strings.NewReader("123456789")
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatal("an oversize pipe was accepted")
+	}
+	if !strings.Contains(string(out), "larger than 128 MiB") {
+		t.Fatalf("oversize: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(calls); !os.IsNotExist(err) {
+		t.Fatalf("oversize still split: %v", err)
 	}
 }

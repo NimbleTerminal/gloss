@@ -54,6 +54,12 @@ func TestRemoteFlags(t *testing.T) {
 	if opts, _, err = parse([]string{"--remote", "preview", "--quit", "--json"}, &bytes.Buffer{}); err != nil || !opts.Quit || !opts.JSON {
 		t.Fatalf("%+v %v", opts, err)
 	}
+	if opts, _, err = parse([]string{"--remotes"}, &bytes.Buffer{}); err != nil || !opts.Remotes {
+		t.Fatalf("%+v %v", opts, err)
+	}
+	if opts, _, err = parse([]string{"--remotes", "--json"}, &bytes.Buffer{}); err != nil || !opts.Remotes || !opts.JSON {
+		t.Fatalf("%+v %v", opts, err)
+	}
 	if opts, _, err = parse([]string{"--socket", "preview", "--pick", "a.pdf"}, &bytes.Buffer{}); err != nil || opts.Socket != "preview" || !opts.Pick {
 		t.Fatalf("%+v %v", opts, err)
 	}
@@ -66,12 +72,44 @@ func TestRemoteFlags(t *testing.T) {
 		{"--remote", "preview", "--socket", "other", "a.pdf"}, {"--remote", "preview", "--fetch", "a.pdf"}, {"--remote", "preview", "--glob", "images"},
 		{"--remote", "preview", "--reload", "--quit"}, {"--remote", "preview", "--reload", "a.pdf"}, {"--remote", "preview", "--quit", "a.pdf"},
 		{"--remote", "preview", "--page", "3"}, {"--reload"}, {"--quit"}, {"--remote", "bad name", "a.pdf"}, {"--remote", ""},
+		{"--remotes", "a.pdf"}, {"--remotes", "--remote", "preview"}, {"--remotes", "--info"}, {"--remotes", "--json", "--text"},
 		{"--socket", "preview", "--serve", "a.pdf"}, {"--socket", "preview", "--output", "x.png", "a.pdf"}, {"--socket", "preview", "--info", "a.pdf"},
 		{"--socket", "preview", "--print", "a.pdf"}, {"--socket", "preview", "--pick-web"}, {"--socket", "bad name", "a.pdf"},
 	} {
 		if _, _, err := parse(args, &bytes.Buffer{}); err == nil {
 			t.Errorf("accepted %v", args)
 		}
+	}
+}
+
+func TestListRemotesPrintsNames(t *testing.T) {
+	dir, err := os.MkdirTemp("", "gloss-v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	server, err := remote.Listen(filepath.Join(dir, "gloss-preview.sock"), func(remote.Request) remote.Response {
+		return remote.Response{OK: true, File: "/notes.md", Kind: "markdown", Page: 1, Pages: 1, Files: 1}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	if err := listRemotes(dir, false, &stdout, &stderr); err != nil || stdout.String() != "preview\n" || stderr.Len() != 0 {
+		t.Fatalf("plain: %q %q %v", stdout.String(), stderr.String(), err)
+	}
+	stdout.Reset()
+	if err := listRemotes(dir, true, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	var got []remote.Listed
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || len(got) != 1 || got[0].Name != "preview" || got[0].File != "/notes.md" {
+		t.Fatalf("json %s: %v", stdout.String(), err)
+	}
+	stdout.Reset()
+	if err := listRemotes(t.TempDir(), true, &stdout, &stderr); err != nil || stdout.String() != "[]\n" {
+		t.Fatalf("empty: %q %v", stdout.String(), err)
 	}
 }
 

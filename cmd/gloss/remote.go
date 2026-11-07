@@ -42,6 +42,29 @@ func listenRemote(name string, send func(tea.Msg)) (*remote.Server, error) {
 	})
 }
 
+// listRemotes prints the viewers listening on a named socket in dir, one name
+// a line, or the whole answer as JSON. Nothing is removed. A folder with more
+// sockets than will be asked names the rest on stderr.
+func listRemotes(dir string, asJSON bool, stdout, stderr io.Writer) error {
+	list, more, err := remote.Viewers(dir)
+	if err != nil {
+		return err
+	}
+	if more > 0 {
+		fmt.Fprintf(stderr, "gloss: %d more sockets were not asked\n", more)
+	}
+	if asJSON {
+		if list == nil {
+			list = []remote.Listed{}
+		}
+		return json.NewEncoder(stdout).Encode(list)
+	}
+	for _, viewer := range list {
+		fmt.Fprintln(stdout, viewer.Name)
+	}
+	return nil
+}
+
 // sendRemote is gloss as a client of a viewer run with --socket. It asks the
 // viewer to open the files named, to reload or quit, or how it stands; a
 // request the viewer refuses is an error here, with its reason.

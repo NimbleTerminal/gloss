@@ -2,6 +2,10 @@
 # grex: open gloss in a Rex split, written by `gloss skill install rex`.
 #
 # Usage: grex [right | left | above | below] [GLOSS_ARGS...]
+#
+# A pipe, and no file named, is the document: git diff | grex below.
+# The split sits beside the pane that ran grex. From a pipe, or any shell
+# that is not a terminal, the new pane does not take focus.
 
 case "${1:-}" in
   -h|--help)
@@ -9,7 +13,9 @@ case "${1:-}" in
 Usage: grex [right | left | above | below] [GLOSS_ARGS...]
 
 Open gloss in a Rex split (right by default) and pass the remaining
-arguments to gloss.
+arguments to gloss. With no file named, a pipe is the document:
+
+  git diff | grex below
 EOF
     exit 0
     ;;
@@ -67,4 +73,75 @@ if [ -z "$gloss_bin" ]; then
   : "${gloss_bin:=${gloss_old:-gloss}}"
 fi
 
+# The pane that ran grex, not whichever pane happens to be focused, and not a
+# session chosen by its label. whoami must not read the pipe.
+session=""
+block=""
+loc=$("$rex_bin" whoami --json </dev/null 2>/dev/null) || loc=""
+session=$(printf '%s\n' "$loc" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+block=$(printf '%s\n' "$loc" | sed -n 's/.*"block_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+
+# A pipe and no file is the document. It is kept: the split returns at once,
+# and a reload still needs the path. The cap is gloss's own input cap.
+# GREX_MAX_BYTES lowers it in tests.
+if [ ! -t 0 ] && [ -p /dev/stdin ]; then
+  # A real file ends the pipe. A flag's value, such as --page 3, does not:
+  # it has no slash or dot and names nothing on disk.
+  has_file=""
+  seen_dd=""
+  for arg in "$@"; do
+    if [ -n "$seen_dd" ]; then
+      has_file=1
+      break
+    fi
+    case $arg in
+      --) seen_dd=1 ;;
+      -*) ;;
+      *)
+        if [ -e "$arg" ] || printf '%s' "$arg" | grep -q '[/.]'; then
+          has_file=1
+          break
+        fi
+        ;;
+    esac
+  done
+  if [ -z "$has_file" ]; then
+    max_bytes=$((128 * 1024 * 1024))
+    case ${GREX_MAX_BYTES:-} in
+      ''|*[!0-9]*) ;;
+      *) max_bytes=$GREX_MAX_BYTES ;;
+    esac
+    pipefile=$(mktemp "${TMPDIR:-/tmp}/gloss-pipe.XXXXXX") || exit 1
+    if ! head -c "$((max_bytes + 1))" > "$pipefile"; then
+      rm -f "$pipefile"
+      echo "grex: could not read the pipe" >&2
+      exit 1
+    fi
+    bytes=$(wc -c < "$pipefile" | tr -d '[:space:]')
+    if [ "$bytes" -gt "$max_bytes" ]; then
+      rm -f "$pipefile"
+      echo "grex: piped input is larger than 128 MiB" >&2
+      exit 1
+    fi
+    set -- "$@" "$pipefile"
+  fi
+fi
+
+# From a terminal, focus the new pane: the person who typed grex wants it.
+# From a pipe or any other non-terminal, leave focus where it is. Focusing
+# raises that session's window.
+nofocus=""
+if [ ! -t 0 ]; then
+  nofocus=1
+fi
+
+if [ -n "$session" ] && [ -n "$block" ]; then
+  if [ -n "$nofocus" ]; then
+    exec "$rex_bin" split --split="$dir" --focus=false -s "$session" -b "$block" -c "$PWD" -- "$gloss_bin" "$@"
+  fi
+  exec "$rex_bin" split --split="$dir" -s "$session" -b "$block" -c "$PWD" -- "$gloss_bin" "$@"
+fi
+if [ -n "$nofocus" ]; then
+  exec "$rex_bin" split --split="$dir" --focus=false -c "$PWD" -- "$gloss_bin" "$@"
+fi
 exec "$rex_bin" split --split="$dir" -c "$PWD" -- "$gloss_bin" "$@"
