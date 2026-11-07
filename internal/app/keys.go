@@ -355,16 +355,22 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 			cam.AutoRotate = !cam.AutoRotate
 			return m.widget.SetCamera(cam), true
 		}
-		return m.pictureKey(k), true
+		return m.load(true), true
 	case "0", "f":
 		if m.widget != nil {
 			return m.widget.SetCamera(m.home), true
+		}
+		if m.markdown != nil || m.sheet != nil || m.video != nil || m.typeset != nil {
+			return nil, true
 		}
 		m.zoom, m.panX, m.panY = 0, 0, 0
 		return m.refreshImage(), true
 	}
 	if m.widget != nil || m.mapView != nil {
 		return nil, false // Orbit, pan, zoom and the rest are the widget's.
+	}
+	if m.markdown != nil || m.sheet != nil || m.video != nil || m.typeset != nil {
+		return nil, true
 	}
 	return m.pictureKey(k), true
 }

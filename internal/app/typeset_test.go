@@ -378,11 +378,29 @@ func TestTypesetFineZoom(t *testing.T) {
 			if m.zoom != document.MinTypesetZoom || m.typesetShown.Width != first.Width*5 || !m.typesetMatches() {
 				t.Fatalf("20%% viewport: %+v, zoom %d", m.typesetShown, m.zoom)
 			}
+			// Source view and quitting while zoomed out must not feed a
+			// negative typeset step into picture shifts.
+			cmd, _ = m.documentKey("s")
+			drainAnimation(t, m, cmd)
+			for _, key := range []string{"h", "l", "-", "f"} {
+				cmd, _ = m.documentKey(key)
+				drainAnimation(t, m, cmd)
+				_ = m.View()
+			}
+			if m.zoom != document.MinTypesetZoom {
+				t.Fatalf("text view changed typeset zoom to %d", m.zoom)
+			}
+			cmd, _ = m.documentKey("s")
+			drainAnimation(t, m, cmd)
 			cmd, _ = m.documentKey("0")
 			drainAnimation(t, m, cmd)
 			if m.zoom != 0 || m.typesetShown.Width != first.Width || !m.typesetMatches() {
 				t.Fatal("reset from zoom-out did not restore 100%")
 			}
+			cmd, _ = m.documentKey("-")
+			drainAnimation(t, m, cmd)
+			_, _ = m.key(press("q"))
+			_ = m.View()
 		})
 	}
 }

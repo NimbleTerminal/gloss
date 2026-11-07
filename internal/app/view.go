@@ -361,7 +361,7 @@ func counted(form string, n int) string { return fmt.Sprintf(form, grouped(n)) }
 // renderer and the transport, is the info box's to say.
 func (m *Model) detail(w, h int) string {
 	detail := m.kind
-	if m.typeset == nil {
+	if m.typeset == nil && m.zoom >= 0 {
 		// Picture zoom uses powers of two. Typeset zoom uses signed steps
 		// around 100%, and gets its own status below.
 		detail = fmt.Sprintf("%s · %dx", m.kind, 1<<m.zoom)
@@ -446,7 +446,7 @@ func (m *Model) detail(w, h int) string {
 		}
 	case m.kind == "3mf":
 		// Too large to draw, or a preview: the picture the file carries.
-		detail = "3MF · " + i18n.T("app.status.thumbnail", "thumbnail") + fmt.Sprintf(" · %dx", 1<<m.zoom)
+		detail = "3MF · " + i18n.T("app.status.thumbnail", "thumbnail") + fmt.Sprintf(" · %dx", 1<<max(0, m.zoom))
 	}
 	return detail
 }

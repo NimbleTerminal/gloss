@@ -544,6 +544,9 @@ func (m *Model) clearWidget() tea.Cmd {
 
 func (m *Model) clearGraphics() tea.Cmd {
 	m.stopTypeset()
+	if m.typeset != nil || m.zoom < 0 {
+		m.zoom = 0
+	}
 	m.typesetTop, m.typesetLeft, m.typesetEnd, m.typesetShown = 0, 0, false, nil
 	m.typesetChunk = 0
 	m.typesetGoLine, m.lineInput = 0, nil
@@ -1114,13 +1117,14 @@ func (m *Model) refreshImage() tea.Cmd {
 		}
 		return m.showPicture(m.source)
 	}
-	span := 1 / float64(int(1)<<m.zoom)
+	zoom := max(0, m.zoom)
+	span := 1 / float64(int(1)<<zoom)
 	limit := (1 - span) / 2
 	m.panX, m.panY = max(-limit, min(limit, m.panX)), max(-limit, min(limit, m.panY))
 	if m.animation != nil {
 		return m.syncStandalone()
 	}
-	return m.showPicture(crop(m.source, m.zoom, m.panX, m.panY))
+	return m.showPicture(crop(m.source, zoom, m.panX, m.panY))
 }
 
 // pictureBackground is behind a picture that does not fill its place.
@@ -1143,7 +1147,7 @@ func (m *Model) showPicture(img image.Image) tea.Cmd {
 }
 
 func crop(src image.Image, zoom int, panX, panY float64) image.Image {
-	if zoom == 0 {
+	if zoom <= 0 {
 		return src
 	}
 	rect := cropRect(src.Bounds(), zoom, panX, panY)
