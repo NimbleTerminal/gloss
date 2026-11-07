@@ -53,7 +53,11 @@ Use `j`/`k`, arrows, or the mouse wheel to scroll; `Space`/`b` page down/up;
 `Ctrl-D`/`Ctrl-U` move half a page; `Home`/`End` jump to the ends. Press `s` to
 switch between rendered Markdown and source. File navigation remains `[`/`]`.
 In the native terminal viewer, click an HTTP(S) link or linked picture to open
-it in your default browser, in normal or typeset Markdown. Wheel scrolling
+it in your default browser, in normal or typeset Markdown. Local `file://`
+links (with an empty or `localhost` host, including `#L123` and `#L123-L145`
+line fragments) open inside gloss itself, jumping to the referenced line when
+given, and `Esc` returns to where you were; `file://` is never handed to the OS
+browser opener, and is disabled in `--serve` and the browser viewer. Wheel scrolling
 still works. Opening a link does not download it into gloss and does not require
 `--fetch`. Dragging does not activate links. Relative file links, heading anchors,
 and other URL schemes are not handled by this click action.

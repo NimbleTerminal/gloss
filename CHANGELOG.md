@@ -9,6 +9,8 @@
 - `grex` opens beside the pane that ran it. A pipe with no file is the
   document (`git diff | grex below`). From a pipe, or a shell that is not a
   terminal, the new pane does not take focus.
+- Local `file://` links (including `#L123` and `#L123-L145` line fragments) open
+  inside gloss in the terminal viewer; `Esc` returns to the document.
 
 ## `v0.6.0` (2026-11-06)
 

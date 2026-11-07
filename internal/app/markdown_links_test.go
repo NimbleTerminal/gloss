@@ -4,8 +4,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"fmt"
 	"image"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
@@ -319,5 +322,101 @@ func TestQuittingSettlesTheMouse(t *testing.T) {
 	start := time.Now()
 	if settleMouse() != nil || time.Since(start) < mouseSettle {
 		t.Fatal("the settle did not wait")
+	}
+}
+
+func TestFileLinkOpensInGlossAndEnforcesSecurityBoundaries(t *testing.T) {
+	dir := t.TempDir()
+	codePath := filepath.Join(dir, "sample.go")
+	var code strings.Builder
+	code.WriteString("package sample\n\n")
+	for i := 3; i <= 40; i++ {
+		fmt.Fprintf(&code, "// line %d\n", i)
+	}
+	if err := os.WriteFile(codePath, []byte(code.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fileURL := "file://" + filepath.ToSlash(codePath) + "#L25-L30"
+	docPath := filepath.Join(dir, "report.md")
+	docSource := "[Open sample](" + fileURL + ")\n\n" + strings.Repeat("paragraph\n\n", 20)
+	if err := os.WriteFile(docPath, []byte(docSource), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	m := New(Options{
+		Files: []string{docPath},
+		Pick:  true,
+		OpenLink: func(s string) error {
+			t.Fatalf("file:// URL was delegated to OS OpenLink: %q", s)
+			return nil
+		},
+	})
+	defer m.Close()
+	m.width, m.height = 80, 12
+	drainAnimation(t, m, m.Init())
+	m.markdown.offset = 2
+
+	// Menu entries offer Open in gloss and Copy address, never OS Open.
+	if got := strings.Join(entryLabels(linkEntries(m, fileURL, "Open")), ", "); got != "Open in gloss, Copy address" {
+		t.Fatalf("linkEntries(%q) = %q", fileURL, got)
+	}
+
+	// Browser/serve hosts (FilesFS != nil) and previews cannot open host file:// links.
+	m.opts.FilesFS = fstest.MapFS{}
+	if m.canOpenFileLink(fileURL) || m.allowedLink(fileURL) != "" {
+		t.Fatal("FilesFS host allowed file:// link")
+	}
+	if got := strings.Join(entryLabels(linkEntries(m, fileURL, "Open")), ", "); got != "Copy address" {
+		t.Fatalf("FilesFS linkEntries = %q", got)
+	}
+	m.opts.FilesFS = nil
+
+	// Remote file:// hosts are rejected.
+	if m.canOpenFileLink("file://evil.example/etc/passwd") {
+		t.Fatal("remote file:// host accepted")
+	}
+
+	// Clicking the file:// link opens sample.go inside gloss at line 25.
+	m.markdown.offset = 0
+	x, y := -1, -1
+	for row := 0; row < m.bodyHeight(); row++ {
+		for col := 0; col < m.width; col++ {
+			if m.linkAt(col, row) == fileURL {
+				x, y = col, row
+				break
+			}
+		}
+		if x >= 0 {
+			break
+		}
+	}
+	if x < 0 {
+		t.Fatal("no file:// link hit area")
+	}
+	m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	_, cmd := m.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
+	drainAnimation(t, m, cmd)
+
+	if m.index != 1 || filepath.Base(m.opts.Files[m.index]) != "sample.go" {
+		t.Fatalf("did not switch to sample.go: index=%d files=%v note=%q", m.index, m.opts.Files, m.note)
+	}
+	if m.markdown == nil || m.markdown.lines[m.markdown.offset].line != 25 {
+		t.Fatalf("did not jump to line 25: offset=%d line=%d", m.markdown.offset, m.markdown.lines[m.markdown.offset].line)
+	}
+	if !m.isFetched() || len(m.Fetched()) != 0 {
+		t.Fatalf("local file:// link should be closable via Esc but never listed in Fetched() for deletion: isFetched=%v Fetched=%v", m.isFetched(), m.Fetched())
+	}
+	if m.picking() != "" || len(m.added) != 0 {
+		t.Fatalf("local file:// link from document must not auto-pick: picking=%q added=%v", m.picking(), m.added)
+	}
+
+	// Pressing Esc closes sample.go without deleting it from disk and returns to report.md.
+	_, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	drainAnimation(t, m, cmd)
+	if m.index != 0 || len(m.opts.Files) != 1 {
+		t.Fatalf("Esc did not return to report.md: index=%d files=%v", m.index, m.opts.Files)
+	}
+	if _, err := os.Stat(codePath); err != nil {
+		t.Fatalf("sample.go was removed from disk on Esc: %v", err)
 	}
 }

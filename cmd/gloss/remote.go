@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"nimbleterminal.dev/gloss/internal/app"
+	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/remote"
 )
 
@@ -88,6 +89,9 @@ func sendRemote(opts options, stdout, stderr io.Writer) error {
 			if webAddress(name) {
 				req.Paths = append(req.Paths, name)
 				continue
+			}
+			if local, _, ok := document.FileURL(name); ok {
+				name = local
 			}
 			// The viewer takes absolute paths; a file that is not there is
 			// said so here, before it is asked.

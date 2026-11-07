@@ -152,3 +152,31 @@ func TestExtensionsAreTheOnesDetected(t *testing.T) {
 		}
 	}
 }
+
+func TestFileURL(t *testing.T) {
+	for _, tc := range []struct {
+		url      string
+		wantPath string
+		wantLine int
+		wantOK   bool
+	}{
+		{"file:///tmp/a%20b.go", filepath.FromSlash("/tmp/a b.go"), 0, true},
+		{"file://localhost/tmp/a.go#L42", filepath.FromSlash("/tmp/a.go"), 42, true},
+		{"FILE://LOCALHOST/tmp/a.go#l12-L20", filepath.FromSlash("/tmp/a.go"), 12, true},
+		{"file:///tmp/a.go#L12-20", filepath.FromSlash("/tmp/a.go"), 12, true},
+		{"file://example.com/tmp/a.go", "", 0, false},
+		{"file://user:pass@localhost/tmp/a.go", "", 0, false},
+		{"file:///tmp/a.go?x=1", "", 0, false},
+		{"file:///tmp/a.go#section", "", 0, false},
+		{"file:///tmp/a.go#L0", "", 0, false},
+		{"file:///tmp/a.go#L20-L10", "", 0, false},
+		{"file:///tmp/a\x00.go", "", 0, false},
+		{"file:///tmp/a\n.go", "", 0, false},
+		{"https://example.com/tmp/a.go", "", 0, false},
+	} {
+		path, line, ok := FileURL(tc.url)
+		if ok != tc.wantOK || path != tc.wantPath || line != tc.wantLine {
+			t.Errorf("FileURL(%q) = (%q, %d, %v), want (%q, %d, %v)", tc.url, path, line, ok, tc.wantPath, tc.wantLine, tc.wantOK)
+		}
+	}
+}

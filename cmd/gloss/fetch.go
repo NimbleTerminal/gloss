@@ -147,6 +147,10 @@ func (f *fetchFolder) fetch(ctx context.Context, address string, accept document
 func downloadArguments(ctx context.Context, args []string, folder *fetchFolder, accept document.AcceptFilter, failed func(address string, err error)) (files []string, origins map[string]string, err error) {
 	files = slices.Clone(args)
 	for i, arg := range args {
+		if path, _, ok := document.FileURL(arg); ok {
+			files[i] = path
+			continue
+		}
 		var err error
 		switch {
 		case webAddress(arg):

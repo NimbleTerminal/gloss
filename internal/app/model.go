@@ -197,10 +197,11 @@ type textState struct {
 	document       string
 	documentCtx    context.Context
 	documentCancel context.CancelFunc
-	lineNumbers    bool          // Show file line numbers, where the view's rows are file lines.
-	lineInput      *lineInput    // The go-to-line prompt, while it is open.
-	chopLines      bool          // Cut long lines at the right edge instead of wrapping them.
+	lineNumbers    bool       // Show file line numbers, where the view's rows are file lines.
+	lineInput      *lineInput // The go-to-line prompt, while it is open.
+	chopLines      bool       // Cut long lines at the right edge instead of wrapping them.
 	savedMarkdown  *markdownView
+	savedLine      int // 1-based line to jump to on load (from a file://#L<n> link).
 	sheet          *sheetView
 	savedSheet     *sheetView // The cell to return to when a fetched file closes.
 	savedFocus     int        // 1 + the Markdown item to focus again when the document comes back; 0 for none.
@@ -520,7 +521,7 @@ func (m *Model) showRestoring(i int, restore func()) tea.Cmd {
 	m.clearSearch()
 	m.index, m.page, m.pages, m.kind = i, 1, 1, ""
 	m.source, m.zoom, m.panX, m.panY = nil, 0, 0, 0
-	m.savedCamera, m.savedMarkdown, m.savedFocus, m.fields = nil, nil, 0, nil
+	m.savedCamera, m.savedMarkdown, m.savedLine, m.savedFocus, m.fields = nil, nil, 0, 0, nil
 	m.partsShown = nil // A choice of parts is for one file.
 	cleared := m.clearGraphics()
 	if restore != nil {
@@ -860,6 +861,8 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		return nil
 	case fetchResult:
 		return m.fetchedFile(v)
+	case fileLinkResult:
+		return m.fileLinkOpened(v)
 	case partsResult:
 		return m.assembled(v)
 	case thumbResult:
@@ -1028,7 +1031,14 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 			m.markdown.raw, m.markdown.offset, m.markdown.left = m.savedMarkdown.raw, m.savedMarkdown.offset, m.savedMarkdown.left
 			m.savedMarkdown = nil
 		}
+		if m.savedLine > 0 && !m.markdown.numbered() {
+			m.markdown.raw = true
+		}
 		laid := tea.Batch(m.markdown.setKitty(m.kitty), m.layoutMarkdown())
+		if m.savedLine > 0 {
+			m.markdown.goLine(m.savedLine)
+			m.savedLine = 0
+		}
 		if m.savedFocus > 0 {
 			if items := m.markdown.items(); m.savedFocus <= len(items) {
 				m.markdown.focus = &items[m.savedFocus-1]
@@ -1036,6 +1046,24 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 			m.savedFocus = 0
 		}
 		return tea.Sequence(cleanup, laid)
+	}
+	if m.typeset != nil && m.savedMarkdown != nil {
+		saved := m.savedMarkdown
+		m.savedMarkdown = nil
+		cmd := m.showTypesetText()
+		m.markdown.raw, m.markdown.offset, m.markdown.left = saved.raw, saved.offset, saved.left
+		return tea.Sequence(cleanup, cmd, m.layoutMarkdown())
+	}
+	if m.savedLine > 0 {
+		line := m.savedLine
+		m.savedLine = 0
+		if m.typeset != nil && (m.typesetShown == nil || m.typesetShown.Lines == 0) {
+			cmd := m.showTypesetText()
+			m.markdown.raw = true
+			laid := m.layoutMarkdown()
+			m.markdown.goLine(line)
+			return tea.Sequence(cleanup, cmd, laid)
+		}
 	}
 	if v.Mesh != nil {
 		return m.showMesh(v, cleanup)

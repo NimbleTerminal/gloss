@@ -23,6 +23,30 @@ func documentLink(address string) string {
 	if _, ok := document.FootnotePeer(address); ok {
 		return address
 	}
+	if _, _, ok := document.FileURL(address); ok {
+		return address
+	}
+	return webLink(address)
+}
+
+// canOpenFileLink reports whether address is a local file:// URL that this
+// viewer may open inside gloss. Browser/serve hosts (FilesFS != nil) and
+// previews never open host files from document links.
+func (m *Model) canOpenFileLink(address string) bool {
+	if m.opts.FilesFS != nil || m.isPreview {
+		return false
+	}
+	_, _, ok := document.FileURL(address)
+	return ok
+}
+
+func (m *Model) allowedLink(address string) string {
+	if _, ok := document.FootnotePeer(address); ok {
+		return address
+	}
+	if m.pageFragment(address) || m.canOpenFileLink(address) {
+		return address
+	}
 	return webLink(address)
 }
 
@@ -75,11 +99,11 @@ func (m *Model) linkAt(x, y int) string {
 		}
 		if index := md.lines[row].image; index >= 0 {
 			if md.renderedText != nil {
-				return webLink(md.renderedText.imageLinks[index])
+				return m.allowedLink(md.renderedText.imageLinks[index])
 			}
 			return ""
 		}
-		return oscLinkAt(md.lines[row].text, x)
+		return m.allowedLink(oscLinkAt(md.lines[row].text, x))
 	}
 	if m.typeset == nil || m.source == nil || !m.typesetViewMatches() || m.typesetActive != 0 || m.pictureBusy() {
 		return ""
@@ -90,10 +114,7 @@ func (m *Model) linkAt(x, y int) string {
 	}
 	for _, link := range m.typesetLinks {
 		if at.In(link.Rect) {
-			if m.pageFragment(link.URL) {
-				return link.URL
-			}
-			return documentLink(link.URL)
+			return m.allowedLink(link.URL)
 		}
 	}
 	return ""
@@ -116,7 +137,7 @@ func (m *Model) linkMouse(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		m.pressedLink = m.linkAt(v.X, v.Y)
-		if _, internal := document.FootnotePeer(m.pressedLink); !internal && !m.pageFragment(m.pressedLink) && m.opts.OpenLink == nil {
+		if _, internal := document.FootnotePeer(m.pressedLink); !internal && !m.pageFragment(m.pressedLink) && !m.canOpenFileLink(m.pressedLink) && m.opts.OpenLink == nil {
 			m.pressedLink = ""
 		}
 		m.linkPoint = image.Pt(v.X, v.Y)
@@ -142,6 +163,9 @@ func (m *Model) linkMouse(msg tea.Msg) (tea.Cmd, bool) {
 		if m.pageFragment(address) {
 			return m.goToFragment(address), true
 		}
+		if m.canOpenFileLink(address) {
+			return m.openFileLink(address), true
+		}
 		open, generation := m.opts.OpenLink, m.generation
 		return func() tea.Msg { return linkOpened{generation, open(address)} }, true
 	}
@@ -149,8 +173,8 @@ func (m *Model) linkMouse(msg tea.Msg) (tea.Cmd, bool) {
 }
 
 // linkEntries lists what can be done with a link: go to the place on an
-// HTML page it names, open it in the browser, called label, when it is a
-// web address and the host has one, and copy its address.
+// HTML page it names, open a local file:// link in gloss, open a web address
+// in the browser when the host has one, and copy its address.
 // fetchEntries are what --fetch allows with a web address: downloading it
 // to show in gloss, or to keep.
 func fetchEntries(m *Model, address string) []menuEntry {
@@ -163,11 +187,11 @@ func fetchEntries(m *Model, address string) []menuEntry {
 	}
 }
 
-// bareURL is a web address written out in text, not made a link.
-var bareURL = regexp.MustCompile(`https?://[^\s<>"'` + "`" + `]+`)
+// bareURL is a web or local file address written out in text, not made a link.
+var bareURL = regexp.MustCompile(`(?:https?|file)://[^\s<>"'` + "`" + `]+`)
 
-// bareURLAt is the web address written in text that covers byte at, without
-// the punctuation a sentence puts after it; empty when there is none.
+// bareURLAt is the web or local file address written in text that covers byte
+// at, without the punctuation a sentence puts after it; empty when there is none.
 func bareURLAt(text string, at int) string {
 	for _, span := range bareURL.FindAllStringIndex(text, -1) {
 		if at < span[0] || at >= span[1] {
@@ -176,6 +200,9 @@ func bareURLAt(text string, at int) string {
 		address := trimAddress(text[span[0]:span[1]])
 		if at >= span[0]+len(address) {
 			return "" // On the punctuation after it.
+		}
+		if _, _, ok := document.FileURL(address); ok {
+			return address
 		}
 		return webLink(address)
 	}
@@ -236,6 +263,9 @@ func linkEntries(m *Model, url string, label string) []menuEntry {
 	var entries []menuEntry
 	if m.pageFragment(url) {
 		entries = append(entries, menuEntry{"go-to", i18n.T("app.actions.goTo", "Go to"), func(m *Model) tea.Cmd { return m.goToFragment(url) }})
+	}
+	if m.canOpenFileLink(url) {
+		entries = append(entries, menuEntry{"open-gloss", i18n.T("app.actions.openGloss", "Open in gloss"), func(m *Model) tea.Cmd { return m.openFileLink(url) }})
 	}
 	if webLink(url) != "" && m.opts.OpenLink != nil {
 		entries = append(entries, menuEntry{"open-link", label, func(m *Model) tea.Cmd {

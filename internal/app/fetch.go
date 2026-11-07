@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	tea "charm.land/bubbletea/v2"
+	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/i18n"
 )
 
@@ -15,11 +16,20 @@ type fetchResult struct {
 	err           error
 }
 
-// A file opened from another document, a fetched address or a Markdown
-// table, which Escape closes, returning to where it was opened.
+type fileLinkResult struct {
+	generation uint64
+	path       string
+	line       int
+	err        error
+}
+
+// A file opened from another document, a fetched address, a local file://
+// link or a Markdown table, which Escape closes, returning to where it was opened.
 type fetchedDoc struct {
 	path       string
 	table      bool          // A Markdown table's CSV: the viewer's own, never handed over or picked.
+	local      bool          // A local file opened from a file:// link: never removed on close or exit, never auto-picked.
+	keepInList bool          // Already in m.opts.Files before the link opened it; Esc keeps it in the list.
 	from       int           // The document's place in the file list.
 	sheet      *sheetView    // The sheet as it was, cursor included.
 	markdown   *markdownView // The Markdown text view as it was: source or rendered, scrolled.
@@ -27,15 +37,68 @@ type fetchedDoc struct {
 	focus      int           // 1 + the item focused on a Markdown page; 0 for none.
 }
 
-// Fetched lists the files opened from other documents this session
+// Fetched lists the temporary files opened from other documents this session
 // (downloads and tables' CSVs), for the caller to remove when gloss is done,
-// unless they were picked.
+// unless they were picked. Local files opened via file:// links are never listed.
 func (m *Model) Fetched() []string {
-	paths := make([]string, len(m.fetched))
-	for i, f := range m.fetched {
-		paths[i] = f.path
+	paths := make([]string, 0, len(m.fetched))
+	for _, f := range m.fetched {
+		if !f.local {
+			paths = append(paths, f.path)
+		}
 	}
 	return paths
+}
+
+// localLinkFile says path was added to the session by following a file://
+// link inside a document, not given by the user.
+func (m *Model) localLinkFile(path string) bool {
+	return slices.ContainsFunc(m.fetched, func(f fetchedDoc) bool { return f.local && !f.keepInList && f.path == path })
+}
+
+// openFileLink probes and opens a local file:// link inside gloss, never
+// delegating to the OS browser or launcher.
+func (m *Model) openFileLink(address string) tea.Cmd {
+	if !m.canOpenFileLink(address) {
+		return nil
+	}
+	path, line, ok := document.FileURL(address)
+	if !ok {
+		return nil
+	}
+	forced, accept, strict, generation := m.opts.Type, m.opts.Accept, m.opts.StrictMode, m.generation
+	return func() tea.Msg {
+		full, err := filepath.Abs(path)
+		if err == nil {
+			path = full
+			_, err = document.Probe(path, forced, strict)
+		}
+		if err == nil {
+			err = accept.CheckFile(nil, path, strict)
+		}
+		return fileLinkResult{generation: generation, path: path, line: line, err: err}
+	}
+}
+
+func (m *Model) fileLinkOpened(r fileLinkResult) tea.Cmd {
+	if r.generation != m.generation {
+		return nil
+	}
+	if r.err != nil {
+		m.note = safe(filepath.Base(r.path)) + ": " + safe(document.SkipReason(r.err))
+		return nil
+	}
+	path := r.path
+	idx := m.fileIndex(path)
+	if idx >= 0 {
+		path = m.opts.Files[idx]
+	}
+	f := fetchedDoc{path: path, local: true, keepInList: idx >= 0, from: m.index, sheet: m.sheet, typesetTop: m.typesetTop, focus: m.focusedItem() + 1}
+	if v := m.markdown; v != nil {
+		f.markdown = &markdownView{raw: v.raw, offset: v.offset, left: v.left}
+	}
+	m.fetched = append(m.fetched, f)
+	return m.addDropped(dropResult{files: []string{path}, line: r.line})
 }
 
 // open fetches the address under the cursor and shows what it names.
@@ -140,22 +203,32 @@ func (m *Model) isFetched() bool {
 }
 
 // closeFetched drops the fetched file on screen, from the list and from
-// disk, and returns to the cell it was opened from.
+// disk when temporary, and returns to where it was opened from.
 func (m *Model) closeFetched() (tea.Cmd, bool) {
 	if !m.isFetched() {
 		return nil, false
 	}
-	i := slices.IndexFunc(m.fetched, func(f fetchedDoc) bool { return f.path == m.opts.Files[m.index] })
-	f := m.fetched[i]
-	m.fetched = slices.Delete(m.fetched, i, i+1)
-	m.added = slices.DeleteFunc(m.added, func(p string) bool { return p == f.path })
-	m.opts.Files = slices.Delete(m.opts.Files, m.index, m.index+1)
-	for j := range m.fetched {
-		if m.fetched[j].from > m.index {
-			m.fetched[j].from--
+	i := -1
+	for j := len(m.fetched) - 1; j >= 0; j-- {
+		if m.fetched[j].path == m.opts.Files[m.index] {
+			i = j
+			break
 		}
 	}
-	os.Remove(f.path)
+	f := m.fetched[i]
+	m.fetched = slices.Delete(m.fetched, i, i+1)
+	if !f.local {
+		m.added = slices.DeleteFunc(m.added, func(p string) bool { return p == f.path })
+		os.Remove(f.path)
+	}
+	if !f.keepInList {
+		m.opts.Files = slices.Delete(m.opts.Files, m.index, m.index+1)
+		for j := range m.fetched {
+			if m.fetched[j].from > m.index {
+				m.fetched[j].from--
+			}
+		}
+	}
 	m.savedSheet = f.sheet
 	m.note = i18n.Tf("app.note.closed", "closed %s", safe(filepath.Base(f.path)))
 	return m.showRestoring(max(0, min(f.from, len(m.opts.Files)-1)), func() {

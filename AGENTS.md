@@ -270,7 +270,14 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   fall back to the embedded thumbnail.
 - **Markdown**: native text/typeset views open HTTP(S) links and linked figures
   in the default browser on click, preserving wheel scrolling. The host supplies
-  `Options.OpenLink`; browser/serve hosts leave it nil. Normal text retains OSC 8.
+  `Options.OpenLink`; browser/serve hosts leave it nil. Local `file://` links
+  (`document.FileURL`: empty or `localhost` host, no credentials or query,
+  absolute path, optional `#L<n>` or `#L<n>-L<m>` fragment) open inside gloss
+  itself in the native viewer (`FilesFS == nil`, not previews) on click or
+  **Open in gloss** in the `a` menu, jumping to `#L<n>` when given (`savedLine`,
+  `typesetGoLine`) and returning on `Esc` without deleting the file or marking
+  it picked (`fetchedDoc.local`, `localLinkFile`); `file://` is never passed to
+  `Options.OpenLink`. Normal text retains OSC 8.
   Typeset links preview their URL in the status bar on hover using all-motion
   mouse reporting, and are tinted behind their text (`typesetHover`, the link
   item's `Marks` as `Request.TypesetMarks`, nttypeset's `RasterOptions.Marks`); normal text retains the terminal's own hover behavior.

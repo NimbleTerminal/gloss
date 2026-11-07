@@ -7,7 +7,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"unicode"
 
 	svg "nimbleterminal.dev/ntsvg"
 )
@@ -69,13 +71,56 @@ func regularFile(path string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-func dropPath(s string) (string, bool) {
-	if strings.HasPrefix(s, "file://") {
-		u, err := url.Parse(s)
-		if err != nil || (u.Host != "" && u.Host != "localhost") || !strings.HasPrefix(u.Path, "/") {
-			return "", false
+// FileURL parses a local file:// URL into its filesystem path and optional
+// 1-based starting line from a #L<n> or #L<n>-L<m> fragment. Remote hosts,
+// credentials, queries, control characters and other fragments are refused.
+func FileURL(address string) (path string, line int, ok bool) {
+	if strings.IndexFunc(address, unicode.IsControl) >= 0 {
+		return "", 0, false
+	}
+	u, err := url.Parse(address)
+	if err != nil || !strings.EqualFold(u.Scheme, "file") || u.User != nil || u.RawQuery != "" ||
+		(u.Host != "" && !strings.EqualFold(u.Host, "localhost")) || !strings.HasPrefix(u.Path, "/") || strings.ContainsRune(u.Path, 0) {
+		return "", 0, false
+	}
+	if u.Fragment != "" {
+		line, ok = parseLineFragment(u.Fragment)
+		if !ok {
+			return "", 0, false
 		}
-		return filepath.FromSlash(u.Path), true
+	}
+	p := u.Path
+	if filepath.Separator == '\\' && len(p) >= 3 && p[0] == '/' && p[2] == ':' {
+		p = p[1:]
+	}
+	return filepath.FromSlash(p), line, true
+}
+
+func parseLineFragment(frag string) (int, bool) {
+	if len(frag) < 2 || (frag[0] != 'L' && frag[0] != 'l') {
+		return 0, false
+	}
+	start, end, ranged := strings.Cut(frag[1:], "-")
+	n, err := strconv.Atoi(start)
+	if err != nil || n < 1 {
+		return 0, false
+	}
+	if ranged {
+		if len(end) > 0 && (end[0] == 'L' || end[0] == 'l') {
+			end = end[1:]
+		}
+		m, err := strconv.Atoi(end)
+		if err != nil || m < n {
+			return 0, false
+		}
+	}
+	return n, true
+}
+
+func dropPath(s string) (string, bool) {
+	if strings.HasPrefix(s, "file://") || strings.HasPrefix(strings.ToLower(s), "file://") {
+		path, _, ok := FileURL(s)
+		return path, ok
 	}
 	if strings.Contains(s, "://") {
 		return "", false

@@ -23,6 +23,7 @@ type dropResult struct {
 	// became of its files; a drop does neither.
 	remote bool
 	page   int
+	line   int
 	reply  chan<- remote.Response
 }
 
@@ -91,8 +92,8 @@ func (m *Model) addDropped(r dropResult) tea.Cmd {
 	m.skipped = append(m.skipped, r.skipped...)
 	first, added := -1, 0
 	for _, path := range r.files {
-		if !m.tableFile(path) {
-			m.handOver(path) // A table's CSV is the viewer's, not the user's to send.
+		if !m.tableFile(path) && !m.localLinkFile(path) {
+			m.handOver(path) // A table's CSV or a file:// link is the document's, not the user's to send.
 		}
 		i := m.fileIndex(path)
 		if i < 0 {
@@ -145,12 +146,15 @@ func (m *Model) addDropped(r dropResult) tea.Cmd {
 	case m.listing():
 		m.selection = first
 		cmd = m.closeMenu(true)
-	case r.remote || r.page > 0:
-		// Asked from outside, or to start on a page: the file starts over,
-		// even the one on screen.
+	case r.remote || r.page > 0 || r.line > 0:
+		// Asked from outside, or to start on a page or line: the file starts
+		// over, even the one on screen.
 		cmd = m.showRestoring(first, func() {
 			if r.page > 0 {
 				m.page = r.page
+			}
+			if r.line > 0 {
+				m.savedLine, m.typesetGoLine = r.line, r.line
 			}
 		})
 	case first == m.index:
@@ -204,7 +208,7 @@ func (m *Model) picking() string {
 	case len(m.added) == 1:
 		return safe(filepath.Base(m.added[0]))
 	}
-	if m.tableFile(m.opts.Files[m.index]) {
+	if m.tableFile(m.opts.Files[m.index]) || m.localLinkFile(m.opts.Files[m.index]) {
 		return ""
 	}
 	return safe(filepath.Base(m.opts.Files[m.index]))

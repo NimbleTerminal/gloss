@@ -103,6 +103,14 @@ func TestDownloadArgumentsOtherScheme(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "only http and https") {
 		t.Fatalf("err=%v", err)
 	}
+	if _, _, err := downloadArguments(context.Background(), []string{"file://example.com/a.png"}, &folder, "", nil); err == nil {
+		t.Fatal("remote file:// host accepted")
+	}
+	t.Setenv("GLOSS_NO_FETCH", "1")
+	files, origins, err := downloadArguments(context.Background(), []string{"file:///tmp/a%20b.md#L10"}, &folder, "", nil)
+	if err != nil || len(files) != 1 || files[0] != filepath.FromSlash("/tmp/a b.md") || len(origins) != 0 {
+		t.Fatalf("files=%v origins=%v err=%v", files, origins, err)
+	}
 }
 
 func TestDownloadArgumentsReportsFailure(t *testing.T) {
