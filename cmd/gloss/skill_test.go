@@ -62,7 +62,10 @@ func TestSkillInstallAuto(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Kimi Code's home, moved by KIMI_CODE_HOME, is found as well.
+	// Antigravity and Kimi Code's home (moved by KIMI_CODE_HOME) are found as well.
+	if err := os.MkdirAll(filepath.Join(home, ".gemini", "config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	kimi := filepath.Join(home, "kimi-home")
 	t.Setenv("KIMI_CODE_HOME", kimi)
 	if err := os.Mkdir(kimi, 0o755); err != nil {
@@ -71,6 +74,9 @@ func TestSkillInstallAuto(t *testing.T) {
 	stdout.Reset()
 	if err := installSkill("", &stdout, &stderr); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), filepath.Join(home, ".gemini", "config", "skills", "gloss", "SKILL.md")) {
+		t.Fatalf("Antigravity's folder missed: %q", stdout.String())
 	}
 	if !strings.Contains(stdout.String(), filepath.Join(kimi, "skills", "gloss", "SKILL.md")) {
 		t.Fatalf("Kimi Code's folder missed: %q", stdout.String())

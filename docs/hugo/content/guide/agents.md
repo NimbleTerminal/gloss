@@ -18,7 +18,8 @@ gloss skill show                                 # print it, to place it by hand
 
 Installation always writes the shared `~/.agents/skills` folder, which Codex
 and other agents read but do not create, and the folder of each agent found by
-its home: Claude Code (`~/.claude/skills`) and Kimi Code (`~/.kimi-code/skills`,
+its home: Claude Code (`~/.claude/skills`), Antigravity (`~/.gemini/config/skills`),
+and Kimi Code (`~/.kimi-code/skills`,
 or `$KIMI_CODE_HOME`). It reports each agent and skill path once in the
 terminal. Redirected stdout contains just the installed paths, one per line,
 for scripts; progress messages go to stderr.

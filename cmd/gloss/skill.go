@@ -32,6 +32,7 @@ func skillHomes() []skillHome {
 	shared := filepath.Join(home, ".agents", "skills")
 	return []skillHome{
 		{"Claude Code", filepath.Join(home, ".claude"), filepath.Join(home, ".claude", "skills")},
+		{"Antigravity", filepath.Join(home, ".gemini", "config"), filepath.Join(home, ".gemini", "config", "skills")},
 		{"Kimi Code", kimi, filepath.Join(kimi, "skills")},
 		{"shared agents folder", "", shared},
 	}
