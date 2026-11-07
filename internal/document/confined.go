@@ -23,12 +23,25 @@ type confinedRequest struct {
 	Accept                                                           AcceptFilter
 }
 
-func (l *Loader) loadConfined(q Request) Result {
-	out := Result{Generation: q.Generation}
+func checkConfinedRequest(q Request) error {
 	// Layout is a generic export/thumbnail hint. Supported formats do not
 	// use HTML layout, and confinedWork rejects HTML after format detection.
-	if q.Typeset || q.MarkdownMode == "typeset" {
-		out.Err = errors.New("strict mode does not yet support typesetting or HTML layout")
+	if q.Typeset || q.MarkdownMode == "typeset" || q.TypesetView != nil || q.TypesetSelect != nil || len(q.TypesetFocus) > 0 || len(q.TypesetMarks) > 0 || q.Playback != nil {
+		return errors.New("strict mode does not yet support typesetting or HTML layout")
+	}
+	if q.At != 0 || len(q.Times) > 0 || q.FrameCount != 0 {
+		return errors.New("strict mode does not yet support video")
+	}
+	if !q.Parts.Empty() || len(q.Shown) > 0 || q.Up != "" || q.Color != nil || q.PaintAll {
+		return errors.New("strict mode does not yet support 3D meshes")
+	}
+	return nil
+}
+
+func (l *Loader) loadConfined(q Request) Result {
+	out := Result{Generation: q.Generation}
+	if err := checkConfinedRequest(q); err != nil {
+		out.Err = err
 		return out
 	}
 	data, err := readFileFrom(l.Files, q.Path)

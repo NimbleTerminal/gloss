@@ -19,13 +19,13 @@ func TestTypesetViewportProgressAndCancellation(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if r.TypesetDone || l.direct.Done() || l.direct.Laid() >= len(l.typesetDocument.Blocks) {
+	if r.TypesetDone || l.typeset().direct.Done() || l.typeset().direct.Laid() >= len(l.typeset().typesetDocument.Blocks) {
 		t.Fatal("first viewport completed whole document")
 	}
-	first, engine := l.direct, l.typesetEngine
+	first, engine := l.typeset().direct, l.typeset().typesetEngine
 	q.TypesetView = &TypesetViewport{Top: 300, Height: 400}
 	r = l.Load(q)
-	if r.Err != nil || l.direct != first || l.typesetEngine != engine || r.TypesetView.Top != 300 {
+	if r.Err != nil || l.typeset().direct != first || l.typeset().typesetEngine != engine || r.TypesetView.Top != 300 {
 		t.Fatalf("scroll did not reuse layout: %v", r.Err)
 	}
 	q.TypesetView = &TypesetViewport{End: true, Height: 400, Zoom: 1}
@@ -120,7 +120,7 @@ func TestTypesetZoomReflows(t *testing.T) {
 					return r
 				}
 				load()
-				old := l.direct
+				old := l.typeset().direct
 				if err := old.EnsureBlock(context.Background(), 12); err != nil {
 					t.Fatal(err)
 				}
@@ -130,24 +130,24 @@ func TestTypesetZoomReflows(t *testing.T) {
 				load()
 				q.TypesetView.Zoom = 5
 				r := load()
-				if l.direct == old || l.direct.Width() != r.TypesetView.Width {
+				if l.typeset().direct == old || l.typeset().direct.Width() != r.TypesetView.Width {
 					t.Fatal("zoom did not change layout measure")
 				}
-				larger := l.direct.Bounds()[5].Dy()
-				if r.TypesetView.Top != l.direct.Starts()[5] {
-					t.Fatalf("lost source line: top=%d want=%d", r.TypesetView.Top, l.direct.Starts()[5])
+				larger := l.typeset().direct.Bounds()[5].Dy()
+				if r.TypesetView.Top != l.typeset().direct.Starts()[5] {
+					t.Fatalf("lost source line: top=%d want=%d", r.TypesetView.Top, l.typeset().direct.Starts()[5])
 				}
 				// Zoom out while deep in a wrapped source line. Reflow must
 				// not reinterpret that old pixel offset as a later file line.
 				if !chop {
-					q.TypesetView.Top = l.direct.Bounds()[5].Max.Y - 2
+					q.TypesetView.Top = l.typeset().direct.Bounds()[5].Max.Y - 2
 				} else {
 					q.TypesetView.Top = r.TypesetView.Top
 				}
 				q.TypesetView.Zoom = -5
 				r = load()
-				smaller := l.direct.Bounds()[5].Dy()
-				if r.TypesetView.Top < l.direct.Starts()[5] || r.TypesetView.Top >= l.direct.Starts()[6] {
+				smaller := l.typeset().direct.Bounds()[5].Dy()
+				if r.TypesetView.Top < l.typeset().direct.Starts()[5] || r.TypesetView.Top >= l.typeset().direct.Starts()[6] {
 					t.Fatal("zoom-out lost source line")
 				}
 				if chop {

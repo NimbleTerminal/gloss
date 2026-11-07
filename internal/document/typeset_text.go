@@ -56,15 +56,25 @@ func (l *Loader) loadTypesetText(q Request, data []byte, file []Field, kind stri
 	if err != nil {
 		return fail(err)
 	}
-	return l.startTypeset(q, data, file, kind, source, text, info, eng, doc)
+	return l.newTypesetSession(q, data, file, kind, source, text, info, eng, doc).render(q)
 }
 
-func (l *Loader) startTypeset(q Request, data []byte, file []Field, kind string, source *Markdown, text string, info []Field, eng *nttypeset.Engine, doc *nttypeset.Document) Result {
-	l.path, l.file = q.Path, file
-	l.typesetAnimate = q.Animate && !q.Preview
-	l.typeset, l.typesetBase, l.typesetHash = source, q.BaseDir, sha256.Sum256(data)
-	l.typesetDark = q.Theme.Dark
-	l.typesetType, l.typesetKind, l.typesetText, l.typesetInfo = q.Type, kind, text, info
-	l.typesetEngine, l.typesetDocument = eng, doc
-	return l.renderTypeset(q)
+func (l *Loader) newTypesetSession(q Request, data []byte, file []Field, kind string, source *Markdown, text string, info []Field, eng *nttypeset.Engine, doc *nttypeset.Document) *typesetSession {
+	s := &typesetSession{
+		files:           l.Files,
+		file:            file,
+		typesetAnimate:  q.Animate && !q.Preview,
+		typeset:         source,
+		typesetBase:     q.BaseDir,
+		typesetHash:     sha256.Sum256(data),
+		typesetDark:     q.Theme.Dark,
+		typesetType:     q.Type,
+		typesetKind:     kind,
+		typesetText:     text,
+		typesetInfo:     info,
+		typesetEngine:   eng,
+		typesetDocument: doc,
+	}
+	l.path, l.session = q.Path, s
+	return s
 }

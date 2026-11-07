@@ -28,7 +28,7 @@ func TestTypesetTextLiteralAndHighlighted(t *testing.T) {
 			}
 			var text strings.Builder
 			colored := false
-			for i, b := range l.typesetDocument.Blocks {
+			for i, b := range l.typeset().typesetDocument.Blocks {
 				if b.Kind != nttypeset.KindLine {
 					t.Fatalf("text parsed as Markdown: %d", b.Kind)
 				}
@@ -49,9 +49,9 @@ func TestTypesetTextLiteralAndHighlighted(t *testing.T) {
 			if !tc.code && !strings.Contains(text.String(), "# Café *literal* [link](https://example.com)") {
 				t.Fatal(text.String())
 			}
-			eng, doc := l.typesetEngine, l.typesetDocument
+			eng, doc := l.typeset().typesetEngine, l.typeset().typesetDocument
 			q.TypesetWidth, q.Generation = 300, 1
-			if r = l.Load(q); r.Err != nil || l.typesetEngine != eng || l.typesetDocument != doc {
+			if r = l.Load(q); r.Err != nil || l.typeset().typesetEngine != eng || l.typeset().typesetDocument != doc {
 				t.Fatal("resize discarded preparation", r.Err)
 			}
 			q.Typeset, q.Generation = false, 2
@@ -66,7 +66,7 @@ func TestTypesetTextLimits(t *testing.T) {
 	for _, data := range [][]byte{bytes.Repeat([]byte("x"), MaxMarkdownBytes+1), {0xff}, []byte(strings.Repeat("line\n", 8193))} {
 		l := &Loader{Files: fstest.MapFS{"input.txt": {Data: data}}}
 		r := l.Load(Request{Theme: testTheme("light"), Path: "input.txt", Type: "text", Typeset: true})
-		if r.Err == nil || l.typesetEngine != nil {
+		if r.Err == nil || l.typeset() != nil {
 			t.Fatal("over-budget input reached renderer")
 		}
 		l.Close()
@@ -81,10 +81,10 @@ func TestTypesetTextContentChange(t *testing.T) {
 	if r := l.Load(q); r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	old := l.typesetDocument
+	old := l.typeset().typesetDocument
 	files["input.txt"].Data = []byte("after")
 	q.Generation++
-	if r := l.Load(q); r.Err != nil || r.Text != "after\n" || l.typesetDocument == old {
+	if r := l.Load(q); r.Err != nil || r.Text != "after\n" || l.typeset().typesetDocument == old {
 		t.Fatal("stale content", r.Err)
 	}
 }

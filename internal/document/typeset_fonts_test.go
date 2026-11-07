@@ -42,24 +42,24 @@ func TestFontChangesReflowAndPreserveAssets(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	doc, eng, layout := l.typesetDocument, l.typesetEngine, l.direct
+	doc, eng, layout := l.typeset().typesetDocument, l.typeset().typesetEngine, l.typeset().direct
 	q.Font = "editorial"
 	r = l.Load(q)
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if l.typesetDocument != doc || l.typesetEngine != eng || l.direct == layout || r.TypesetView.Top == 0 {
+	if l.typeset().typesetDocument != doc || l.typeset().typesetEngine != eng || l.typeset().direct == layout || r.TypesetView.Top == 0 {
 		t.Fatal("font switch lost prepared content or did not reflow")
 	}
-	layout = l.direct
+	layout = l.typeset().direct
 	q.Theme = testTheme("nord")
 	r = l.Load(q)
-	if r.Err != nil || l.direct != layout {
+	if r.Err != nil || l.typeset().direct != layout {
 		t.Fatal("color change reshaped", r.Err)
 	}
 	q.Mono = "jetbrains"
 	r = l.Load(q)
-	if r.Err != nil || l.typesetEngine.Look().Code != "JetBrains Mono" {
+	if r.Err != nil || l.typeset().typesetEngine.Look().Code != "JetBrains Mono" {
 		t.Fatal("mono override", r.Err)
 	}
 	q.Font = "invalid"

@@ -29,5 +29,5 @@ func typesetHTML(q Request, data []byte, base string, files fs.FS, file []Field)
 	// text/search fallback. Subsequent exports may use another theme or width.
 	l := &Loader{}
 	defer l.Close()
-	return l.startTypeset(q, data, file, "html", &Markdown{}, "", Section("Page", Field{"Format", "HTML"}), eng, reading)
+	return l.newTypesetSession(q, data, file, "html", &Markdown{}, "", Section("Page", Field{"Format", "HTML"}), eng, reading).render(q)
 }

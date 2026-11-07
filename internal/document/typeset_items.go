@@ -37,11 +37,11 @@ type TypesetItem struct {
 
 // typesetItems lists the items of the page laid so far, in reading order.
 // A link around a picture is the picture's; a footnote's links are none.
-func (l *Loader) typesetItems(lay *nttypeset.Layout) []TypesetItem {
+func (s *typesetSession) typesetItems(lay *nttypeset.Layout) []TypesetItem {
 	page := nttypeset.View{Top: 0, Height: lay.Extent(), Width: lay.Width(), Scale: 1}
 	var items []TypesetItem
 	for _, im := range lay.Images(page) {
-		items = append(items, TypesetItem{Kind: TypesetPicture, Rects: []image.Rectangle{im.Rect}, Destination: im.Key, Path: l.typesetPaths[im.Key], Alt: l.typesetAlts[im.Key], Image: l.typesetImages[im.Key], Animated: l.typesetAnimations[im.Key] != nil})
+		items = append(items, TypesetItem{Kind: TypesetPicture, Rects: []image.Rectangle{im.Rect}, Destination: im.Key, Path: s.typesetPaths[im.Key], Alt: s.typesetAlts[im.Key], Image: s.typesetImages[im.Key], Animated: s.typesetAnimations[im.Key] != nil})
 	}
 	pictures := len(items)
 	last := -1 // The link item the previous link rect went to.
@@ -68,7 +68,7 @@ links:
 		last, prev = len(items)-1, link
 	}
 	// A table is where the layout drew it.
-	bounds, blocks := lay.Bounds(), l.typesetDocument.Blocks
+	bounds, blocks := lay.Bounds(), s.typesetDocument.Blocks
 	for i, rect := range bounds {
 		b := blocks[i]
 		if b.Kind != nttypeset.KindTable || len(b.Rows) == 0 || rect.Empty() {
@@ -131,10 +131,11 @@ func holdsItem(b nttypeset.Block) bool {
 func (l *Loader) TypesetTextAt(p image.Point) (string, int, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.direct == nil {
+	s, ok := l.session.(*typesetSession)
+	if !ok || s.direct == nil {
 		return "", 0, false
 	}
-	hit, ok := l.direct.TextAt(p)
+	hit, ok := s.direct.TextAt(p)
 	return hit.Text, hit.Rune, ok
 }
 

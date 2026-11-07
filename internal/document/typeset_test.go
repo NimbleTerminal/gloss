@@ -23,6 +23,16 @@ func (f forbidTypesetNetwork) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, os.ErrPermission
 }
 
+func (l *Loader) typeset() *typesetSession {
+	s, _ := l.session.(*typesetSession)
+	return s
+}
+
+func (l *Loader) htmlView() *htmlView {
+	h, _ := l.session.(*htmlView)
+	return h
+}
+
 func TestTypesetDirect(t *testing.T) {
 	old := http.DefaultTransport
 	http.DefaultTransport = forbidTypesetNetwork{t}
@@ -33,7 +43,7 @@ func TestTypesetDirect(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if r.Image == nil || r.Typeset == nil || r.Kind != "markdown" || l.pdf != nil || l.pdfReader != nil {
+	if _, pdf := l.session.(*pdfSession); r.Image == nil || r.Typeset == nil || r.Kind != "markdown" || pdf {
 		t.Fatal("typeset should draw without PDFium")
 	}
 	if r.Image.Bounds().Dx() != 800 || r.Pages < 2 {
@@ -78,13 +88,13 @@ func TestTypesetCache(t *testing.T) {
 	if r := l.Load(q); r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	first, engine := l.direct, l.typesetEngine
+	first, engine := l.typeset().direct, l.typeset().typesetEngine
 	q.DPI = 200
 	q.MaxEdge = 640
 	if r := l.Load(q); r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if first != l.direct {
+	if first != l.typeset().direct {
 		t.Fatal("resolution changed layout")
 	}
 	q.TypesetWidth = 240
@@ -92,17 +102,17 @@ func TestTypesetCache(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if l.direct == first || l.typesetEngine != engine {
+	if l.typeset().direct == first || l.typeset().typesetEngine != engine {
 		t.Fatal("resize must reuse fonts but change layout")
 	}
-	first = l.direct
-	if r := l.Load(q); r.Err != nil || l.direct != first {
+	first = l.typeset().direct
+	if r := l.Load(q); r.Err != nil || l.typeset().direct != first {
 		t.Fatal("identical request changed layout")
 	}
 	if err := os.WriteFile(path, []byte("# Changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if r := l.Load(q); r.Err != nil || l.direct == first {
+	if r := l.Load(q); r.Err != nil || l.typeset().direct == first {
 		t.Fatal("stale content")
 	}
 	q.MarkdownMode = "text"

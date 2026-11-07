@@ -22,8 +22,8 @@ func TestTypesetChunksFullHistory(t *testing.T) {
 		return r
 	}
 	r := load()
-	if r.TypesetView.Chunk != 0 || r.TypesetView.Chunks < 2 || r.TypesetView.Lines != lines || l.direct.Laid() >= 256 {
-		t.Fatalf("first viewport %+v, laid %d", r.TypesetView, l.direct.Laid())
+	if r.TypesetView.Chunk != 0 || r.TypesetView.Chunks < 2 || r.TypesetView.Lines != lines || l.typeset().direct.Laid() >= 256 {
+		t.Fatalf("first viewport %+v, laid %d", r.TypesetView, l.typeset().direct.Laid())
 	}
 	// End goes straight to the final source chunk, beyond the former 2 MiB cap.
 	q.TypesetView = &TypesetViewport{Height: 400, End: true}
@@ -31,15 +31,15 @@ func TestTypesetChunksFullHistory(t *testing.T) {
 	if !r.TypesetDone || r.TypesetView.Chunk != r.TypesetView.Chunks-1 {
 		t.Fatalf("end %+v", r.TypesetView)
 	}
-	blocks := l.typesetDocument.Blocks
+	blocks := l.typeset().typesetDocument.Blocks
 	if got := blocks[len(blocks)-1].Spans[0].Text; got != "+ FINAL HISTORY LINE" {
 		t.Fatalf("last text %q", got)
 	}
 	// Go to a global line, with a globally numbered gutter.
 	q.TypesetView = &TypesetViewport{Height: 400, Line: 90001}
 	r = load()
-	if r.TypesetView.Line != 90001 || l.directOptions.LineOffset == 0 || l.directOptions.LineCount != lines {
-		t.Fatalf("global line %+v options %+v", r.TypesetView, l.directOptions)
+	if r.TypesetView.Line != 90001 || l.typeset().directOptions.LineOffset == 0 || l.typeset().directOptions.LineCount != lines {
+		t.Fatalf("global line %+v options %+v", r.TypesetView, l.typeset().directOptions)
 	}
 	// Home returns to the first chunk.
 	q.TypesetView = &TypesetViewport{Height: 400}
@@ -49,10 +49,10 @@ func TestTypesetChunksFullHistory(t *testing.T) {
 	}
 	// Complete just this chunk, and ensure a scroll past the bottom first shows
 	// its last lines, rather than dropping them at the boundary.
-	if err := l.direct.Complete(context.Background()); err != nil {
+	if err := l.typeset().direct.Complete(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	bottom := l.direct.Extent() - 400
+	bottom := l.typeset().direct.Extent() - 400
 	q.TypesetView = &TypesetViewport{Height: 400, Top: bottom + 50}
 	r = load()
 	if r.TypesetView.Chunk != 0 || r.TypesetView.Top != bottom {

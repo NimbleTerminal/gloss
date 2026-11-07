@@ -49,7 +49,7 @@ func TestTypesetGoToLine(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if want := l.direct.Starts()[119] - 50; r.TypesetView.Top != want || r.TypesetView.Line != 120 || r.TypesetView.Lines != 300 {
+	if want := l.typeset().direct.Starts()[119] - 50; r.TypesetView.Top != want || r.TypesetView.Line != 120 || r.TypesetView.Lines != 300 {
 		t.Fatalf("go to 120: %+v, want top %d", r.TypesetView, want)
 	}
 	// Scrolling on from there reports the line at the top.
@@ -80,7 +80,7 @@ func TestTypesetChopLongLines(t *testing.T) {
 	}
 	// A line taller than the one-row first line has wrapped.
 	wrapped := func(block int) bool {
-		starts := l.direct.Starts()
+		starts := l.typeset().direct.Starts()
 		return starts[block+1]-starts[block] > starts[1]-starts[0]
 	}
 	if !wrapped(1) {
@@ -94,8 +94,8 @@ func TestTypesetChopLongLines(t *testing.T) {
 	if wrapped(1) {
 		t.Fatal("chopped line wrapped")
 	}
-	widest := l.direct.ExtentX()
-	if widest <= l.direct.Width() {
+	widest := l.typeset().direct.ExtentX()
+	if widest <= l.typeset().direct.Width() {
 		t.Fatal("chopped line does not reach past the page width")
 	}
 	q.TypesetView = &TypesetViewport{Height: 400, Left: 1 << 20}

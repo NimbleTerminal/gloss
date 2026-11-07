@@ -124,7 +124,7 @@ func TestTypesetRedrawsMermaidForTheme(t *testing.T) {
 	if again := load("light"); again != first {
 		t.Fatal("the same palette should reuse the preparation")
 	}
-	if dark := load("dark"); dark == first || !l.typesetDark {
+	if dark := load("dark"); dark == first || !l.typeset().typesetDark {
 		t.Fatal("a dark theme should draw the diagrams again")
 	}
 }

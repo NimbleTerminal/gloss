@@ -83,29 +83,45 @@ func openPMTiles(files fs.FS, path string) (*pmtiles.Archive, pmtiles.Header, in
 	return a, h, size, err
 }
 
+type pmtilesSession struct {
+	archive *pmtiles.Archive
+	info    []Field
+}
+
+func (s *pmtilesSession) current(q Request) bool {
+	return q.Type == "" || q.Type == "pmtiles"
+}
+
+func (s *pmtilesSession) close() error {
+	return s.archive.Close()
+}
+
+func (s *pmtilesSession) render(q Request) (out Result) {
+	out.Generation, out.Kind, out.Page, out.Pages = q.Generation, "pmtiles", 1, 1
+	out.Info = s.info
+	out.Map = &Map{Tiles: s.archive}
+	if !q.Describe && !q.TextOnly {
+		out.Image, out.Err = out.Map.picture(q.MaxEdge)
+	}
+	return out
+}
+
 // loadPMTiles opens an archive and keeps it open, as a PDF is kept, while
 // the viewer shows it: the map reads its tiles as it pans and zooms. A
 // picture of it, framed on the archive's bounds, stands for it in previews,
 // thumbnails, exports and --print.
 func (l *Loader) loadPMTiles(q Request) (out Result) {
 	out.Generation, out.Kind, out.Page, out.Pages = q.Generation, "pmtiles", 1, 1
-	if l.archive == nil || l.path != q.Path {
-		_ = l.closePDF()
-		a, h, size, err := openPMTiles(l.Files, q.Path)
-		file := fileFields(l.Files, q.Path, int(min(size, int64(^uint(0)>>1))), q.Stdin, q.Locale)
-		out.Info = append(file, pmtilesFields(h, a)...)
-		if err != nil {
-			out.Err = err
-			return out
-		}
-		l.path, l.archive, l.archiveInfo = q.Path, a, out.Info
+	a, h, size, err := openPMTiles(l.Files, q.Path)
+	file := fileFields(l.Files, q.Path, int(min(size, int64(^uint(0)>>1))), q.Stdin, q.Locale)
+	out.Info = append(file, pmtilesFields(h, a)...)
+	if err != nil {
+		out.Err = err
+		return out
 	}
-	out.Info = l.archiveInfo
-	out.Map = &Map{Tiles: l.archive}
-	if !q.Describe && !q.TextOnly {
-		out.Image, out.Err = out.Map.picture(q.MaxEdge)
-	}
-	return out
+	s := &pmtilesSession{archive: a, info: out.Info}
+	l.path, l.session = q.Path, s
+	return s.render(q)
 }
 
 // pmtilesFields describes an archive from its header and, once it opens,

@@ -2,9 +2,11 @@ package document
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"image"
+	"io/fs"
 	"math"
 	"time"
 
@@ -92,15 +94,56 @@ type TypesetViewport struct {
 	Width int
 }
 
-func (l *Loader) renderTypeset(q Request) Result {
-	if l.typesetChunks != nil {
-		return l.renderTypesetChunks(q)
-	}
-	return l.renderTypesetPage(q)
+type typesetSession struct {
+	files             fs.FS
+	file              []Field
+	typeset           *Markdown
+	typesetEngine     *nttypeset.Engine
+	typesetDocument   *nttypeset.Document
+	typesetChunks     *nttypeset.Chunked
+	typesetChunkShown *TypesetViewport
+	typesetLineChunks *nttypeset.LineChunks
+	typesetLineOffset int
+	typesetLineCount  int
+	direct            *nttypeset.Layout
+	directOptions     nttypeset.LayoutOptions // The options direct was laid out with.
+	typesetBase       string
+	typesetAnimate    bool
+	typesetDark       bool // The palette its Mermaid diagrams were drawn in.
+	typesetKind       string
+	typesetText       string
+	typesetInfo       []Field
+	typesetType       string
+	typesetHash       [32]byte
+
+	// The typeset document's decoded images, and its animation players, by
+	// image destination. The layout knows only which images are animated.
+	typesetImages     map[string]image.Image
+	typesetAnimations map[string]*animation.Player
+	typesetPaths      map[string]string // The files they were read from, as MarkdownImage.Path.
+	typesetAlts       map[string]string // Their alt text, the first given for each.
 }
 
-func (l *Loader) renderTypesetPage(q Request) (out Result) {
-	out = Result{FontKey: FontKey(q.Font, q.Mono), Theme: q.Theme.Name, Generation: q.Generation, Kind: l.typesetKind, Text: l.typesetText, Typeset: l.typeset, TypesetWidth: typesetMeasure(q.TypesetWidth), Page: 1, Pages: 1}
+func (s *typesetSession) current(q Request) bool {
+	redraw := s.typeset.Diagrams > 0 && q.Theme.Dark != s.typesetDark
+	if redraw || q.MarkdownMode != "typeset" || q.BaseDir != s.typesetBase || q.Type != s.typesetType || (q.Animate && !q.Preview) != s.typesetAnimate {
+		return false
+	}
+	data, err := readFileFrom(s.files, q.Path)
+	return err == nil && sha256.Sum256(data) == s.typesetHash
+}
+
+func (s *typesetSession) close() error { return nil }
+
+func (s *typesetSession) render(q Request) Result {
+	if s.typesetChunks != nil {
+		return s.renderTypesetChunks(q)
+	}
+	return s.renderTypesetPage(q)
+}
+
+func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
+	out = Result{FontKey: FontKey(q.Font, q.Mono), Theme: q.Theme.Name, Generation: q.Generation, Kind: s.typesetKind, Text: s.typesetText, Typeset: s.typeset, TypesetWidth: typesetMeasure(q.TypesetWidth), Page: 1, Pages: 1}
 	if q.Theme.Palette.Background.A == 0 {
 		// Every theme's background is opaque: no palette is a caller's mistake,
 		// and drawing the page in transparent black would hide it.
@@ -119,29 +162,29 @@ func (l *Loader) renderTypesetPage(q Request) (out Result) {
 	fail := func(err error) Result {
 		out.Err = err
 		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
-			l.direct = nil
+			s.direct = nil
 		}
 		return out
 	}
-	changed, err := setTypesetFonts(l.typesetEngine, q.Font, q.Mono)
+	changed, err := setTypesetFonts(s.typesetEngine, q.Font, q.Mono)
 	if err != nil {
 		out.Err = err
 		return
 	}
-	doc := l.typesetDocument
+	doc := s.typesetDocument
 	width := typesetLayoutWidth(q)
 	numbers := q.TypesetLineNumbers && doc.Lines
 	chop := q.TypesetChop && doc.Lines
-	options := nttypeset.LayoutOptions{Numbers: numbers, Chop: chop, LineOffset: l.typesetLineOffset, LineCount: l.typesetLineCount}
-	old := l.direct
-	if old == nil || old.Width() != width || changed || l.directOptions != options {
-		l.direct, err = l.typesetEngine.Layout(doc, width, options)
+	options := nttypeset.LayoutOptions{Numbers: numbers, Chop: chop, LineOffset: s.typesetLineOffset, LineCount: s.typesetLineCount}
+	old := s.direct
+	if old == nil || old.Width() != width || changed || s.directOptions != options {
+		s.direct, err = s.typesetEngine.Layout(doc, width, options)
 		if err != nil {
 			return fail(err)
 		}
-		l.directOptions = options
+		s.directOptions = options
 	}
-	lay := l.direct
+	lay := s.direct
 	top, height, left, zoom := 0, 1125, 0, 0
 	if q.TypesetView != nil {
 		v := q.TypesetView
@@ -253,7 +296,7 @@ func (l *Loader) renderTypesetPage(q Request) (out Result) {
 	}
 	if q.Animate && !q.Preview {
 		for _, im := range lay.Images(view) {
-			if player := l.typesetAnimations[im.Key]; player != nil {
+			if player := s.typesetAnimations[im.Key]; player != nil {
 				out.Animated = append(out.Animated, TypesetRegion{Rect: im.Rect, Player: player, Destination: im.Key})
 			}
 		}
@@ -318,11 +361,11 @@ func (l *Loader) renderTypesetPage(q Request) (out Result) {
 		out.Image = out.Playback.Image()
 	}
 	out.Links = lay.Links(view)
-	if q.TypesetView != nil && l.typesetKind == "markdown" {
-		out.TypesetItems = l.typesetItems(lay)
+	if q.TypesetView != nil && s.typesetKind == "markdown" {
+		out.TypesetItems = s.typesetItems(lay)
 		out.TypesetItemsAll = lay.Laid() > lastItemBlock(doc.Blocks)
 	}
-	out.Info = append(append([]Field(nil), l.file...), l.typesetInfo...)
-	out.Info = append(out.Info, fontFields(l.typesetEngine)...)
+	out.Info = append(append([]Field(nil), s.file...), s.typesetInfo...)
+	out.Info = append(out.Info, fontFields(s.typesetEngine)...)
 	return
 }

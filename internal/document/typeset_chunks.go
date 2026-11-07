@@ -31,16 +31,17 @@ func (l *Loader) loadTypesetChunks(q Request, data []byte, file []Field) Result 
 	if err != nil {
 		return fail(err)
 	}
-	l.typesetLineChunks, l.typesetChunks = source, chunks
 	// The text-mode representation remains bounded; typeset traversal includes
 	// every line, so its info panel must not claim the text-mode prefix is all.
 	doc.shown = 0
-	return l.startTypeset(q, data, file, "text", &Markdown{Source: doc.Markdown}, text, doc.fields(q.Locale), eng, nil)
+	s := l.newTypesetSession(q, data, file, "text", &Markdown{Source: doc.Markdown}, text, doc.fields(q.Locale), eng, nil)
+	s.typesetLineChunks, s.typesetChunks = source, chunks
+	return s.render(q)
 }
 
-func (l *Loader) renderTypesetChunks(q Request) Result {
-	chunks, source := l.typesetChunks, l.typesetLineChunks
-	fail := func(err error) Result { return Result{Generation: q.Generation, Kind: l.typesetKind, Err: err} }
+func (s *typesetSession) renderTypesetChunks(q Request) Result {
+	chunks, source := s.typesetChunks, s.typesetLineChunks
+	fail := func(err error) Result { return Result{Generation: q.Generation, Kind: s.typesetKind, Err: err} }
 	if q.TypesetView == nil {
 		return fail(fmt.Errorf("large typeset text requires an interactive viewport"))
 	}
@@ -50,7 +51,7 @@ func (l *Loader) renderTypesetChunks(q Request) Result {
 	if err := q.Context.Err(); err != nil {
 		return fail(err)
 	}
-	if _, err := setTypesetFonts(l.typesetEngine, q.Font, q.Mono); err != nil {
+	if _, err := setTypesetFonts(s.typesetEngine, q.Font, q.Mono); err != nil {
 		return fail(err)
 	}
 	v := *q.TypesetView
@@ -77,8 +78,8 @@ func (l *Loader) renderTypesetChunks(q Request) Result {
 			return fail(err)
 		}
 		// Preserve the visible block across font, gutter, chop and width changes.
-		old := l.direct
-		previous := l.typesetChunkShown
+		old := s.direct
+		previous := s.typesetChunkShown
 		if previous != nil && previous.Chunk == index && old != nil && old != chunk.Layout && v.Top > 0 && !v.End && globalLine == 0 {
 			was := old.Starts()
 			block := old.LineAt(v.Top) - 1
@@ -96,8 +97,8 @@ func (l *Loader) renderTypesetChunks(q Request) Result {
 				v.Top = max(0, starts[block]+offset)
 			}
 		}
-		l.typesetDocument, l.direct, l.directOptions = chunk.Document, chunk.Layout, options
-		l.typesetLineOffset, l.typesetLineCount = first-1, source.Lines()
+		s.typesetDocument, s.direct, s.directOptions = chunk.Document, chunk.Layout, options
+		s.typesetLineOffset, s.typesetLineCount = first-1, source.Lines()
 		local := q
 		local.TypesetView = &v
 		if globalLine > 0 {
@@ -109,7 +110,7 @@ func (l *Loader) renderTypesetChunks(q Request) Result {
 			local.TypesetSelect, local.TypesetFocus, local.TypesetMarks = nil, nil, nil
 		}
 		// Reuse the normal renderer with this bounded document and shared engine.
-		result := l.renderTypesetPage(local)
+		result := s.renderTypesetPage(local)
 		if result.Err != nil {
 			return result
 		}
@@ -133,7 +134,7 @@ func (l *Loader) renderTypesetChunks(q Request) Result {
 			result.TypesetAsked = &asked
 		}
 		saved := *shown
-		l.typesetChunkShown = &saved
+		s.typesetChunkShown = &saved
 		// Chunk-local layout completion is not the end of the whole history.
 		result.TypesetDone = result.TypesetDone && index == chunks.Chunks()-1
 		return result

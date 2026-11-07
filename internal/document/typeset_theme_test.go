@@ -25,14 +25,14 @@ func TestTypesetThemeRepaintsWithoutRelayout(t *testing.T) {
 			if light.Err != nil {
 				t.Fatal(light.Err)
 			}
-			eng, doc, layout := l.typesetEngine, l.typesetDocument, l.direct
+			eng, doc, layout := l.typeset().typesetEngine, l.typeset().typesetDocument, l.typeset().direct
 			starts := layout.Starts()
 			q.Theme, q.Generation = testTheme("dark"), 1
 			dark := l.Load(q)
 			if dark.Err != nil {
 				t.Fatal(dark.Err)
 			}
-			if l.typesetEngine != eng || l.typesetDocument != doc || l.direct != layout || !slices.Equal(layout.Starts(), starts) {
+			if l.typeset().typesetEngine != eng || l.typeset().typesetDocument != doc || l.typeset().direct != layout || !slices.Equal(layout.Starts(), starts) {
 				t.Fatal("theme change repeated preparation, shaping or layout")
 			}
 			if *light.TypesetView != *dark.TypesetView {
@@ -46,7 +46,7 @@ func TestTypesetThemeRepaintsWithoutRelayout(t *testing.T) {
 			for _, name := range []string{"nord", "catppuccin-latte", "dracula"} {
 				q.Theme = testTheme(name)
 				r := l.Load(q)
-				if r.Err != nil || l.direct != layout || !slices.Equal(layout.Starts(), starts) {
+				if r.Err != nil || l.typeset().direct != layout || !slices.Equal(layout.Starts(), starts) {
 					t.Fatal("named theme reshaped", name, r.Err)
 				}
 				if color.RGBAModel.Convert(r.Image.At(0, 0)) != theme.Get(name).Background {
@@ -83,10 +83,10 @@ func TestTypesetThemePreservesImage(t *testing.T) {
 	if a.Err != nil {
 		t.Fatal(a.Err)
 	}
-	asset := l.typesetImages["local.png"]
+	asset := l.typeset().typesetImages["local.png"]
 	q.Theme, q.Generation = testTheme("dark"), 1
 	b := l.Load(q)
-	if b.Err != nil || l.typesetImages["local.png"] != asset {
+	if b.Err != nil || l.typeset().typesetImages["local.png"] != asset {
 		t.Fatal("image was decoded again", b.Err)
 	}
 	for y := 50; y < 70; y++ {

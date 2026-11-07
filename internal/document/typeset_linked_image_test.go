@@ -44,7 +44,7 @@ func TestTypesetLinkedImageCompositesLikeStandalone(t *testing.T) {
 					if r.Err != nil {
 						t.Fatal(r.Err)
 					}
-					if b := l.typesetDocument.Blocks; len(b) != 1 || b[0].Kind != nttypeset.KindImage || b[0].Image.Still == nil {
+					if b := l.typeset().typesetDocument.Blocks; len(b) != 1 || b[0].Kind != nttypeset.KindImage || b[0].Image.Still == nil {
 						t.Fatal("image replaced with text")
 					}
 					return r.Image.(*image.RGBA)
@@ -73,7 +73,7 @@ func TestTypesetLinkedMissingImagePlaceholder(t *testing.T) {
 	l := &Loader{Files: fstest.MapFS{"page.md": {Data: []byte("[![missing](no.png)](https://example.invalid)")}}}
 	defer l.Close()
 	r := l.Load(Request{Theme: testTheme("light"), Path: "page.md", Typeset: true})
-	if b := l.typesetDocument.Blocks; r.Err != nil || len(b) != 1 || b[0].Kind != nttypeset.KindImage || b[0].Image.Still != nil {
+	if b := l.typeset().typesetDocument.Blocks; r.Err != nil || len(b) != 1 || b[0].Kind != nttypeset.KindImage || b[0].Image.Still != nil {
 		t.Fatal("missing image should keep its placeholder", r.Err)
 	}
 }

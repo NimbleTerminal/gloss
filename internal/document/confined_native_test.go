@@ -9,12 +9,15 @@ import (
 	"image/color"
 	"image/gif"
 	"nimbleterminal.dev/ntmediabox"
+	"nimbleterminal.dev/ntpicture/animation"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func TestStrictRefusesUnavailableConfinement(t *testing.T) {
@@ -152,5 +155,55 @@ func TestStrictLayoutStillRejectsHTML(t *testing.T) {
 	r := l.Load(Request{Path: "page.html", Layout: true})
 	if r.Err == nil || !strings.Contains(r.Err.Error(), "strict mode does not yet support html") || r.Image != nil {
 		t.Fatalf("HTML escaped strict format gate: %+v", r)
+	}
+}
+
+// Strict mode's confinedRequest is a subset of Request. Every Request field
+// must be either carried to the worker, ignored as a harmless viewer/export
+// default on non-typeset loads, or explicitly rejected.
+func TestStrictRejectsUncarriedRequestFields(t *testing.T) {
+	carriedOrBenign := map[string]bool{
+		// Carried by loadConfined / confinedRequest:
+		"Context": true, "Path": true, "Type": true, "Theme": true, "Locale": true,
+		"Page": true, "DPI": true, "MaxEdge": true, "Generation": true, "Animate": true,
+		"TextOnly": true, "Describe": true, "Preview": true, "Stdin": true, "Strict": true,
+		// Viewer/export defaults that may accompany non-typeset requests:
+		"Reload": true, "Layout": true, "MarkdownMode": true, "Font": true, "Mono": true,
+		"TypesetWidth": true, "TypesetLineNumbers": true, "TypesetChop": true, "BaseDir": true,
+	}
+	rejected := map[string]Request{
+		"Playback":      {Playback: &animation.Composite{}},
+		"TypesetView":   {TypesetView: &TypesetViewport{Height: 100}},
+		"TypesetSelect": {TypesetSelect: &TypesetSelection{}},
+		"TypesetFocus":  {TypesetFocus: []image.Rectangle{image.Rect(0, 0, 1, 1)}},
+		"TypesetMarks":  {TypesetMarks: []TypesetMark{{}}},
+		"Typeset":       {Typeset: true},
+		"At":            {At: time.Second},
+		"Times":         {Times: []time.Duration{time.Second}},
+		"FrameCount":    {FrameCount: 2},
+		"Parts":         {Parts: PartFilter{Names: []string{"body"}}},
+		"Up":            {Up: "y"},
+		"Shown":         {Shown: []bool{true}},
+		"Color":         {Color: &color.RGBA{R: 255, A: 255}},
+		"PaintAll":      {PaintAll: true},
+	}
+
+	rt := reflect.TypeFor[Request]()
+	for i := 0; i < rt.NumField(); i++ {
+		name := rt.Field(i).Name
+		if !carriedOrBenign[name] {
+			if _, ok := rejected[name]; !ok {
+				t.Errorf("Request.%s is neither carried in confinedRequest nor rejected by checkConfinedRequest", name)
+			}
+		}
+	}
+
+	l := &Loader{RequireConfinement: true, Files: fstest.MapFS{"still.png": &fstest.MapFile{Data: encodeTestPNG(t, image.NewRGBA(image.Rect(0, 0, 4, 4)))}}}
+	defer l.Close()
+	for name, q := range rejected {
+		q.Path = "still.png"
+		if r := l.Load(q); r.Err == nil || !strings.Contains(r.Err.Error(), "strict mode does not yet support") {
+			t.Errorf("Request.%s was not rejected by strict mode: err=%v", name, r.Err)
+		}
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"encoding/binary"
 	"encoding/xml"
 	"errors"
@@ -24,7 +23,6 @@ import (
 	"github.com/gen2brain/h265/heic"
 	"github.com/gen2brain/jxl"
 	"nimbleterminal.dev/nt3d"
-	"nimbleterminal.dev/ntmaps/tile/pmtiles"
 	"nimbleterminal.dev/ntpdf"
 	"nimbleterminal.dev/ntpdf/pdfdoc"
 	"nimbleterminal.dev/ntpicture/animation"
@@ -261,43 +259,16 @@ type Loader struct {
 	closed             bool
 	generation         uint64
 	path               string
-	pdf                ntpdf.Renderer // Made when the first page is drawn: text alone never needs it.
-	pdfData            []byte
-	typeset            *Markdown
-	typesetEngine      *nttypeset.Engine
-	typesetDocument    *nttypeset.Document
-	typesetChunks      *nttypeset.Chunked
-	typesetChunkShown  *TypesetViewport
-	typesetLineChunks  *nttypeset.LineChunks
-	typesetLineOffset  int
-	typesetLineCount   int
-	direct             *nttypeset.Layout
-	directOptions      nttypeset.LayoutOptions // The options direct was laid out with.
-	typesetBase        string
-	typesetAnimate     bool
-	typesetDark        bool // The palette its Mermaid diagrams were drawn in.
-	typesetKind        string
-	typesetText        string
-	typesetInfo        []Field
-	typesetType        string
-	typesetHash        [32]byte
-	html               *htmlView // An HTML page laid out for the viewer.
-	htmlSerial         int       // Layouts of HTML pages made, to tell them apart.
-	pdfReader          *safePDF
-	pdfVersion         string
-	file               []Field
-	pages              int
-	book               book             // Kept, like the PDF, for turning between sheets.
-	bookKind           string           // xlsx or grist.
-	archive            *pmtiles.Archive // A PMTiles archive, kept open while its map is shown.
-	archiveInfo        []Field
+	session            session
+	htmlSerial         int // Layouts of HTML pages made, to tell them apart.
+}
 
-	// The typeset document's decoded images, and its animation players, by
-	// image destination. The layout knows only which images are animated.
-	typesetImages     map[string]image.Image
-	typesetAnimations map[string]*animation.Player
-	typesetPaths      map[string]string // The files they were read from, as MarkdownImage.Path.
-	typesetAlts       map[string]string // Their alt text, the first given for each.
+// session is a document kept open across requests: a PDF worker, a typeset
+// layout, an HTML page, a workbook, or a PMTiles archive.
+type session interface {
+	current(Request) bool
+	render(Request) Result
+	close() error
 }
 
 // book is a file of several sheets: a workbook's, or the tables of a Grist
@@ -312,33 +283,22 @@ func (l *Loader) Close() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.closed = true
-	return l.closePDF()
+	return l.closeSession()
 }
 
-func (l *Loader) closePDF() error {
-	if l.html != nil {
-		l.html.painter.Close()
-	}
-	l.path, l.pages = "", 0
-	l.typeset, l.typesetBase, l.html = nil, "", nil
-	l.typesetKind, l.typesetText, l.typesetInfo = "", "", nil
-	l.direct, l.directOptions, l.typesetDocument, l.typesetEngine = nil, nttypeset.LayoutOptions{}, nil, nil
-	l.typesetChunks, l.typesetLineChunks = nil, nil
-	l.typesetChunkShown = nil
-	l.typesetLineOffset, l.typesetLineCount = 0, 0
-	l.typesetImages, l.typesetAnimations, l.typesetPaths, l.typesetAlts = nil, nil, nil, nil
-	l.pdfReader.close()
-	l.pdfReader, l.pdfData, l.pdfVersion, l.file, l.book = nil, nil, "", nil, nil
-	if l.archive != nil {
-		_ = l.archive.Close()
-		l.archive, l.archiveInfo = nil, nil
-	}
-	if l.pdf == nil {
+func (l *Loader) closeSession() error {
+	l.path = ""
+	if l.session == nil {
 		return nil
 	}
-	err := l.pdf.Close()
-	l.pdf = nil
+	err := l.session.close()
+	l.session = nil
 	return err
+}
+
+// current reports whether the retained session can answer q.
+func (l *Loader) current(q Request) bool {
+	return l.session != nil && !q.Reload && l.path == q.Path && l.session.current(q)
 }
 
 func (l *Loader) Load(q Request) (out Result) {
@@ -364,7 +324,7 @@ func (l *Loader) Load(q Request) (out Result) {
 	defer func() {
 		if p := recover(); p != nil {
 			out.Err = fmt.Errorf("cannot decode document: %v", p)
-			_ = l.closePDF()
+			_ = l.closeSession()
 		}
 	}()
 	if l.closed || q.Generation < l.generation {
@@ -374,37 +334,14 @@ func (l *Loader) Load(q Request) (out Result) {
 	if l.RequireConfinement {
 		return l.loadConfined(q)
 	}
-	if l.path != q.Path || q.Reload {
-		_ = l.closePDF()
-	}
-	if l.typeset != nil {
-		data, err := readFileFrom(l.Files, q.Path)
-		if err != nil {
-			out.Err = err
-			return out
-		}
-		redraw := l.typeset.Diagrams > 0 && q.Theme.Dark != l.typesetDark
-		if redraw || q.MarkdownMode != "typeset" || q.BaseDir != l.typesetBase || q.Type != l.typesetType || (q.Animate && !q.Preview) != l.typesetAnimate || sha256.Sum256(data) != l.typesetHash {
-			_ = l.closePDF()
-		}
-	}
-	if l.typeset != nil {
-		return l.renderTypeset(q)
+	if l.current(q) {
+		return l.session.render(q)
 	}
 	var previousHTML *htmlView
-	if l.html != nil {
-		if l.htmlViewCurrent(q) {
-			return l.renderHTMLView(q)
-		}
-		previousHTML = l.html
-		_ = l.closePDF()
+	if h, ok := l.session.(*htmlView); ok && l.path == q.Path && !q.Reload {
+		previousHTML = h
 	}
-	if l.pdfReader != nil {
-		return l.renderPDF(q)
-	}
-	if l.book != nil {
-		return l.turnSheet(q)
-	}
+	_ = l.closeSession()
 	if isVideoFile(l.Files, q.Path, q.Type) {
 		return l.loadVideo(q)
 	}
@@ -457,9 +394,10 @@ func (l *Loader) Load(q Request) (out Result) {
 				out.Err = err
 				return out
 			}
-			l.typesetImages, l.typesetAnimations, l.typesetPaths = images, players, paths
-			l.typesetAlts = pictureAlts(root, data)
-			return l.startTypeset(q, data, file, kind, source, "", markdownFields(source), eng, doc)
+			s := l.newTypesetSession(q, data, file, kind, source, "", markdownFields(source), eng, doc)
+			s.typesetImages, s.typesetAnimations, s.typesetPaths = images, players, paths
+			s.typesetAlts = pictureAlts(root, data)
+			return s.render(q)
 		}
 		out.Markdown, out.Err = loadMarkdownContext(q.Context, q.Path, data, q.BaseDir, l.Files, q.Animate && !q.Preview, q.Theme.Dark)
 		details = func() []Field { return markdownFields(out.Markdown) }
@@ -473,10 +411,9 @@ func (l *Loader) Load(q Request) (out Result) {
 			out.Err = err
 			return out
 		}
-		pages := reader.reply.Pages
-		l.path, l.pages, l.pdfData = q.Path, pages, data
-		l.pdfReader, l.pdfVersion, l.file = reader, pdfdoc.HeaderVersion(data), file
-		return l.renderPDF(q)
+		s := &pdfSession{pages: reader.reply.Pages, data: data, reader: reader, file: file}
+		l.path, l.session = q.Path, s
+		return s.render(q)
 	case "svg":
 		edge := 2400
 		if q.MaxEdge > 0 {
@@ -591,8 +528,9 @@ func (l *Loader) Load(q Request) (out Result) {
 			out.Err = err
 			return out
 		}
-		l.book, l.bookKind, l.path, l.file = book, kind, q.Path, file
-		return l.turnSheet(q)
+		s := &bookSession{book: book, kind: kind, file: file}
+		l.path, l.session = q.Path, s
+		return s.render(q)
 	case "grist":
 		details = func() []Field { return Section("Grist document", Field{"Format", "Grist document"}) }
 		doc, err := OpenGrist(data)
@@ -600,8 +538,9 @@ func (l *Loader) Load(q Request) (out Result) {
 			out.Err = err
 			return out
 		}
-		l.book, l.bookKind, l.path, l.file = doc, kind, q.Path, file
-		return l.turnSheet(q)
+		s := &bookSession{book: doc, kind: kind, file: file}
+		l.path, l.session = q.Path, s
+		return s.render(q)
 	case "3mf":
 		model, err := Parse3MF(data)
 		if err != nil {
@@ -716,20 +655,40 @@ func renderSVGUnbounded(name string, data []byte, edge int) (image.Image, error)
 	return r.Render(edge, edge)
 }
 
-func (l *Loader) renderPDF(q Request) Result {
-	if err := pastEnd(q, l.pages, "page", "PDF"); err != nil {
-		return Result{Generation: q.Generation, Kind: "pdf", Page: q.Page, Pages: l.pages, Err: err}
+type pdfSession struct {
+	pages  int
+	data   []byte
+	reader *safePDF
+	pdf    ntpdf.Renderer // Made when the first page is drawn: text alone never needs it.
+	file   []Field
+}
+
+func (s *pdfSession) current(Request) bool { return true }
+
+func (s *pdfSession) close() error {
+	s.reader.close()
+	if s.pdf == nil {
+		return nil
 	}
-	page := max(1, min(q.Page, l.pages))
+	err := s.pdf.Close()
+	s.pdf = nil
+	return err
+}
+
+func (s *pdfSession) render(q Request) Result {
+	if err := pastEnd(q, s.pages, "page", "PDF"); err != nil {
+		return Result{Generation: q.Generation, Kind: "pdf", Page: q.Page, Pages: s.pages, Err: err}
+	}
+	page := max(1, min(q.Page, s.pages))
 	// The worker that has the document open answers for the page, its text
 	// too when that is wanted; PDFium is asked only for a picture.
-	reply, err := l.pdfReader.page(q.Context, page, q.TextOnly)
-	out := Result{Generation: q.Generation, Kind: "pdf", Page: page, Pages: l.pages}
+	reply, err := s.reader.page(q.Context, page, q.TextOnly)
+	out := Result{Generation: q.Generation, Kind: "pdf", Page: page, Pages: s.pages}
 	if err != nil {
 		out.Err = err
 		return out
 	}
-	out.Info = append(append([]Field(nil), l.file...), reply.Fields...)
+	out.Info = append(append([]Field(nil), s.file...), reply.Fields...)
 	if q.TextOnly {
 		out.Text, out.Layer = reply.Text, reply.Layer
 		if reply.NoText {
@@ -740,36 +699,45 @@ func (l *Loader) renderPDF(q Request) Result {
 	if q.Describe {
 		return out
 	}
-	if l.pdf == nil {
-		if l.pdf, err = ntpdf.DefaultRendererFactoryWithLimits(ntpdf.Limits{MaxRenderPixels: MaxPixels})(q.Path, l.pdfData); err != nil {
-			l.pdf = nil
+	if s.pdf == nil {
+		if s.pdf, err = ntpdf.DefaultRendererFactoryWithLimits(ntpdf.Limits{MaxRenderPixels: MaxPixels})(q.Path, s.data); err != nil {
+			s.pdf = nil
 			out.Err = err
 			return out
 		}
 	}
 	// Leaving the document stops PDFium mid-page too. A stopped renderer
 	// cannot draw again, so it is closed, and the next page opens another.
-	out.Image, out.Err = ntpdf.RenderPageContext(q.Context, l.pdf, page, max(36, min(reply.dpi(q.MaxEdge, q.DPI), 600)))
+	out.Image, out.Err = ntpdf.RenderPageContext(q.Context, s.pdf, page, max(36, min(reply.dpi(q.MaxEdge, q.DPI), 600)))
 	if errors.Is(out.Err, ntpdf.ErrRendererStopped) || (out.Err != nil && q.Context != nil && q.Context.Err() != nil) {
-		_ = l.pdf.Close()
-		l.pdf = nil
+		_ = s.pdf.Close()
+		s.pdf = nil
 	}
 	return out
 }
 
-// turnSheet shows one sheet of the open workbook, as renderPDF shows a page.
-func (l *Loader) turnSheet(q Request) Result {
+type bookSession struct {
+	book book
+	kind string // xlsx or grist.
+	file []Field
+}
+
+func (s *bookSession) current(Request) bool { return true }
+func (s *bookSession) close() error         { return nil }
+
+// render shows one sheet of the open workbook, as pdfSession.render shows a page.
+func (s *bookSession) render(q Request) Result {
 	unit, of := "sheet", "workbook"
-	if l.bookKind == "grist" {
+	if s.kind == "grist" {
 		unit, of = "table", "Grist document"
 	}
-	if err := pastEnd(q, len(l.book.Names()), unit, of); err != nil {
-		return Result{Generation: q.Generation, Kind: l.bookKind, Page: q.Page, Pages: len(l.book.Names()), Err: err}
+	if err := pastEnd(q, len(s.book.Names()), unit, of); err != nil {
+		return Result{Generation: q.Generation, Kind: s.kind, Page: q.Page, Pages: len(s.book.Names()), Err: err}
 	}
-	page := max(1, min(q.Page, len(l.book.Names())))
-	sheet, err := l.book.Sheet(page - 1)
-	out := Result{Generation: q.Generation, Kind: l.bookKind, Page: page, Pages: len(l.book.Names()), Sheet: sheet, Err: err}
-	out.Info = append(append([]Field(nil), l.file...), describe(func() []Field { return l.book.fields(q.Locale) })...)
+	page := max(1, min(q.Page, len(s.book.Names())))
+	sheet, err := s.book.Sheet(page - 1)
+	out := Result{Generation: q.Generation, Kind: s.kind, Page: page, Pages: len(s.book.Names()), Sheet: sheet, Err: err}
+	out.Info = append(append([]Field(nil), s.file...), describe(func() []Field { return s.book.fields(q.Locale) })...)
 	return out
 }
 

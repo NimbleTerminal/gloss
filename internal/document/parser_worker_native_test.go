@@ -150,8 +150,8 @@ func TestPDFDescribeDoesNotDraw(t *testing.T) {
 	loader := &Loader{}
 	defer loader.Close()
 	r := loader.Load(Request{Path: path, Page: 1, Describe: true, Generation: 1})
-	if r.Err != nil || r.Image != nil || loader.pdf != nil || !hasField(r.Info, "Page size", "200 × 200 pt (2.78 × 2.78 in)") {
-		t.Fatalf("described: %v, image %v, PDFium %v, %v", r.Err, r.Image != nil, loader.pdf != nil, r.Info)
+	if r.Err != nil || r.Image != nil || loader.session.(*pdfSession).pdf != nil || !hasField(r.Info, "Page size", "200 × 200 pt (2.78 × 2.78 in)") {
+		t.Fatalf("described: %v, image %v, PDFium %v, %v", r.Err, r.Image != nil, loader.session.(*pdfSession).pdf != nil, r.Info)
 	}
 }
 
@@ -182,7 +182,7 @@ func TestPDFRenderStopsWithTheContext(t *testing.T) {
 	if r := loader.Load(Request{Path: path, Page: 1, DPI: 72, Generation: 2, Context: ctx}); !errors.Is(r.Err, context.Canceled) {
 		t.Fatalf("cancelled draw: %v", r.Err)
 	}
-	if loader.pdf != nil {
+	if loader.session.(*pdfSession).pdf != nil {
 		t.Fatal("the stopped renderer was kept")
 	}
 	if r := loader.Load(Request{Path: path, Page: 1, DPI: 72, Generation: 3}); r.Err != nil || r.Image == nil {

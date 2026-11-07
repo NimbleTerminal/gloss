@@ -129,10 +129,10 @@ func TestHTMLView(t *testing.T) {
 	if len(r.Links) != 1 || r.Links[0].URL != "https://example.com/more" || !r.Links[0].Rect.In(r.Image.Bounds()) {
 		t.Fatalf("links %v", r.Links)
 	}
-	kept := l.html
+	kept := l.htmlView()
 	end := ask(TypesetViewport{Height: 900, End: true}, 768)
-	if l.html != kept || end.TypesetView.Top != r.TypesetExtent-900 || len(end.Links) != 0 {
-		t.Fatalf("end: kept %v top %d of %d, links %d", l.html == kept, end.TypesetView.Top, r.TypesetExtent, len(end.Links))
+	if l.htmlView() != kept || end.TypesetView.Top != r.TypesetExtent-900 || len(end.Links) != 0 {
+		t.Fatalf("end: kept %v top %d of %d, links %d", l.htmlView() == kept, end.TypesetView.Top, r.TypesetExtent, len(end.Links))
 	}
 	if at := ask(TypesetViewport{Height: 300, Link: "#end"}, 768); at.TypesetView.Top <= 0 || at.TypesetView.Top >= r.TypesetExtent {
 		t.Fatalf("anchor at %d of %d", at.TypesetView.Top, r.TypesetExtent)
@@ -166,8 +166,8 @@ func TestHTMLView(t *testing.T) {
 	}
 	// Another width is another layout, where the old places are not.
 	narrow := selected(*first.TypesetSelection, 384)
-	if l.html == kept || narrow.TypesetView.Width != 800 || narrow.TypesetExtent <= r.TypesetExtent {
-		t.Fatalf("narrow: relaid %v width %d extent %d", l.html != kept, narrow.TypesetView.Width, narrow.TypesetExtent)
+	if l.htmlView() == kept || narrow.TypesetView.Width != 800 || narrow.TypesetExtent <= r.TypesetExtent {
+		t.Fatalf("narrow: relaid %v width %d extent %d", l.htmlView() != kept, narrow.TypesetView.Width, narrow.TypesetExtent)
 	}
 	if _, err := kept.painter.Paint(context.Background(), kept.result.Bounds(), 1); err == nil {
 		t.Fatal("reflow left the old painter open")
@@ -177,16 +177,16 @@ func TestHTMLView(t *testing.T) {
 	}
 	// A page that sets no colors takes the theme's, and a new theme or font
 	// lays it out again.
-	kept = l.html
+	kept = l.htmlView()
 	v := TypesetViewport{Height: 900}
 	dark := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: 384, Theme: testTheme("dark"), Page: 1})
-	if dark.Err != nil || l.html == kept || dark.Image.At(1, 1) != testTheme("dark").Palette.Background {
-		t.Fatalf("dark: %v relaid %v background %v", dark.Err, l.html != kept, dark.Image.At(1, 1))
+	if dark.Err != nil || l.htmlView() == kept || dark.Image.At(1, 1) != testTheme("dark").Palette.Background {
+		t.Fatalf("dark: %v relaid %v background %v", dark.Err, l.htmlView() != kept, dark.Image.At(1, 1))
 	}
-	kept = l.html
+	kept = l.htmlView()
 	v = TypesetViewport{Height: 900}
-	if tech := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: 384, Theme: testTheme("dark"), Font: "technical", Page: 1}); tech.Err != nil || l.html == kept {
-		t.Fatalf("technical: %v relaid %v", tech.Err, l.html != kept)
+	if tech := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: 384, Theme: testTheme("dark"), Font: "technical", Page: 1}); tech.Err != nil || l.htmlView() == kept {
+		t.Fatalf("technical: %v relaid %v", tech.Err, l.htmlView() != kept)
 	}
 }
 
@@ -390,7 +390,7 @@ func TestHTMLTypesetExport(t *testing.T) {
 	}
 	q.Page = 1
 	q.TypesetView = &TypesetViewport{Height: 300}
-	if view := l.Load(q); view.Err != nil || view.Image == nil || l.html == nil {
+	if view := l.Load(q); view.Err != nil || view.Image == nil || l.htmlView() == nil {
 		t.Fatalf("CSS view after export: %v", view.Err)
 	}
 	q.TextOnly = true
@@ -416,7 +416,7 @@ func TestHTMLZoomReflows(t *testing.T) {
 		return r
 	}
 	first := load()
-	old := l.html
+	old := l.htmlView()
 	// Put a known character at the viewport top, away from either page end.
 	run := old.index.Runs[len(old.index.Runs)/3]
 	q.TypesetView.Top = int(math.Round(float64(run.Bounds.Min.Y) * htmlScale))
@@ -428,20 +428,20 @@ func TestHTMLZoomReflows(t *testing.T) {
 	load()
 	q.TypesetView.Zoom = 5
 	large := load()
-	if l.html == old || l.html.width >= old.width || large.TypesetExtent <= first.TypesetExtent {
+	if l.htmlView() == old || l.htmlView().width >= old.width || large.TypesetExtent <= first.TypesetExtent {
 		t.Fatal("zoom-in did not rewrap HTML")
 	}
-	if l.html.index.Text != old.index.Text {
+	if l.htmlView().index.Text != old.index.Text {
 		t.Fatal("reflow changed logical text")
 	}
-	region := l.html.index.Regions(anchor.Start, anchor.End)[0]
+	region := l.htmlView().index.Regions(anchor.Start, anchor.End)[0]
 	if delta := large.TypesetView.Top - int(math.Round(float64(region.Min.Y)*htmlScale)); delta < -2 || delta > 2 {
 		t.Fatalf("reading anchor moved by %d", delta)
 	}
 	q.TypesetView.Top = large.TypesetView.Top
 	q.TypesetView.Zoom = -5
 	small := load()
-	if l.html.width <= old.width || small.TypesetExtent >= first.TypesetExtent {
+	if l.htmlView().width <= old.width || small.TypesetExtent >= first.TypesetExtent {
 		t.Fatal("zoom-out did not rewrap HTML")
 	}
 }

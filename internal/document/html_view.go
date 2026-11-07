@@ -29,6 +29,7 @@ var htmlLimits = nthtml.Limits{Bytes: 2 << 20, Nodes: 40000}
 // htmlView is an HTML page laid out by its own CSS for the viewer, kept
 // while it is shown: a scroll paints another band of it.
 type htmlView struct {
+	files     fs.FS
 	painter   *nthtml.Painter
 	result    *nthtml.Result
 	index     *nthtml.TextIndex // Its painted text, for selecting.
@@ -57,14 +58,19 @@ func htmlViewWidth(q Request) int {
 	return width
 }
 
-// htmlViewCurrent says the kept layout answers q.
-func (l *Loader) htmlViewCurrent(q Request) bool {
-	if q.MarkdownMode != "typeset" || q.TypesetView == nil || q.TextOnly || q.BaseDir != l.html.base || q.Type != l.html.typ || htmlViewWidth(q) != l.html.width ||
-		FontKey(q.Font, q.Mono) != l.html.font || q.Theme.Name != l.html.theme {
+// current says the kept layout answers q.
+func (h *htmlView) current(q Request) bool {
+	if q.MarkdownMode != "typeset" || q.TypesetView == nil || q.TextOnly || q.BaseDir != h.base || q.Type != h.typ || htmlViewWidth(q) != h.width ||
+		FontKey(q.Font, q.Mono) != h.font || q.Theme.Name != h.theme {
 		return false
 	}
-	data, err := readFileFrom(l.Files, q.Path)
-	return err == nil && sha256.Sum256(data) == l.html.hash
+	data, err := readFileFrom(h.files, q.Path)
+	return err == nil && sha256.Sum256(data) == h.hash
+}
+
+func (h *htmlView) close() error {
+	h.painter.Close()
+	return nil
 }
 
 // layHTMLView lays a page out for the viewer and keeps it. A page nthtml
@@ -98,15 +104,15 @@ func (l *Loader) layHTMLView(q Request, data []byte, page *Page, baseDir string,
 		return
 	}
 	l.htmlSerial++
-	l.html = &htmlView{painter: painter, result: res, index: res.TextIndex(), serial: l.htmlSerial, markdown: md, info: append(file, info...), width: width, hash: sha256.Sum256(data), base: q.BaseDir, typ: q.Type, font: FontKey(q.Font, q.Mono), theme: q.Theme.Name}
-	l.path = q.Path
-	if previous != nil && previous.hash == l.html.hash && previous.base == l.html.base && previous.typ == l.html.typ && !q.TypesetView.End && q.TypesetView.Link == "" && q.TypesetView.Top > 0 {
+	h := &htmlView{files: files, painter: painter, result: res, index: res.TextIndex(), serial: l.htmlSerial, markdown: md, info: append(file, info...), width: width, hash: sha256.Sum256(data), base: q.BaseDir, typ: q.Type, font: FontKey(q.Font, q.Mono), theme: q.Theme.Name}
+	l.path, l.session = q.Path, h
+	if previous != nil && previous.hash == h.hash && previous.base == h.base && previous.typ == h.typ && !q.TypesetView.End && q.TypesetView.Link == "" && q.TypesetView.Top > 0 {
 		v := *q.TypesetView
-		v.Top = l.html.reflowTop(previous, v.Top)
+		v.Top = h.reflowTop(previous, v.Top)
 		v.Left = 0
 		q.TypesetView = &v
 	}
-	*out = l.renderHTMLView(q)
+	*out = h.render(q)
 }
 
 // layOutHTML parses and lays out a page at a CSS width, without painting
@@ -130,11 +136,10 @@ func layOutHTML(ctx context.Context, q Request, data []byte, width int, baseDir 
 	return res, err
 }
 
-// renderHTMLView paints the part of the kept page the viewport asks for,
+// render paints the part of the kept page the viewport asks for,
 // in its terms: typeset pixels at the reading scale, rastered at the
 // viewer's device pixels.
-func (l *Loader) renderHTMLView(q Request) (out Result) {
-	h := l.html
+func (h *htmlView) render(q Request) (out Result) {
 	out = Result{Kind: "html", Page: 1, Pages: 1, Generation: q.Generation, Typeset: h.markdown, TypesetWidth: typesetMeasure(q.TypesetWidth), FontKey: FontKey(q.Font, q.Mono), Theme: q.Theme.Name, Info: h.info}
 	ctx := q.Context
 	if ctx == nil {

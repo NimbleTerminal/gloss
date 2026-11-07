@@ -57,7 +57,7 @@ func TestLoadPMTiles(t *testing.T) {
 		t.Fatalf("describing: %v", d.Err)
 	}
 	// Another file closes it.
-	if l.Load(Request{Path: "../../examples/walk.gpx", Generation: 3}); l.archive != nil {
+	if l.Load(Request{Path: "../../examples/walk.gpx", Generation: 3}); l.session != nil {
 		t.Fatal("the archive outlived its file")
 	}
 	if _, err := r.Map.Tiles.TileData(t.Context(), tile.ID{}); err == nil {

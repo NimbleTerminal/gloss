@@ -89,7 +89,7 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   the current executable on native hosts, Web Workers in the browser. SVG and
   Mermaid get one worker per request. A PDF's worker (`safePDF`) is sent the
   bytes and `pdfLimits()` once, keeps the `pdfdoc.Document` open, and answers
-  page requests (fields, size, text) until `closePDF` stops it; PDFium is
+  page requests (fields, size, text) until `closeSession` stops it; PDFium is
   asked only for pictures, and `Request.Describe` (`--info`) skips it. Each
   request has a 15-second deadline and follows the request's context; either
   stops and reaps/terminates the worker, and the next request opens a new
@@ -259,7 +259,7 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   Exports stay offline. Raster PMTiles (`internal/document/pmtiles.go`;
   `.pmtiles` or the `PMTiles` magic, `isPMTilesFile`) are never read whole,
   like video: `loadPMTiles` opens a `pmtiles.Archive` (bytes in memory for
-  `l.Files`) and the Loader keeps it, as a PDF, until `closePDF`; `Map.Tiles`
+  `l.Files`) and the Loader keeps it in `l.session` until `closeSession`; `Map.Tiles`
   is the viewer's `Config.Source` and `Render`'s, framed on the header's
   bounds (`archiveFrame`), retried at its least zoom. ntmaps bounds each read
   (16 MiB directories, 8 MiB and 4096 px tiles) and makes the attribution
@@ -389,8 +389,8 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   `html_layout.go`) are 800 CSS px wide in slices cut at `PageBreak`, named
   `-page-N`; a thumbnail is slice 1 (`loadThumb`, the kind word when it
   fails). The viewer's `t` (`canTypeset`, `typesetName` "page") answers
-  the typeset viewport protocol from a layout the Loader keeps (`l.html`,
-  until `closePDF`; relaid on a new width, file, base, font or theme): CSS px are 150/96
+  the typeset viewport protocol from a layout the Loader keeps (`htmlView` in `l.session`,
+  until `closeSession`; relaid on a new width, file, base, font or theme): CSS px are 150/96
   typeset px, painted at the device scale of `TypesetViewport.Pixels`, links
   mapped to `TypesetLink`s. A drag's ends are hit to characters of nthtml's
   `TextIndex` and come back placed as byte offsets of that layout
