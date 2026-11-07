@@ -24,20 +24,18 @@ func TestCLI(t *testing.T) {
 		}
 	}
 	// gloss skill show prints the skill whole, frontmatter and all, as it
-	// would be installed; so does the old --skill. Bare skill is help: the
-	// skill is long, so printing it takes asking.
+	// would be installed. Bare skill is help: the skill is long, so printing
+	// it takes asking.
 	var bare bytes.Buffer
 	if _, done, err := parse([]string{"skill"}, &bare); err != nil || !done || !strings.Contains(bare.String(), "gloss skill install [agent] [FOLDER]") || strings.Contains(bare.String(), "name: gloss") {
 		t.Fatalf("bare skill: done=%v err=%v\n%s", done, err, bare.String())
 	}
-	for _, args := range [][]string{{"skill", "show"}, {"--skill"}} {
-		var skill bytes.Buffer
-		if _, done, err := parse(args, &skill); err != nil || !done {
-			t.Fatalf("%v: done=%v err=%v", args, done, err)
-		}
-		if installed, err := os.ReadFile("../../skills/gloss/SKILL.md"); err != nil || !bytes.Equal(skill.Bytes(), installed) || !bytes.HasPrefix(skill.Bytes(), []byte("---\nname: gloss\n")) {
-			t.Fatalf("%v printed something other than SKILL.md: %v\n%.200s", args, err, skill.String())
-		}
+	var skill bytes.Buffer
+	if _, done, err := parse([]string{"skill", "show"}, &skill); err != nil || !done {
+		t.Fatalf("skill show: done=%v err=%v", done, err)
+	}
+	if installed, err := os.ReadFile("../../skills/gloss/SKILL.md"); err != nil || !bytes.Equal(skill.Bytes(), installed) || !bytes.HasPrefix(skill.Bytes(), []byte("---\nname: gloss\n")) {
+		t.Fatalf("skill show printed something other than SKILL.md: %v\n%.200s", err, skill.String())
 	}
 	opts, done, err := parse([]string{"--render", "glyph", "--page", "2", "--", "-odd.pdf", "other.svg"}, &bytes.Buffer{})
 	if err != nil || done || opts.Page != 2 || len(opts.Files) != 2 || opts.Files[0] != "-odd.pdf" {

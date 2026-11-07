@@ -11,20 +11,13 @@ import (
 )
 
 func TestSkillInstall(t *testing.T) {
-	// The old --install needs the old --skill.
-	if _, _, err := parse([]string{"--install"}, &bytes.Buffer{}); err == nil {
-		t.Fatal("--install alone was accepted")
-	}
 	// A named skills folder gets gloss/SKILL.md, whole; the path is the answer.
 	dir := t.TempDir()
 	root := filepath.Join(dir, "skills")
-	for _, args := range [][]string{{"skill", "install", root}, {"--skill", "--install=" + root}} {
-		opts, done, err := parse(args, &bytes.Buffer{})
-		if err != nil || done || opts.SkillInstall != root {
-			t.Fatalf("parse %v = %+v, done=%v, %v", args, opts, done, err)
-		}
+	opts, done, err := parse([]string{"skill", "install", root}, &bytes.Buffer{})
+	if err != nil || done || opts.SkillInstall != root {
+		t.Fatalf("parse skill install = %+v, done=%v, %v", opts, done, err)
 	}
-	opts := options{SkillInstall: root}
 	var stdout, stderr bytes.Buffer
 	if err := installSkill(opts.SkillInstall, &stdout, &stderr); err != nil {
 		t.Fatal(err)
@@ -140,12 +133,6 @@ func TestSkillVerb(t *testing.T) {
 		if opts, _, err := parse(args, &bytes.Buffer{}); err == nil || opts.SkillInstall != "" {
 			t.Errorf("accepted %v: opts=%+v err=%v", args, opts, err)
 		}
-	}
-	// The old options are not in the help, so they cannot be learned from it.
-	var help bytes.Buffer
-	parse([]string{"--help"}, &help)
-	if strings.Contains(help.String(), "--skill") || strings.Contains(help.String(), "--install") {
-		t.Fatalf("--help lists the options the skill verb replaced:\n%s", help.String())
 	}
 }
 

@@ -764,7 +764,7 @@ pinned in `go.mod`; builds use `-mod=readonly`. Bubble Tea's renderer,
   belongs to exactly one *domain* in `cmd/gloss/domains.go` (the clusters the
   man page and reference are grouped by; a command's domain has none); a new
   option without one fails the tests. Each domain's examples may only use real
-  options. The old `--skill` and `--install` still work, hidden, for scripts.
+  options.
 - Keep the README short and direct; anything for developers goes in DEVELOP.md.
   User-facing detail (keys, formats and limits, export, handing files over)
   belongs in the guide, `docs/hugo/content/guide`: a new page needs a title and

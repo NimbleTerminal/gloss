@@ -27,7 +27,6 @@ import (
 	"nimbleterminal.dev/gloss/internal/i18n"
 	"nimbleterminal.dev/gloss/internal/remote"
 	"nimbleterminal.dev/gloss/internal/theme"
-	"nimbleterminal.dev/gloss/skills"
 	"nimbleterminal.dev/nt3d"
 )
 
@@ -207,19 +206,6 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 		err := writeDocs(f, docsRequest{ManDir: *docsMan, MarkdownDir: *docsMarkdown, CompletionsDir: *docsCompletions, Hugo: *docsHugo}, &wrote)
 		out.Write(wrote.Bytes())
 		return opts, err == nil, err
-	}
-	if *showSkill {
-		if f.Changed("install") {
-			opts.SkillKind = "agent"
-			opts.SkillInstall = *skillInstall
-			opts.SkillDetect = *skillInstall == ""
-			return opts, false, nil
-		}
-		fmt.Fprint(out, skills.Gloss)
-		return opts, true, nil
-	}
-	if f.Changed("install") {
-		return opts, false, fmt.Errorf("--install goes with --skill: gloss skill install")
 	}
 	if (f.Changed("listen") || f.Changed("advertise-host")) && !opts.PickWeb {
 		return opts, false, fmt.Errorf("--listen and --advertise-host require --pick-web; the full --serve viewer remains localhost-only")
