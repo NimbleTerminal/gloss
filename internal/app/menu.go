@@ -89,12 +89,8 @@ func (m *Model) openMenu(selection int) tea.Cmd {
 	m.selection, m.suspended = selection, true
 	m.keepLayer()
 	m.savedMarkdown = m.markdown
-	if m.widget != nil {
-		camera := m.widget.Camera()
-		m.savedCamera = &camera
-	}
-	if m.video != nil {
-		m.savedVideoAt = m.video.Status().CurrentTime
+	if v := m.viewer(); v != nil {
+		v.setAside()
 	}
 	if m.thumbs {
 		return tea.Sequence(m.clearGraphics(), m.openGrid())

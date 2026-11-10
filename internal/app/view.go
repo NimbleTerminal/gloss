@@ -97,18 +97,9 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 		body = i18n.Tf("app.loading", "Loading %s…", safe(filepath.Base(m.opts.Files[m.index])))
 	case m.err != nil:
 		body = i18n.Tf("app.loadError", "Cannot open file\n\n%s\n\nR retry · ] next file · q quit", safe(m.err.Error()))
-	case m.video != nil:
-		body, mouse, plain = m.video.View(), tea.MouseModeCellMotion, false
-	case m.mapView != nil:
-		// Drags pan it and the wheel zooms.
-		body, mouse, plain = m.mapView.View().Content, tea.MouseModeCellMotion, false
-	case m.widget != nil:
-		v := m.widget.View()
-		body, mouse, plain = m.meshFrame(v.Content, w), v.MouseMode, false
-		// Kitty's grid already fills the widget's viewport. Measuring its
-		// placeholder graphemes again to pad the same rectangle is expensive
-		// on every camera update.
-		exact = h >= 3 && m.meshKitty()
+	case m.viewer() != nil:
+		body, mouse, exact = m.viewer().view(w, h)
+		plain = false
 	case m.markdown != nil:
 		body, mouse, plain = m.markdown.view(), tea.MouseModeCellMotion, false
 	case m.sheet != nil:
@@ -382,27 +373,8 @@ func (m *Model) detail(w, h int) string {
 		detail += " · " + i18n.Tf("app.status.page", "page %d/%d", m.page, m.pages)
 	}
 	switch {
-	case m.video != nil:
-		detail = m.videoDetail()
-	case m.mapFile != nil && m.mapFile.Tiles != nil:
-		detail = "PMTiles · " + i18n.Tf("app.status.zoom", "zoom %d", m.mapView.Zoom())
-	case m.mapFile != nil:
-		n := len(m.mapFile.Data.Features)
-		detail = strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.features", "%s feature", "%s features", n), n) + " · " + i18n.Tf("app.status.zoom", "zoom %d", m.mapView.Zoom())
-	case m.widget != nil:
-		detail = strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.triangles", "%s triangle", "%s triangles", m.triangles), m.triangles)
-		if m.triangles == 0 && m.points > 0 {
-			detail = strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.points", "%s point", "%s points", m.points), m.points)
-		}
-		if m.hasParts() && m.partsShown != nil {
-			detail += " · " + i18n.Tf("app.status.parts", "parts %d/%d", m.partsOnScreen(), len(m.parts))
-		}
-		if m.tint != nil {
-			detail += " · " + i18n.Tf("app.status.painted", "painted #%02x%02x%02x", m.tint.R, m.tint.G, m.tint.B)
-		}
-		if m.bg != nil {
-			detail += " · " + i18n.Tf("app.status.background", "background #%02x%02x%02x", m.bg.R, m.bg.G, m.bg.B)
-		}
+	case m.viewer() != nil:
+		detail = m.viewer().detail()
 	case m.showingTypesetPage():
 		format := map[string]string{"markdown": "Markdown", "json": "JSON", "html": "HTML"}[m.kind]
 		if m.kind == "text" {
@@ -580,23 +552,8 @@ func (m *Model) hints() string {
 		if m.sheet.url() != "" {
 			keys = keys.instead(i18n.T("app.keys.qrAddress", "u QR of address"))
 		}
-	case m.video != nil:
-		keys = keyRow{quitKey(), i18n.T("app.keys.play", "Space play/pause"), i18n.T("app.keys.seek", "←/→ seek")}
-		if len(m.video.Status().CaptionTracks) > 0 {
-			keys = append(keys, i18n.T("app.keys.subtitles", "c subtitles"))
-		}
-		keys = append(keys, helpKey(), menuKey(), filesKey(), exportKey(), infoKey())
-	case m.mapView != nil:
-		keys = keyRow{quitKey(), i18n.T("app.keys.pan", "arrows pan"), zoomKey(), i18n.T("app.keys.fit", "f fit")}
-		if m.opts.Maps != nil && m.opts.Maps.Geocoder != nil {
-			keys = append(keys, i18n.T("app.keys.findPlace", "/ find a place"))
-		}
-		keys = append(keys, helpKey(), menuKey(), filesKey(), exportKey(), infoKey())
-	case m.widget != nil && m.mesh != nil:
-		keys = keyRow{quitKey(), helpKey(), menuKey(), filesKey(), exportKey(), infoKey(), i18n.T("app.keys.color", "C color"), i18n.T("app.keys.background", "B bg-color")}
-		if m.hasParts() {
-			keys = append(keys, i18n.T("app.keys.parts", "c parts"))
-		}
+	case m.viewer() != nil:
+		keys = m.viewer().hints()
 	}
 	if p, ok := m.viewPicture(); ok {
 		if len(m.pictureEntries(p)) > 0 {

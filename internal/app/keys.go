@@ -280,13 +280,9 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 			return m.layoutMarkdown(), true
 		}
 	}
-	if m.layer == layerNone {
-		if cmd, ok := m.videoKey(k); ok {
-			return cmd, true
-		}
-	}
-	if m.mapView != nil && m.layer == layerNone {
-		if cmd, ok := m.mapKey(k); ok {
+	v := m.viewer()
+	if v != nil {
+		if cmd, ok := v.key(k); ok {
 			return cmd, true
 		}
 	}
@@ -309,12 +305,7 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	case "i":
 		return m.toggleInfo(), true
 	case "5":
-		// nt3d binds the projection to o, which opens the browser here.
-		if m.widget != nil {
-			_, cmd := m.widget.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
-			return cmd, true
-		}
-		return nil, true
+		return nil, true // A mesh's projection, and nothing elsewhere.
 	case "n", "space", "pgdown":
 		if m.paged() {
 			return m.movePage(m.page + 1), true
@@ -346,28 +337,16 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		}
 		return nil, false // The mesh has a glyph toggle of its own.
 	case "r":
-		if m.widget != nil {
-			// NTCharts toggles rotation on r too, but it counts the key as
-			// input and waits out its idle delay before turning, so the key
-			// seems to do nothing. Set the camera instead: rotation starts
-			// at once.
-			cam := m.widget.Camera()
-			cam.AutoRotate = !cam.AutoRotate
-			return m.widget.SetCamera(cam), true
-		}
 		return m.load(true), true
 	case "0", "f":
-		if m.widget != nil {
-			return m.widget.SetCamera(m.home), true
-		}
 		if m.markdown != nil || m.sheet != nil || m.video != nil || m.typeset != nil {
 			return nil, true
 		}
 		m.zoom, m.panX, m.panY = 0, 0, 0
 		return m.refreshImage(), true
 	}
-	if m.widget != nil || m.mapView != nil {
-		return nil, false // Orbit, pan, zoom and the rest are the widget's.
+	if v != nil && v.passesKeys() {
+		return nil, false // Orbit, pan, zoom and the rest are its model's.
 	}
 	if m.markdown != nil || m.sheet != nil || m.video != nil || m.typeset != nil {
 		return nil, true

@@ -347,14 +347,8 @@ func (m *Model) Close() error {
 	if m.preview != nil {
 		_ = m.preview.Close()
 	}
-	if m.widget != nil {
-		_ = m.widget.Close()
-	}
-	if m.video != nil {
-		_ = m.video.Release()
-		if m.videoInfo != nil && m.videoInfo.Revoke != nil {
-			m.videoInfo.Revoke()
-		}
+	if v := m.viewer(); v != nil {
+		v.close()
 	}
 	if m.grid != nil {
 		_ = m.grid.loader.Close() // A PDF thumbnail's worker.
@@ -399,18 +393,11 @@ func (m *Model) quit() tea.Cmd {
 	if m.markdown != nil {
 		markdownCleanup = m.markdown.keep(m.keepOnMainScreen)
 	}
-	var keepMesh tea.Cmd
-	if m.widget != nil {
-		keepMesh = m.widget.Keep()
+	var keepViewer tea.Cmd
+	if v := m.viewer(); v != nil {
+		keepViewer = v.keep()
 	}
-	if m.video != nil {
-		m.video.Pause()
-		keepMesh = tea.Batch(keepMesh, m.video.Keep())
-	}
-	if m.mapView != nil {
-		keepMesh = tea.Batch(keepMesh, m.mapView.Keep())
-	}
-	return tea.Sequence(tea.Batch(qrCleanup, markdownCleanup, m.keepAnimationPicture(), keepMesh), settleMouse, tea.Quit)
+	return tea.Sequence(tea.Batch(qrCleanup, markdownCleanup, m.keepAnimationPicture(), keepViewer), settleMouse, tea.Quit)
 }
 
 // IsStdin says whether path is the file standard input was read into.
@@ -572,7 +559,7 @@ func (m *Model) clearGraphics() tea.Cmd {
 		// A new file, a reload or a drop leaves no menu holding the mouse.
 		m.closeLayer()
 	}
-	return tea.Batch(stopped, m.clearStandalone(), m.clearStill(), m.clearFontPicker(), overlayCleanup, m.clearQR(), m.clearWidget(), m.clearVideo(), m.clearMap(), m.clearMarkdown())
+	return tea.Batch(stopped, m.clearStandalone(), m.clearStill(), m.clearFontPicker(), overlayCleanup, m.clearQR(), m.clearViewer(), m.clearMarkdown())
 }
 
 func (m *Model) clearMarkdown() tea.Cmd {
@@ -809,13 +796,10 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			}
 			cmd = tea.Batch(cmd, m.queueTypesetReflow())
 		}
-		if m.widget != nil {
-			return tea.Batch(cmd, m.widget.SetSize(m.width, m.meshHeight()), m.refit())
+		if v := m.viewer(); v != nil {
+			return tea.Batch(cmd, v.resize())
 		}
-		if m.mapView != nil {
-			return tea.Batch(cmd, m.mapView.SetSize(m.width, m.bodyHeight()))
-		}
-		return tea.Batch(cmd, m.layoutVideo())
+		return cmd
 	case tea.PasteMsg:
 		if m.search != nil && m.search.editing {
 			m.search.insert(v.Content)
@@ -965,22 +949,8 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		cmds = append(cmds, m.markdown.setKitty(m.kitty))
 	}
 	_, mouseMessage := msg.(tea.MouseMsg)
-	if m.widget != nil && !((m.help || m.listing()) && mouseMessage) {
-		before := m.widget.Camera()
-		_, cmd := m.widget.Update(meshMessage(msg))
-		cmds = append(cmds, cmd)
-		// The mesh widget orbits the camera toward horizontal drags. In a model
-		// viewer, drag the object instead. Preserve picking, pan, and keys.
-		if motion, ok := msg.(tea.MouseMotionMsg); ok && motion.Mod&tea.ModShift == 0 {
-			after := m.widget.Camera()
-			if after.Beta != before.Beta {
-				after.Beta = 2*before.Beta - after.Beta
-				cmds = append(cmds, m.widget.SetCamera(after))
-			}
-		}
-	}
-	if m.mapView != nil && !((m.help || m.listing()) && mouseMessage) {
-		cmds = append(cmds, m.updateMap(msg))
+	if v := m.viewer(); v != nil && !((m.help || m.listing()) && mouseMessage) {
+		cmds = append(cmds, v.update(msg))
 	}
 	if m.preview != nil && !mouseMessage {
 		_, cmd := m.preview.Update(msg)
@@ -1004,7 +974,7 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 		animationCleanup = tea.Batch(animationCleanup, m.clearStill())
 	}
 
-	cleanup := tea.Batch(animationCleanup, m.clearQR(), m.clearMarkdown(), m.clearWidget(), m.clearMap(), m.clearVideo())
+	cleanup := tea.Batch(animationCleanup, m.clearQR(), m.clearMarkdown(), m.clearViewer())
 	m.sheet = nil
 	m.typeset, m.typesetMode, m.typesetWidth = v.Typeset, typesetPage, v.TypesetWidth
 	overlays := m.acceptTypesetView(v)

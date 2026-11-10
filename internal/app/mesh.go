@@ -1,8 +1,11 @@
 package app
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 	"nimbleterminal.dev/gloss/internal/document"
+	"nimbleterminal.dev/gloss/internal/i18n"
 	ntpicture "nimbleterminal.dev/ntpicture"
 )
 
@@ -39,4 +42,22 @@ func meshMessage(msg tea.Msg) tea.Msg {
 		return tea.MouseWheelMsg(at)
 	}
 	return msg
+}
+
+// meshDetail is the status line's account of the mesh.
+func (m *Model) meshDetail() string {
+	detail := strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.triangles", "%s triangle", "%s triangles", m.triangles), m.triangles)
+	if m.triangles == 0 && m.points > 0 {
+		detail = strings.ToUpper(m.kind) + " · " + counted(i18n.Tn("app.status.points", "%s point", "%s points", m.points), m.points)
+	}
+	if m.hasParts() && m.partsShown != nil {
+		detail += " · " + i18n.Tf("app.status.parts", "parts %d/%d", m.partsOnScreen(), len(m.parts))
+	}
+	if m.tint != nil {
+		detail += " · " + i18n.Tf("app.status.painted", "painted #%02x%02x%02x", m.tint.R, m.tint.G, m.tint.B)
+	}
+	if m.bg != nil {
+		detail += " · " + i18n.Tf("app.status.background", "background #%02x%02x%02x", m.bg.R, m.bg.G, m.bg.B)
+	}
+	return detail
 }
