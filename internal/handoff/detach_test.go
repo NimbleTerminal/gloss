@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -315,5 +316,65 @@ func TestDetachedStartReportsABadInput(t *testing.T) {
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 1 || stdout.Len() != 0 || stderr.Len() == 0 {
 		t.Fatalf("err=%v stdout=%q stderr=%q", err, stdout.String(), stderr.String())
+	}
+}
+
+// A start that names the view command detaches as one that leaves it out.
+func TestDetachedStartTakesTheViewVerb(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("detached server is exercised on Unix")
+	}
+	bin := filepath.Join(t.TempDir(), "gloss")
+	if out, err := exec.Command("go", "build", "-o", bin, "nimbleterminal.dev/gloss/cmd/gloss").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	file := filepath.Join(t.TempDir(), "note.txt")
+	os.WriteFile(file, []byte("hello\n"), 0600)
+	var stdout, stderr bytes.Buffer
+	cmd := exec.Command(bin, "view", "--serve", "--timeout", "1m", file)
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("start: %v: %s", err, stderr.String())
+	}
+	var got Started
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || got.URL == "" {
+		t.Fatalf("started: %q %v", stdout.String(), err)
+	}
+	if out, err := exec.Command(bin, "--cancel", got.ResumeToken).CombinedOutput(); err != nil {
+		t.Fatalf("cancel: %v %q", err, out)
+	}
+}
+
+// The process id a dead server left in its state may be another program's by
+// now: cancelling stops only a server that still answers at its address.
+func TestCancelSparesAProcessThatIsNotTheServer(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses sleep")
+	}
+	old := cancelWait
+	cancelWait = 100 * time.Millisecond
+	t.Cleanup(func() { cancelWait = old })
+	bystander := exec.Command("sleep", "60")
+	if err := bystander.Start(); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { bystander.Wait(); close(ended) }()
+	t.Cleanup(func() { bystander.Process.Kill(); <-ended })
+	// An address nothing listens at: the port of a listener just closed.
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "http://" + l.Addr().String() + "/?token=x"
+	l.Close()
+	settle(t, testToken, state{Status: statusWaiting, PID: bystander.Process.Pid, URL: url, Deadline: time.Now().Add(time.Hour)})
+	if err := Cancel(Config{Cancel: testToken}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ended:
+		t.Fatal("cancel stopped a process that was not its server")
+	case <-time.After(200 * time.Millisecond): // A kill would have shown by now.
 	}
 }

@@ -844,7 +844,11 @@ func handoffConfig(opts options) handoff.Config {
 		Timeout: opts.Timeout, JSON: opts.JSON, PickWeb: opts.PickWeb,
 		Detached: opts.Detached, Resume: opts.Resume, Status: opts.Status, Cancel: opts.Cancel,
 		Arguments: func(ctx context.Context, args []string, dir string, stdin io.Reader) ([]string, error) {
-			return detachArguments(ctx, args, opts.fileArgs, dir, stdin, opts.Accept, opts.UserAgent)
+			child, err := detachArguments(ctx, args, opts.fileArgs, dir, stdin, opts.Accept, opts.UserAgent)
+			// Without the command's name: the server is started with options
+			// ahead of these, where "view" would be taken for a file.
+			_, child = splitVerb(child)
+			return child, err
 		},
 	}
 }

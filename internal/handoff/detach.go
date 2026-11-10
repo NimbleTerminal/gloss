@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -463,7 +464,10 @@ func Cancel(opts Config) error {
 		for end := time.Now().Add(cancelWait); running(st.PID) && time.Now().Before(end); {
 			time.Sleep(50 * time.Millisecond)
 		}
-		if running(st.PID) {
+		// The id alone does not say whose process it is: a server that died
+		// without an answer leaves it behind for another program to be given.
+		// Only one still answering at the session's address is stopped.
+		if running(st.PID) && answers(st.URL) {
 			if p, err := os.FindProcess(st.PID); err == nil {
 				_ = p.Kill()
 			}
@@ -490,4 +494,20 @@ func watchCancel(token string, stop func(), done <-chan struct{}) {
 			}
 		}
 	}
+}
+
+// answers says whether the session's server is still serving its page: proof
+// that the process the state names is that server, and not a later one that
+// was given its id.
+func answers(url string) bool {
+	if url == "" {
+		return false
+	}
+	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
+	resp, err := client.Get(url)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }
