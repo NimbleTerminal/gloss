@@ -24,6 +24,10 @@
 - Fixed: a HEIC picture of the `hevm` or `hevs` brand is no longer taken for
   a video; leaving a document stops the worker drawing its SVG, diagram or
   embedded pictures at once, where it could wait out 15 seconds.
+- Fixed: `--resume` on a session past its deadline stops a server that is
+  still serving before removing its folder, and that server can no longer
+  answer over the timeout; `gloss --remote` asks only a socket that is yours
+  alone, and prints a viewer's answer without terminal control characters.
 - An option given to a mode that does not take it is an error naming both,
   where some were silently ignored: `--info --fetch`, `--grep --text`,
   `--remote NAME --type pdf`, among others.
