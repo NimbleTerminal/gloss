@@ -18,6 +18,9 @@
 - Fixed: `--cancel` no longer stops a process that is not the session's
   server; `--status`, `--resume`, `--cancel` and `--apps` refuse other modes
   they used to ignore; the thumbnail grid keeps thumbnails, not whole pictures.
+- Fixed: on a typeset page, `W`, `E`, a clicked `file://` link and the other
+  actions are no longer dropped when the page redraws (a scroll, a link's
+  hover tint) before they answer.
 
 ## `v0.6.0` (2026-11-06)
 
