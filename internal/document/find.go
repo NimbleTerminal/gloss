@@ -29,29 +29,6 @@ type Found struct {
 	Note  string
 }
 
-// The kinds a pattern may name, and the globs each stands for.
-var kindGlobs = map[string][]string{
-	"images":    {"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff", "*.heic", "*.heif", "*.hif", "*.jxl"},
-	"pictures":  {"*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff", "*.heic", "*.heif", "*.hif", "*.jxl"},
-	"svg":       {"*.svg"},
-	"pdf":       {"*.pdf"},
-	"docs":      {"*.pdf", "*.docx", "*.docm"},
-	"word":      {"*.docx", "*.docm"},
-	"meshes":    {"*.stl", "*.3mf", "*.obj", "*.ply"},
-	"3d":        {"*.stl", "*.3mf", "*.obj", "*.ply"},
-	"tables":    {"*.xlsx", "*.xlsm", "*.csv", "*.tsv", "*.grist"},
-	"excel":     {"*.xlsx", "*.xlsm"},
-	"grist":     {"*.grist"},
-	"csv":       {"*.csv", "*.tsv"},
-	"markdown":  {"*.md", "*.markdown", "*.mdown"},
-	"mermaid":   {"*.mmd", "*.mermaid"},
-	"html":      {"*.html", "*.htm"},
-	"text":      {"*.txt", "*.text", "*.log"},
-	"json":      {"*.json", "*.jsonl", "*.ndjson"},
-	"notebooks": {"*.ipynb"},
-	"maps":      {"*.geojson", "*.gpx", "*.pmtiles"},
-}
-
 // globs turns what was asked for into globs: a kind by name, a known
 // extension with or without its dot, or a glob as it is.
 func globs(patterns []string) ([]string, error) {

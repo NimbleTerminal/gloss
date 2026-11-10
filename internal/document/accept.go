@@ -16,9 +16,7 @@ func ParseAccept(value string) (AcceptFilter, error) {
 		return "", nil
 	}
 	for _, item := range strings.Split(value, ",") {
-		switch strings.TrimSpace(item) {
-		case "image", "images", "image/*", "svg", "pdf", "stl", "3mf", "obj", "ply", "docx", "xlsx", "grist", "csv", "json", "jsonl", "ndjson", "ipynb", "html", "text", "markdown", "md", "mermaid", "video", "video/*", "geojson", "gpx", "pmtiles", "map", "maps":
-		default:
+		if !acceptWord(strings.TrimSpace(item)) {
 			return "", fmt.Errorf("--accept: unknown format %q; use gloss format names, or image/*", item)
 		}
 	}
@@ -38,8 +36,7 @@ func (a AcceptFilter) Check(name string, data []byte) error {
 	}
 	if kind == "text" {
 		if hinted, e := Detect(name, data, ""); e == nil {
-			switch hinted {
-			case "text", "markdown", "csv", "json", "ipynb", "html", "mermaid", "obj", "geojson":
+			if f := formatOf(hinted); f != nil && f.hinted {
 				kind = hinted
 			}
 		}
@@ -52,22 +49,15 @@ func (a AcceptFilter) Check(name string, data []byte) error {
 		item = strings.TrimSpace(item)
 		switch item {
 		case "image", "images", "image/*":
-			switch kind {
-			case "png", "jpeg", "gif", "webp", "bmp", "tiff", "heic", "heif", "jxl", "svg":
+			if isRaster(kind) || kind == "svg" {
 				return nil
 			}
-		case "video/*":
-			item = "video"
 		case "map", "maps":
-			if kind == "geojson" || kind == "gpx" || kind == "pmtiles" {
+			if f := formatOf(kind); f != nil && f.group == "Maps" {
 				return nil
 			}
-		case "md":
-			item = "markdown"
-		case "jsonl", "ndjson":
-			item = "json"
 		}
-		if item == kind {
+		if acceptKind(item) == kind {
 			return nil
 		}
 	}

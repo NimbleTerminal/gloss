@@ -83,6 +83,13 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   the note on those that cannot. Change the chooser there, by adding a
   script first.
 - `internal/document`: bounded loaders, renderers, and vision-image sizing.
+  `formats.go` is the one table of formats: each row gives a kind its
+  extensions, landing-page name and group, `--glob` words, aliases, download
+  content types, picture signature, and whether its name decides, `--accept`
+  believes its name, and strict mode takes it. `Extensions`, `FormatGroups`,
+  `Types`/`TypeWords`/`TypeAliases` (`--type` and its completion), what a
+  name says in `Detect`, `--accept`, `--glob` kinds, a download's name and
+  `confinedKind` derive from it; content sniffing stays in `Detect`.
   Typeset layout, raster, selection and highlighting come from
   `nimbleterminal.dev/nttypeset` and its faces from `nimbleterminal.dev/ntfonts`;
   gloss owns Markdown parsing, assets, viewport policy and compositing.
@@ -769,6 +776,9 @@ pinned in `go.mod`; builds use `-mod=readonly`. Bubble Tea's renderer,
 - Never overwrite an existing output file; number the name instead.
 - Interactive output requires a terminal; export (`--output`) and `--info`
   paths must keep working without a TTY and write only the payload to stdout.
+- A new format is a row in `formats` (`internal/document/formats.go`) and a
+  case in `Load`; do not add a list of kinds or extensions elsewhere. A
+  worker call takes the request's context, never `context.Background()`.
 - gloss has one default command, `view` (`gloss FILE` runs it), and a few small
   ones (`skill`, `help`) in `cmd/gloss/verbs.go`. A command is recognized only as
   the first argument, by its exact name; anything else is an implicit `view`, so

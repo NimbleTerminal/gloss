@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,9 +21,6 @@ import (
 // its path, by libmpv, and described and drawn by ffprobe and ffmpeg, all
 // through ntvideo, whose limits (2 GiB, 4096×4096) bound it instead of
 // MaxFileBytes. It is known by its name or by its first bytes.
-
-// videoExtensions name the containers gloss takes as video.
-var videoExtensions = []string{".mp4", ".m4v", ".mov", ".webm", ".mkv", ".ogv", ".avi", ".mpg", ".mpeg", ".wmv", ".flv"}
 
 // ErrVideoNative is a video held in memory where nothing can play it: the
 // native gallery's embedded files.
@@ -48,13 +46,9 @@ func sniffVideo(data []byte) bool {
 		bytes.HasPrefix(data, []byte("FLV\x01")):
 		return true
 	}
-	if len(data) >= 12 && string(data[4:8]) == "ftyp" {
+	if brand := ftypBrand(data); brand != "" {
 		// HEIC and AVIF pictures are ftyp files too; they are images.
-		switch string(data[8:12]) {
-		case "heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1", "avif", "avis":
-			return false
-		}
-		return true
+		return !slices.Contains(stillBrands, brand)
 	}
 	return bytes.HasPrefix(data, []byte{0x1a, 0x45, 0xdf, 0xa3})
 }
@@ -118,14 +112,10 @@ func isVideoFile(files fs.FS, path, forced string) bool {
 	return isVideoName(path) && !pictureMagic(head)
 }
 
-// pictureMagic says whether data begins as a picture gloss opens.
+// pictureMagic says whether data begins as a picture: one gloss decodes, or
+// a still in the container videos use.
 func pictureMagic(data []byte) bool {
-	for _, magic := range []string{"\x89PNG", "\xff\xd8\xff", "GIF8", "BM", "II*\x00", "MM\x00*", "\xff\x0a", "\x00\x00\x00\x0cJXL "} {
-		if bytes.HasPrefix(data, []byte(magic)) {
-			return true
-		}
-	}
-	return len(data) >= 12 && (string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP" || string(data[4:8]) == "ftyp")
+	return rasterSignature(data) || slices.Contains(stillBrands, ftypBrand(data))
 }
 
 // loadVideo describes a video and draws its first frame, without reading it.

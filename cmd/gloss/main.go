@@ -259,14 +259,11 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 	if !slices.Contains([]string{"auto", "software", "wireframe"}, opts.Render3D) {
 		return opts, false, fmt.Errorf("--3d must be auto, software, or wireframe")
 	}
-	switch opts.Type {
-	case "md":
-		opts.Type = "markdown"
-	case "jsonl", "ndjson":
-		opts.Type = "json"
+	if kind, ok := document.TypeAliases[opts.Type]; ok {
+		opts.Type = kind
 	}
-	if !slices.Contains([]string{"", "image", "svg", "pdf", "stl", "3mf", "obj", "ply", "docx", "xlsx", "grist", "csv", "json", "ipynb", "html", "text", "markdown", "mermaid", "video", "geojson", "gpx", "pmtiles"}, opts.Type) {
-		return opts, false, fmt.Errorf("--type must be image, svg, pdf, stl, 3mf, obj, ply, docx, xlsx, grist, csv, json, ipynb, html, text, markdown, mermaid, video, geojson, gpx, or pmtiles")
+	if opts.Type != "" && !slices.Contains(document.Types, opts.Type) {
+		return opts, false, fmt.Errorf("--type must be %s, or %s", strings.Join(document.Types[:len(document.Types)-1], ", "), document.Types[len(document.Types)-1])
 	}
 	if f.Changed("grep") {
 		if *grep == "" {

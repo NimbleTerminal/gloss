@@ -124,6 +124,9 @@ separate browser-demo module:
 - The file chooser behind the `o` browser is
   `nimbleterminal.dev/ntfilepicker` (see below).
 - `internal/document`: bounded loaders, renderers, and vision image sizing.
+  `formats.go` is the one table of formats (extensions, names and groups,
+  `--type`/`--accept`/`--glob` words, download content types, picture
+  signatures, strict mode): a new format is a row there and a case in `Load`.
   `parser_worker*.go` isolates SVG rasterization and PDF metadata/text parsing
   in the same executable's private worker entry point, or a browser Web
   Worker (`web/parser-worker.mjs` sessions). No external converter is

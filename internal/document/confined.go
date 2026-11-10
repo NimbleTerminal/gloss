@@ -84,14 +84,6 @@ func confinedProbe(files fs.FS, name, forced string, accept AcceptFilter) (strin
 	return reply.Kind, err
 }
 
-func confinedKind(kind string) bool {
-	switch kind {
-	case "pdf", "svg", "mermaid", "image", "png", "jpeg", "gif", "webp", "bmp", "tiff", "heic", "heif", "jxl":
-		return true
-	}
-	return false
-}
-
 func confinedWork(q parserRequest) (parserReply, error) {
 	if q.Load == nil {
 		return parserReply{}, errors.New("missing confined load options")

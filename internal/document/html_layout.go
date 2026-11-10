@@ -107,10 +107,10 @@ func decodeAsset(ctx context.Context, path string, data []byte) (image.Image, er
 	if err != nil {
 		return nil, err
 	}
-	switch kind {
-	case "svg":
+	switch {
+	case kind == "svg":
 		return renderSVG(path, data, 1600)
-	case "gif", "webp", "heic", "jxl", "image", "png", "jpeg", "bmp", "tiff":
+	case isRaster(kind):
 		return decodeRasterContext(ctx, data)
 	}
 	return nil, fmt.Errorf("embedded format %s is not an image or SVG", kind)

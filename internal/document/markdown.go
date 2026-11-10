@@ -200,9 +200,11 @@ func loadMarkdownContext(ctx context.Context, path string, data []byte, baseDir 
 							asset.Image, asset.Err = renderSVG(resolved, data, 1600)
 						case "gif", "webp":
 							asset.Image, asset.Animation, asset.Err = animations.decode(ctx, data, play)
-						case "heic", "jxl", "image", "png", "jpeg", "bmp", "tiff":
-							asset.Image, asset.Err = decodeRaster(data)
 						default:
+							if isRaster(kind) {
+								asset.Image, asset.Err = decodeRaster(data)
+								break
+							}
 							asset.Err = fmt.Errorf("embedded format %s is not an image or SVG", kind)
 						}
 					}

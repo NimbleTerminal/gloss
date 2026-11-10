@@ -35,29 +35,6 @@ import (
 const MaxFileBytes = 128 << 20
 const MaxPixels = 32 << 20
 
-// Extensions are the file extensions Detect accepts on their own. Content is
-// examined first, so a supported file need not carry one of them.
-var Extensions = []string{".md", ".markdown", ".mdown", ".mmd", ".mermaid", ".pdf", ".svg", ".stl", ".3mf", ".obj", ".ply", ".geojson", ".gpx", ".pmtiles", ".xlsx", ".xlsm", ".grist", ".docx", ".docm", ".csv", ".tsv", ".json", ".jsonl", ".ndjson", ".ipynb", ".html", ".htm", ".txt", ".text", ".log", ".heic", ".heif", ".hif", ".jxl", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".ogv", ".avi", ".mpg", ".mpeg", ".wmv", ".flv"}
-
-// FormatGroup is one labelled line of what gloss opens, for people. The
-// names of the formats are the same in every language; the app says the
-// label, in English here, and the words around the names.
-type FormatGroup struct {
-	Label string
-	Names []string
-}
-
-// FormatGroups are the lines of formats the landing page lists. Text goes
-// on to plain text and source, 3D's names are meshes, and the last map is
-// raster.
-var FormatGroups = []FormatGroup{
-	{"Images", []string{"PNG", "JPEG", "GIF", "WebP", "BMP", "TIFF", "HEIC", "JPEG XL"}},
-	{"Doc", []string{"SVG", "Mermaid", "PDF", "Word", "Excel", "Grist", "Jupyter"}},
-	{"Text", []string{"Markdown", "HTML", "JSON", "CSV"}},
-	{"3D", []string{"STL", "3MF", "OBJ", "PLY"}},
-	{"Maps", []string{"GeoJSON", "GPX", "PMTiles"}},
-}
-
 var ErrUnsupported = errors.New("unsupported format; expected an image, SVG, Mermaid, PDF, a mesh, a map, Markdown, HTML, JSON, a notebook, Word, Excel, Grist, CSV, or text")
 var ErrNotRegular = errors.New("not a regular file")
 var ErrDirectory = errors.New("is a directory")
@@ -129,22 +106,6 @@ func Probe(path, forced string, strict ...bool) (string, error) {
 		return "", ErrTooLarge
 	}
 	return kind, nil
-}
-
-func rasterSignature(b []byte) bool {
-	if len(b) >= 12 && string(b[4:8]) == "ftyp" {
-		switch string(b[8:12]) {
-		case "heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs":
-			return true
-		}
-	}
-	// JPEG XL is a bare codestream or that codestream boxed in an ISOBMFF container.
-	for _, magic := range []string{"\x89PNG\r\n\x1a\n", "\xff\xd8\xff", "GIF87a", "GIF89a", "BM", "II\x2a\x00", "MM\x00\x2a", "\xff\x0a", "\x00\x00\x00\x0cJXL \r\n\x87\n"} {
-		if bytes.HasPrefix(b, []byte(magic)) {
-			return true
-		}
-	}
-	return len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP"
 }
 
 // MaxPages is the most pages of a PDF gloss will open.
@@ -813,13 +774,10 @@ func Detect(path string, data []byte, forced string) (string, error) {
 	if forced != "" {
 		return forced, nil
 	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".md", ".markdown", ".mdown":
-		return "markdown", nil
-	case ".mmd", ".mermaid":
-		return "mermaid", nil
-	case ".geojson":
-		return "geojson", nil // By name: any JSON could be read as GeoJSON.
+	// A name that decides does so before the content is looked at.
+	ext := strings.ToLower(filepath.Ext(path))
+	if kind := kindNamed(ext, true); kind != "" {
+		return kind, nil
 	}
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("%PDF-")) {
 		return "pdf", nil
@@ -875,43 +833,8 @@ func Detect(path string, data []byte, forced string) (string, error) {
 	if kind := textKind(path, data); kind != "" {
 		return kind, nil
 	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".md", ".markdown", ".mdown":
-		return "markdown", nil
-	case ".pdf":
-		return "pdf", nil
-	case ".svg":
-		return "svg", nil
-	case ".stl":
-		return "stl", nil
-	case ".3mf":
-		return "3mf", nil
-	case ".obj":
-		return "obj", nil
-	case ".ply":
-		return "ply", nil
-	case ".gpx":
-		return "gpx", nil
-	case ".xlsx", ".xlsm":
-		return "xlsx", nil
-	case ".grist":
-		return "grist", nil
-	case ".csv", ".tsv":
-		return "csv", nil
-	case ".json", ".jsonl", ".ndjson":
-		return "json", nil
-	case ".ipynb":
-		return "ipynb", nil
-	case ".html", ".htm":
-		return "html", nil
-	case ".txt", ".text", ".log":
-		return "text", nil
-	case ".docx", ".docm":
-		return "docx", nil
-	case ".heic", ".heif", ".hif", ".jxl", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff":
-		return "image", nil
-	case ".mp4", ".m4v", ".mov", ".webm", ".mkv", ".ogv", ".avi", ".mpg", ".mpeg", ".wmv", ".flv":
-		return "video", nil
+	if kind := kindNamed(ext, false); kind != "" {
+		return kind, nil
 	}
 	// Whatever is not binary can be read as text, as less would.
 	if IsText(data) {
