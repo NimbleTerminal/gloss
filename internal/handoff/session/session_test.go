@@ -446,3 +446,72 @@ func TestViewerIdleStatusReadsLeaseWithoutChangingIt(t *testing.T) {
 		t.Fatalf("wrong idle status: %+v", got)
 	}
 }
+
+// A settled state is not written over by a server that ends later: what
+// --resume answered stays the answer, and its files are not left behind.
+func TestConcludeDoesNotOverwriteASettledState(t *testing.T) {
+	dir := settle(t, testToken, state{Status: StatusTimeout})
+	dropped := filepath.Join(dir, "dropped.pdf")
+	os.WriteFile(dropped, []byte("x"), 0600)
+	Conclude(testToken, nil, []string{dropped}, true, "late")
+	_, file := detachedPaths(testToken)
+	st, err := readState(file)
+	if err != nil || st.Status != StatusTimeout || len(st.Paths) != 0 || st.Message != "" {
+		t.Fatalf("state after a late end: %+v %v", st, err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("the folder outlived a session settled as timed out")
+	}
+}
+
+// A server past its deadline that is still serving, as after the machine
+// slept, is stopped before --resume takes its folder away, and cannot then
+// answer over the timeout.
+func TestResumeStopsAnOverdueServerBeforeRemovingItsFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("detached server is exercised on Unix")
+	}
+	bin := filepath.Join(t.TempDir(), "gloss")
+	if out, err := exec.Command("go", "build", "-o", bin, "nimbleterminal.dev/gloss/cmd/gloss").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	var stdout bytes.Buffer
+	cmd := exec.Command(bin, "--pick", "--timeout", "1m")
+	cmd.Stdout = &stdout
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	var got Started
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	dir, file := detachedPaths(got.ResumeToken)
+	st, err := readState(file)
+	if err != nil || st.PID == 0 || !answers(st.URL) {
+		t.Fatalf("state: %+v %v", st, err)
+	}
+	t.Cleanup(func() {
+		if p, err := os.FindProcess(st.PID); err == nil {
+			p.Kill()
+		}
+		os.Remove(file)
+		os.RemoveAll(dir)
+	})
+	os.WriteFile(filepath.Join(dir, "dropped.pdf"), []byte("x"), 0600)
+	st.Deadline = time.Now().Add(-time.Second)
+	if err := writeState(file, st); err != nil {
+		t.Fatal(err)
+	}
+	if err := Resume(got.ResumeToken, Config{}, &bytes.Buffer{}, &bytes.Buffer{}); !errors.Is(err, ErrTimeout) {
+		t.Fatalf("resume: %v", err)
+	}
+	if running(st.PID) {
+		t.Fatal("the overdue server outlived --resume")
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("the folder outlived the timeout")
+	}
+	if after, err := readState(file); err != nil || after.Status != StatusTimeout {
+		t.Fatalf("state after resume: %+v %v", after, err)
+	}
+}

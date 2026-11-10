@@ -324,6 +324,14 @@ func Conclude(token string, err error, paths []string, pick bool, message string
 		os.RemoveAll(dir) // Cancelled: nothing is to be kept, or said.
 		return
 	}
+	if readErr == nil && st.Status != "" && st.Status != StatusWaiting {
+		// --resume settled it while this server was overdue or thought gone:
+		// that answer has been given, and stays.
+		if st.Status != StatusPicked {
+			os.RemoveAll(dir)
+		}
+		return
+	}
 	st.Dir, st.URL, st.Paths, st.Message = dir, "", nil, ""
 	if lease, err := readState(filepath.Join(dir, "viewer-lease.json")); err == nil && st.IdleTimeoutSeconds > 0 {
 		st.Deadline = lease.Deadline
@@ -366,8 +374,12 @@ func Resume(token string, opts Config, stdout, stderr io.Writer) error {
 		if derived {
 			// The server is gone or late; the files are not left behind. This
 			// is the part of asking that changes anything: --status leaves it.
-			os.RemoveAll(dir)
+			// A late server may still be serving, its own clock behind, as
+			// after the machine slept: the state is settled first, which it
+			// then leaves alone, and it is stopped before its folder goes.
 			_ = writeState(file, st)
+			stopServer(st)
+			os.RemoveAll(dir)
 			continue
 		}
 		if st.Status == StatusWaiting {
@@ -534,17 +546,26 @@ func Cancel(token string) error {
 		for end := time.Now().Add(cancelWait); running(st.PID) && time.Now().Before(end); {
 			time.Sleep(50 * time.Millisecond)
 		}
-		// The id alone does not say whose process it is: a server that died
-		// without an answer leaves it behind for another program to be given.
-		// Only one still answering at the session's address is stopped.
-		if running(st.PID) && answers(st.URL) {
-			if p, err := os.FindProcess(st.PID); err == nil {
-				_ = p.Kill()
-			}
-		}
+		stopServer(st)
 		clear() // What a server wrote, or dropped, as it went.
 	}
 	return nil
+}
+
+// stopServer ends the session's server, if it is still there. The id alone
+// does not say whose process it is: a server that died without an answer
+// leaves it behind for another program to be given. Only one still answering
+// at the session's address is stopped, and waited for.
+func stopServer(st state) {
+	if st.PID == 0 || !running(st.PID) || !answers(st.URL) {
+		return
+	}
+	if p, err := os.FindProcess(st.PID); err == nil {
+		_ = p.Kill()
+	}
+	for end := time.Now().Add(cancelWait); running(st.PID) && time.Now().Before(end); {
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // WatchCancel stops a detached server once its state is gone, which is how

@@ -674,7 +674,10 @@ Agent-facing / scriptable surface:
   it reported, 1 for no such session, also after `--resume`. It must change
   nothing, not the state file nor the folder: `observe` in `session.go` works
   out an overdue or dead waiting state for both, and only `--resume` writes the
-  result. `--cancel TOKEN` removes the state file (the server polls for it and
+  result: it settles the state first, stops a server still serving past its
+  deadline (`stopServer`, as `--cancel` does, only one answering at the
+  session's address), then removes the folder; `Conclude` leaves a settled
+  state alone. `--cancel TOKEN` removes the state file (the server polls for it and
   stops), then the folder, and waits for the server to exit; later status and
   resume exit 1. Dropped files stay in the private `dir` for the caller to
   delete, and are removed on timeout/decline/cancel. A start prunes states a
