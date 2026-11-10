@@ -245,7 +245,8 @@ type Model struct {
 	actions                  *actionMenu
 	width, height, index     int
 	page, pages              int
-	generation               uint64
+	generation               uint64 // The loader request in force: every load and typeset redraw takes the next.
+	epoch                    uint64 // The document as loaded: what was asked of it is answered until it is loaded again.
 	kind                     string
 	loading, help, autoKitty bool
 	theme                    string
@@ -463,6 +464,7 @@ func (m *Model) load(reload bool) tea.Cmd {
 	m.typesetWaitSize = false
 	stopped := m.stopAnimation()
 	m.generation++
+	m.epoch++
 	m.loading, m.err = true, nil
 	q := m.request(reload)
 	m.stopTypeset()
@@ -748,7 +750,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		}
 		return nil
 	case linkOpened:
-		if v.generation == m.generation && v.err != nil {
+		if v.generation == m.epoch && v.err != nil {
 			m.note = i18n.Tf("app.note.openLink", "open link: %s", safe(v.err.Error()))
 		}
 		return nil

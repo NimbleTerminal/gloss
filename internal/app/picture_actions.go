@@ -174,7 +174,7 @@ func (m *Model) openShown(p pictureItem) tea.Cmd {
 	if scratch == nil || p.shown == nil {
 		return nil
 	}
-	name, shown, generation := safe(p.name), p.shown(), m.generation
+	name, shown, generation := safe(p.name), p.shown(), m.epoch
 	if p.video {
 		name = exportName(name, "", 0, false)
 	}
@@ -192,7 +192,7 @@ func (m *Model) openShown(p pictureItem) tea.Cmd {
 }
 
 func (m *Model) shownSaved(v shownSaved) tea.Cmd {
-	if v.generation != m.generation {
+	if v.generation != m.epoch {
 		return nil
 	}
 	if v.err != nil {

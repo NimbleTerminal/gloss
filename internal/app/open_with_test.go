@@ -322,9 +322,9 @@ func TestOpenWithSelectionAndCancellation(t *testing.T) {
 func TestOpenWithStaleLoadClosesPicker(t *testing.T) {
 	m := themedModel(t, "dark", false)
 	m.opts.OpenWith = &fakeOpenHost{}
-	m.openWithPicker = &openWithPicker{operation: 1, generation: m.generation}
-	old := m.generation
-	m.generation++
+	m.openWithPicker = &openWithPicker{operation: 1, generation: m.epoch}
+	old := m.epoch
+	m.epoch++
 	_, cmd := m.Update(openWithLoaded{operation: 1, generation: old})
 	drainAnimation(t, m, cmd)
 	if m.openWithPicker != nil {

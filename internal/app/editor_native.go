@@ -21,11 +21,12 @@ func (m *Model) terminalEditorMessage(msg tea.Msg) (tea.Cmd, bool) {
 		if m.openWithPicker != v.picker {
 			return nil, true
 		}
-		if m.generation != v.picker.generation {
+		if m.epoch != v.picker.generation {
 			return m.closeOpenWith(), true
 		}
 		m.generation++ // Reject document loads already in flight before the handoff.
-		v.picker.generation = m.generation
+		m.epoch++
+		v.picker.generation = m.epoch
 		v.picker.target = v.target // A launch without the chooser has not set it.
 		top, left := m.typesetTop, m.typesetLeft
 		if m.markdown != nil {
@@ -44,7 +45,7 @@ func (m *Model) terminalEditorMessage(msg tea.Msg) (tea.Cmd, bool) {
 		if m.openWithPicker != v.picker {
 			return nil, true
 		}
-		if m.generation != v.picker.generation {
+		if m.epoch != v.picker.generation {
 			return m.closeOpenWith(), true
 		}
 		m.closeOpenWith()

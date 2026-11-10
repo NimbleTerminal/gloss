@@ -105,7 +105,7 @@ func (m *Model) showParts(shown []bool, focus bool) tea.Cmd {
 	if same && !focus {
 		return nil
 	}
-	assemble, generation := m.assemble, m.generation
+	assemble, generation := m.assemble, m.epoch
 	return func() tea.Msg {
 		mesh, err := assemble(shown)
 		return partsResult{generation: generation, shown: shown, mesh: mesh, err: err, focus: focus}
@@ -113,7 +113,7 @@ func (m *Model) showParts(shown []bool, focus bool) tea.Cmd {
 }
 
 func (m *Model) assembled(r partsResult) tea.Cmd {
-	if r.generation != m.generation || m.widget == nil {
+	if r.generation != m.epoch || m.widget == nil {
 		return nil
 	}
 	if r.err != nil {

@@ -48,7 +48,7 @@ func (m *Model) openTable(cells [][]string, chooser bool) tea.Cmd {
 	if scratch == nil {
 		return nil
 	}
-	data, generation := tableCSV(cells), m.generation
+	data, generation := tableCSV(cells), m.epoch
 	return func() tea.Msg {
 		path, err := scratch("table.csv", data)
 		return tableSaved{generation: generation, path: path, chooser: chooser, err: err}
@@ -56,7 +56,7 @@ func (m *Model) openTable(cells [][]string, chooser bool) tea.Cmd {
 }
 
 func (m *Model) tableSaved(v tableSaved) tea.Cmd {
-	if v.generation != m.generation {
+	if v.generation != m.epoch {
 		return nil
 	}
 	if v.err != nil {

@@ -166,7 +166,7 @@ func (m *Model) linkMouse(msg tea.Msg) (tea.Cmd, bool) {
 		if m.canOpenFileLink(address) {
 			return m.openFileLink(address), true
 		}
-		open, generation := m.opts.OpenLink, m.generation
+		open, generation := m.opts.OpenLink, m.epoch
 		return func() tea.Msg { return linkOpened{generation, open(address)} }, true
 	}
 	return nil, false
@@ -269,7 +269,7 @@ func linkEntries(m *Model, url string, label string) []menuEntry {
 	}
 	if webLink(url) != "" && m.opts.OpenLink != nil {
 		entries = append(entries, menuEntry{"open-link", label, func(m *Model) tea.Cmd {
-			open, generation := m.opts.OpenLink, m.generation
+			open, generation := m.opts.OpenLink, m.epoch
 			return func() tea.Msg { return linkOpened{generation, open(url)} }
 		}})
 	}

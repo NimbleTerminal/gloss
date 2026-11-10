@@ -172,7 +172,7 @@ func (m *Model) requestOpenWith(path, kind string, directory, chooser bool, verb
 		return nil
 	}
 	m.openWithOperation++
-	p := &openWithPicker{operation: m.openWithOperation, generation: m.generation, busy: true, verb: verb}
+	p := &openWithPicker{operation: m.openWithOperation, generation: m.epoch, busy: true, verb: verb}
 	m.openWithPicker = p
 	if chooser {
 		m.layer = layerOpenWith
@@ -217,7 +217,7 @@ func (m *Model) openWithLoaded(v openWithLoaded) tea.Cmd {
 	if p == nil || p.operation != v.operation || p.generation != v.generation {
 		return nil
 	}
-	if m.generation != v.generation {
+	if m.epoch != v.generation {
 		return m.closeOpenWith()
 	}
 	if v.err != nil {
@@ -252,7 +252,7 @@ func (m *Model) openWithFinished(v openWithFinished) tea.Cmd {
 	if p == nil || p.operation != v.operation || p.generation != v.generation {
 		return nil
 	}
-	if m.generation != v.generation {
+	if m.epoch != v.generation {
 		return m.closeOpenWith()
 	}
 	p.busy = false
@@ -549,7 +549,7 @@ func (m *Model) openWithAppsLoaded(v openWithAppsLoaded) tea.Cmd {
 	if p == nil || p.operation != v.operation || p.generation != v.generation {
 		return nil
 	}
-	if m.generation != v.generation {
+	if m.epoch != v.generation {
 		return m.closeOpenWith()
 	}
 	p.busy = false

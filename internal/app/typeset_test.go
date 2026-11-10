@@ -3,12 +3,15 @@ package app
 import (
 	"fmt"
 	"image"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	tea "charm.land/bubbletea/v2"
 	"nimbleterminal.dev/gloss/internal/document"
+	"nimbleterminal.dev/gloss/internal/openwith"
 )
 
 func TestTypesetViewer(t *testing.T) {
@@ -402,5 +405,46 @@ func TestTypesetFineZoom(t *testing.T) {
 			_, _ = m.key(press("q"))
 			_ = m.View()
 		})
+	}
+}
+
+// A typeset page redrawn (a scroll, a hover's tint) is the same document:
+// what was asked of it before the redraw is still answered.
+func TestTypesetRedrawKeepsWhatWasAskedOfTheDocument(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.md")
+	if err := os.WriteFile(path, []byte(strings.Repeat("A paragraph.\n\n", 100)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := New(Options{Files: []string{path}, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1, OpenWith: &fakeOpenHost{}})
+	t.Cleanup(func() { _ = m.Close() })
+	m.width, m.height = 80, 24
+	drainAnimation(t, m, m.load(false))
+	asked := m.requestOpenWith(path, "markdown", false, true, openwith.Open)
+	if asked == nil || m.openWithPicker == nil {
+		t.Fatal("no chooser asked for")
+	}
+	m.typesetTop = 100
+	job := m.reflowTypeset(m.queueTypesetReflow()().(typesetResize))
+	if job == nil {
+		t.Fatal("no redraw")
+	}
+	m.Update(job())
+	m.Update(asked())
+	if m.openWithPicker == nil || m.openWithPicker.busy {
+		t.Fatal("the redraw closed the chooser that was being opened")
+	}
+}
+
+// Another load of the document does end what was asked of the one before.
+func TestLoadEndsWhatWasAskedOfTheDocument(t *testing.T) {
+	m := New(Options{Files: []string{"x.md"}, FilesFS: fstest.MapFS{"x.md": &fstest.MapFile{Data: []byte("text\n")}}, Render: "glyph", Page: 1, OpenWith: &fakeOpenHost{}})
+	t.Cleanup(func() { _ = m.Close() })
+	m.width, m.height = 80, 24
+	drainAnimation(t, m, m.load(false))
+	asked := m.requestOpenWith("x.md", "markdown", false, true, openwith.Open)
+	drainAnimation(t, m, m.load(true))
+	m.Update(asked())
+	if m.openWithPicker != nil {
+		t.Fatal("a chooser asked of the document before a reload stayed open")
 	}
 }

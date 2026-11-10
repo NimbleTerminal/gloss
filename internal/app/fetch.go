@@ -66,7 +66,7 @@ func (m *Model) openFileLink(address string) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	forced, accept, strict, generation := m.opts.Type, m.opts.Accept, m.opts.StrictMode, m.generation
+	forced, accept, strict, generation := m.opts.Type, m.opts.Accept, m.opts.StrictMode, m.epoch
 	return func() tea.Msg {
 		full, err := filepath.Abs(path)
 		if err == nil {
@@ -81,7 +81,7 @@ func (m *Model) openFileLink(address string) tea.Cmd {
 }
 
 func (m *Model) fileLinkOpened(r fileLinkResult) tea.Cmd {
-	if r.generation != m.generation {
+	if r.generation != m.epoch {
 		return nil
 	}
 	if r.err != nil {

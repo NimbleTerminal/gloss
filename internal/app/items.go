@@ -600,7 +600,7 @@ func (m *Model) typesetAddressAt(at image.Point) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	loader, generation := m.loader, m.generation
+	loader, generation := m.loader, m.epoch
 	return func() tea.Msg {
 		text, r, ok := loader.TypesetTextAt(p)
 		if !ok {
@@ -614,7 +614,7 @@ func (m *Model) typesetAddressAt(at image.Point) tea.Cmd {
 // typesetAddressFound opens the link menu of an address found under a
 // right-click, if the page is still the one clicked.
 func (m *Model) typesetAddressFound(v typesetAddress) tea.Cmd {
-	if v.address == "" || v.generation != m.generation || !m.itemsHere() {
+	if v.address == "" || v.generation != m.epoch || !m.itemsHere() {
 		return nil
 	}
 	return m.openActions(v.address, linkEntries(m, v.address, i18n.T("app.actions.open", "Open")), v.at)
