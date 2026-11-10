@@ -233,11 +233,11 @@ func TestTypesetLayersExportRetainsPresentedViewport(t *testing.T) {
 func TestTypesetLayersCarryPositionsAndKeep(t *testing.T) {
 	m := typesetGIFModel(t, "kitty", 80, 30)
 	q := m.request(false)
-	positions, ok := q.Playback.(ntanimation.Positions)
+	positions, ok := q.Typesetting.Playback.(ntanimation.Positions)
 	if !ok || len(positions.Keys()) != 1 {
 		t.Fatal("reflow did not receive lightweight positions")
 	}
-	if m.request(true).Playback != nil {
+	if m.request(true).Typesetting.Playback != nil {
 		t.Fatal("reload carried playback")
 	}
 	before := m.pictureView()

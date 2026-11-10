@@ -32,7 +32,7 @@ func (r exportResult) note() string {
 func (m *Model) exportRequest() document.Request {
 	q := m.request(false)
 	if m.typeset != nil {
-		q.TypesetWidth = m.typesetWidth
+		q.Typesetting.Width = m.typesetWidth
 	}
 	q.Preview, q.Animate, q.MaxEdge = false, false, m.settings.MaxEdge
 	if m.video != nil {
@@ -79,10 +79,10 @@ func (m *Model) export() tea.Cmd {
 	if save == nil {
 		save = func(name string, data []byte) (string, error) { return saveFile(".", name, data) }
 	}
-	view := document.Result{CPU: m.settings.OnCPU()}
+	pose := document.Pose{CPU: m.settings.OnCPU()}
 	if m.widget != nil {
 		camera := m.widget.Camera()
-		view.Camera = &camera
+		pose.Camera = &camera
 	}
 	at := m.mapExportView()
 	if m.showingTypesetPage() {
@@ -102,11 +102,10 @@ func (m *Model) export() tea.Cmd {
 		} else {
 			r = loader.Load(q)
 		}
-		r.Camera, r.CPU = view.Camera, view.CPU
 		if r.Map != nil && at != nil {
 			r.Map.View = at
 		}
-		img, err := document.ExportImage(r, edge)
+		img, err := document.ExportPosed(r, edge, pose)
 		if err != nil {
 			return exportResult{err: err}
 		}

@@ -53,8 +53,8 @@ func (s Settings) OnCPU() bool { return s.Render3D != "auto" && s.Render3D != ""
 // screen or the exactness an export needs.
 func (s Settings) Request(path string, theme Theme) Request {
 	q := Request{Path: path, Type: s.Type, MarkdownMode: s.MarkdownMode, Typeset: s.Typeset,
-		TypesetLineNumbers: s.LineNumbers, TypesetChop: s.ChopLines,
-		Theme: theme, Locale: Locale{Tag: s.Lang}, Font: s.Font, Mono: s.Mono,
+		Typesetting: TypesetRequest{LineNumbers: s.LineNumbers, Chop: s.ChopLines},
+		Theme:       theme, Locale: Locale{Tag: s.Lang}, Font: s.Font, Mono: s.Mono,
 		Page: s.Page, DPI: s.DPI, Parts: s.Parts, Up: s.Up, Color: s.Color, Stdin: s.IsStdin(path)}
 	if q.Stdin {
 		q.BaseDir = s.MarkdownBase

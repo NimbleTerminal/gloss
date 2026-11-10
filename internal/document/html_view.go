@@ -51,16 +51,16 @@ func htmlLayoutWidthFor(measure int) int {
 
 // htmlViewWidth is the CSS viewport width after browser-style zoom.
 func htmlViewWidth(q Request) int {
-	width := htmlLayoutWidthFor(q.TypesetWidth)
-	if q.TypesetView != nil {
-		width = TypesetZoomSize(width, q.TypesetView.Zoom)
+	width := htmlLayoutWidthFor(q.Typesetting.Width)
+	if q.Typesetting.View != nil {
+		width = TypesetZoomSize(width, q.Typesetting.View.Zoom)
 	}
 	return width
 }
 
 // current says the kept layout answers q.
 func (h *htmlView) current(q Request) bool {
-	if q.MarkdownMode != "typeset" || q.TypesetView == nil || q.TextOnly || q.BaseDir != h.base || q.Type != h.typ || htmlViewWidth(q) != h.width ||
+	if q.MarkdownMode != "typeset" || q.Typesetting.View == nil || q.TextOnly || q.BaseDir != h.base || q.Type != h.typ || htmlViewWidth(q) != h.width ||
 		FontKey(q.Font, q.Mono) != h.font || q.Theme.Name != h.theme {
 		return false
 	}
@@ -106,11 +106,11 @@ func (l *Loader) layHTMLView(q Request, data []byte, page *Page, baseDir string,
 	l.htmlSerial++
 	h := &htmlView{files: files, painter: painter, result: res, index: res.TextIndex(), serial: l.htmlSerial, markdown: md, info: append(file, info...), width: width, hash: sha256.Sum256(data), base: q.BaseDir, typ: q.Type, font: FontKey(q.Font, q.Mono), theme: q.Theme.Name}
 	l.path, l.session = q.Path, h
-	if previous != nil && previous.hash == h.hash && previous.base == h.base && previous.typ == h.typ && !q.TypesetView.End && q.TypesetView.Link == "" && q.TypesetView.Top > 0 {
-		v := *q.TypesetView
+	if previous != nil && previous.hash == h.hash && previous.base == h.base && previous.typ == h.typ && !q.Typesetting.View.End && q.Typesetting.View.Link == "" && q.Typesetting.View.Top > 0 {
+		v := *q.Typesetting.View
 		v.Top = h.reflowTop(previous, v.Top)
 		v.Left = 0
-		q.TypesetView = &v
+		q.Typesetting.View = &v
 	}
 	*out = h.render(q)
 }
@@ -140,12 +140,13 @@ func layOutHTML(ctx context.Context, q Request, data []byte, width int, baseDir 
 // in its terms: typeset pixels at the reading scale, rastered at the
 // viewer's device pixels.
 func (h *htmlView) render(q Request) (out Result) {
-	out = Result{Kind: "html", Page: 1, Pages: 1, Generation: q.Generation, Typeset: h.markdown, TypesetWidth: typesetMeasure(q.TypesetWidth), FontKey: FontKey(q.Font, q.Mono), Theme: q.Theme.Name, Info: h.info}
+	out = Result{Kind: "html", Page: 1, Pages: 1, Generation: q.Generation, Theme: q.Theme.Name, Info: h.info,
+		Typeset: TypesetPage{Source: h.markdown, Width: typesetMeasure(q.Typesetting.Width), FontKey: FontKey(q.Font, q.Mono)}}
 	ctx := q.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	v := *q.TypesetView
+	v := *q.Typesetting.View
 	bounds := h.result.Bounds()
 	pageWidth, extent := int(math.Round(float64(bounds.Dx())*htmlScale)), int(math.Round(float64(bounds.Dy())*htmlScale))
 	zoom := max(MinTypesetZoom, min(v.Zoom, MaxTypesetZoom))
@@ -190,7 +191,7 @@ func (h *htmlView) render(q Request) (out Result) {
 	for _, link := range h.result.Links {
 		for _, r := range link.Regions {
 			if rect := (image.Rectangle{device(r.Min), device(r.Max)}).Intersect(canvas.Bounds()); !rect.Empty() {
-				out.Links = append(out.Links, TypesetLink{Rect: rect, URL: link.Href})
+				out.Typeset.Links = append(out.Typeset.Links, TypesetLink{Rect: rect, URL: link.Href})
 			}
 		}
 	}
@@ -199,13 +200,13 @@ func (h *htmlView) render(q Request) (out Result) {
 	if v.Pixels.X > 0 && v.Pixels.Y > 0 {
 		pixels = v.Pixels
 	}
-	out.TypesetView = &TypesetViewport{Top: top, Height: height, Left: left, Zoom: zoom, Pixels: pixels, Width: width}
-	out.TypesetDone, out.TypesetExtent = true, extent
-	if q.TypesetSelect != nil {
-		asked := *q.TypesetSelect
-		out.TypesetAsked = &asked
+	out.Typeset.View = &TypesetViewport{Top: top, Height: height, Left: left, Zoom: zoom, Pixels: pixels, Width: width}
+	out.Typeset.Done, out.Typeset.Extent = true, extent
+	if q.Typesetting.Select != nil {
+		asked := *q.Typesetting.Select
+		out.Typeset.Asked = &asked
 		if sel, text, start, end := h.selection(asked); text != "" {
-			out.TypesetSelection, out.TypesetSelected = &sel, text
+			out.Typeset.Selection, out.Typeset.Selected = &sel, text
 			c := q.Theme.Palette.Selection
 			if c.A == 0 {
 				c = color.RGBA{0x33, 0x99, 0xff, 0xff}
@@ -217,14 +218,14 @@ func (h *htmlView) render(q Request) (out Result) {
 		}
 	}
 	// Its items are its links, the whole page's at once.
-	out.TypesetItems, out.TypesetItemsAll = h.items(), true
-	if len(q.TypesetFocus) > 0 {
-		out.TypesetFocus = append([]image.Rectangle(nil), q.TypesetFocus...)
-		outlineFocus(canvas, nttypeset.View{Top: top, Left: left, Scale: scale}, q.TypesetFocus, q.Theme.Palette)
+	out.Typeset.Items, out.Typeset.ItemsAll = h.items(), true
+	if len(q.Typesetting.Focus) > 0 {
+		out.Typeset.Focus = append([]image.Rectangle(nil), q.Typesetting.Focus...)
+		outlineFocus(canvas, nttypeset.View{Top: top, Left: left, Scale: scale}, q.Typesetting.Focus, q.Theme.Palette)
 	}
 	// Its links have no marks to tint: what was asked is answered as it was
 	// asked, so the viewer does not ask again.
-	out.TypesetMarks = append([]TypesetMark(nil), q.TypesetMarks...)
+	out.Typeset.Marks = append([]TypesetMark(nil), q.Typesetting.Marks...)
 	return out
 }
 

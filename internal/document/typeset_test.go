@@ -43,7 +43,7 @@ func TestTypesetDirect(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if _, pdf := l.session.(*pdfSession); r.Image == nil || r.Typeset == nil || r.Kind != "markdown" || pdf {
+	if _, pdf := l.session.(*pdfSession); r.Image == nil || r.Typeset.Source == nil || r.Kind != "markdown" || pdf {
 		t.Fatal("typeset should draw without PDFium")
 	}
 	if r.Image.Bounds().Dx() != 800 || r.Pages < 2 {
@@ -97,7 +97,7 @@ func TestTypesetCache(t *testing.T) {
 	if first != l.typeset().direct {
 		t.Fatal("resolution changed layout")
 	}
-	q.TypesetWidth = 240
+	q.Typesetting.Width = 240
 	r := l.Load(q)
 	if r.Err != nil {
 		t.Fatal(r.Err)
@@ -116,7 +116,7 @@ func TestTypesetCache(t *testing.T) {
 		t.Fatal("stale content")
 	}
 	q.MarkdownMode = "text"
-	if r := l.Load(q); r.Err != nil || r.Markdown == nil || r.Typeset != nil {
+	if r := l.Load(q); r.Err != nil || r.Markdown == nil || r.Typeset.Source != nil {
 		t.Fatal("text mode")
 	}
 }

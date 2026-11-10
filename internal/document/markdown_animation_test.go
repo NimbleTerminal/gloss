@@ -31,7 +31,7 @@ func TestMarkdownAnimationModesBudgetAndDuplicates(t *testing.T) {
 			}
 			md := r.Markdown
 			if mode == "typeset" {
-				md = r.Typeset
+				md = r.Typeset.Source
 			}
 			if md.Animations != 9 || md.Animated != 8 || md.AnimationOverBudget != 1 {
 				t.Fatalf("%s counts: %+v", mode, md)
@@ -46,7 +46,7 @@ func TestMarkdownAnimationModesBudgetAndDuplicates(t *testing.T) {
 				if md.Images[9].Animation != md.Images[0].Animation {
 					t.Fatal("duplicate decoded separately")
 				}
-			} else if (r.Playback != nil) != (q.Animate && !q.Preview) {
+			} else if (r.Typeset.Playback != nil) != (q.Animate && !q.Preview) {
 				t.Fatal("typeset playback option ignored")
 			}
 		}
@@ -76,17 +76,17 @@ func TestMarkdownAnimationAggregateBytesAndCancellation(t *testing.T) {
 func TestTypesetAnimatedRegionsAndReflow(t *testing.T) {
 	l := &Loader{Files: fstest.MapFS{"doc.md": {Data: []byte("# Motion\n\n![gif](motion.gif)\n\nAfter.")}, "motion.gif": {Data: gifTestData(t, 0)}}}
 	defer l.Close()
-	q := Request{Theme: testTheme("light"), Path: "doc.md", Typeset: true, Animate: true, TypesetView: &TypesetViewport{Height: 500}}
+	q := Request{Theme: testTheme("light"), Path: "doc.md", Typeset: true, Animate: true, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 500}}}
 	r := l.Load(q)
-	if r.Err != nil || len(r.Animated) != 1 || r.Playback == nil {
-		t.Fatalf("missing region: %v, %d", r.Err, len(r.Animated))
+	if r.Err != nil || len(r.Typeset.Animated) != 1 || r.Typeset.Playback == nil {
+		t.Fatalf("missing region: %v, %d", r.Err, len(r.Typeset.Animated))
 	}
-	rect := r.Animated[0].Rect
+	rect := r.Typeset.Animated[0].Rect
 	if !rect.Overlaps(r.Image.Bounds()) {
 		t.Fatal("region outside viewport")
 	}
-	before := r.Playback.Image()
-	advanced, more, err := r.Playback.Advance(context.Background())
+	before := r.Typeset.Playback.Image()
+	advanced, more, err := r.Typeset.Playback.Advance(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,22 +103,22 @@ func TestTypesetAnimatedRegionsAndReflow(t *testing.T) {
 	if before.At(0, 0) != after.At(0, 0) {
 		t.Fatal("outside pixels changed")
 	}
-	q.Playback = next
-	q.TypesetWidth = 300
+	q.Typesetting.Playback = next
+	q.Typesetting.Width = 300
 	resized := l.Load(q)
-	if resized.Err != nil || len(resized.Animated) != 1 {
+	if resized.Err != nil || len(resized.Typeset.Animated) != 1 {
 		t.Fatal(resized.Err)
 	}
-	rr := resized.Animated[0].Rect
+	rr := resized.Typeset.Animated[0].Rect
 	at = image.Pt(rr.Min.X+rr.Dx()/2, rr.Min.Y+rr.Dy()/2)
 	red, green, _, _ := resized.Image.At(at.X, at.Y).RGBA()
 	if green <= red {
 		t.Fatal("reflow restarted at red first frame")
 	}
 	q.Animate = false
-	q.Playback = nil
+	q.Typesetting.Playback = nil
 	still := l.Load(q)
-	if still.Err != nil || still.Playback != nil || len(still.Animated) != 0 {
+	if still.Err != nil || still.Typeset.Playback != nil || len(still.Typeset.Animated) != 0 {
 		t.Fatal("headless path animated", still.Err)
 	}
 }

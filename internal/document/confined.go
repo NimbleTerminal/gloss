@@ -26,7 +26,7 @@ type confinedRequest struct {
 func checkConfinedRequest(q Request) error {
 	// Layout is a generic export/thumbnail hint. Supported formats do not
 	// use HTML layout, and confinedWork rejects HTML after format detection.
-	if q.Typeset || q.MarkdownMode == "typeset" || q.TypesetView != nil || q.TypesetSelect != nil || len(q.TypesetFocus) > 0 || len(q.TypesetMarks) > 0 || q.Playback != nil {
+	if q.Typeset || q.MarkdownMode == "typeset" || q.Typesetting.View != nil || q.Typesetting.Select != nil || len(q.Typesetting.Focus) > 0 || len(q.Typesetting.Marks) > 0 || q.Typesetting.Playback != nil {
 		return errors.New("strict mode does not yet support typesetting or HTML layout")
 	}
 	if q.At != 0 || len(q.Times) > 0 || q.FrameCount != 0 {

@@ -23,7 +23,7 @@ func typesetItemsPage(t *testing.T, focus []image.Rectangle) (Result, string) {
 	}
 	l := &Loader{}
 	t.Cleanup(func() { _ = l.Close() })
-	r := l.Load(Request{Theme: testTheme("light"), Path: doc, Typeset: true, TypesetWidth: 384, TypesetView: &TypesetViewport{Height: 1500}, TypesetFocus: focus})
+	r := l.Load(Request{Theme: testTheme("light"), Path: doc, Typeset: true, Typesetting: TypesetRequest{Width: 384, View: &TypesetViewport{Height: 1500}, Focus: focus}})
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
@@ -32,7 +32,7 @@ func typesetItemsPage(t *testing.T, focus []image.Rectangle) (Result, string) {
 
 func TestTypesetItemsMarkdown(t *testing.T) {
 	r, dir := typesetItemsPage(t, nil)
-	items := r.TypesetItems
+	items := r.Typeset.Items
 	if len(items) != 3 || items[0].Kind != TypesetPicture || items[1].Kind != TypesetLinkItem || items[2].Kind != TypesetTable {
 		t.Fatalf("items %+v", items)
 	}
@@ -66,10 +66,10 @@ func TestTypesetItemsMarkdown(t *testing.T) {
 
 func TestTypesetFocusOutline(t *testing.T) {
 	plain, _ := typesetItemsPage(t, nil)
-	link := plain.TypesetItems[1].Rects
+	link := plain.Typeset.Items[1].Rects
 	focused, _ := typesetItemsPage(t, link)
-	if len(focused.TypesetFocus) != len(link) {
-		t.Fatalf("focus echoed %v", focused.TypesetFocus)
+	if len(focused.Typeset.Focus) != len(link) {
+		t.Fatalf("focus echoed %v", focused.Typeset.Focus)
 	}
 	a, b := plain.Image, focused.Image
 	if a.Bounds() != b.Bounds() {
@@ -117,12 +117,12 @@ func TestTypesetLinksTablesAndText(t *testing.T) {
 	}
 	l := &Loader{}
 	t.Cleanup(func() { _ = l.Close() })
-	r := l.Load(Request{Theme: testTheme("light"), Path: doc, Typeset: true, TypesetWidth: 384, TypesetView: &TypesetViewport{Height: 1500}})
+	r := l.Load(Request{Theme: testTheme("light"), Path: doc, Typeset: true, Typesetting: TypesetRequest{Width: 384, View: &TypesetViewport{Height: 1500}}})
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
 	var same, wrapped, tables []TypesetItem
-	for _, it := range r.TypesetItems {
+	for _, it := range r.Typeset.Items {
 		switch {
 		case it.URL == "https://e.org/":
 			same = append(same, it)

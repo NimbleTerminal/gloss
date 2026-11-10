@@ -20,21 +20,21 @@ func linesSource(n int) string {
 func TestTypesetLineNumbersGutter(t *testing.T) {
 	l := &Loader{Files: fstest.MapFS{"main.go": {Data: []byte("package main\n\nfunc main() {}\n")}}}
 	defer l.Close()
-	q := Request{Theme: testTheme("light"), Path: "main.go", Typeset: true, Page: 1, TypesetView: &TypesetViewport{Height: 400}}
+	q := Request{Theme: testTheme("light"), Path: "main.go", Typeset: true, Page: 1, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 400}}}
 	plain := l.Load(q)
 	if plain.Err != nil {
 		t.Fatal(plain.Err)
 	}
-	if plain.TypesetView.Lines != 3 || plain.TypesetView.Line != 1 || plain.TypesetView.Numbers {
-		t.Fatalf("view without numbers %+v", plain.TypesetView)
+	if plain.Typeset.View.Lines != 3 || plain.Typeset.View.Line != 1 || plain.Typeset.View.Numbers {
+		t.Fatalf("view without numbers %+v", plain.Typeset.View)
 	}
-	q.TypesetLineNumbers = true
+	q.Typesetting.LineNumbers = true
 	r := l.Load(q)
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if !r.TypesetView.Numbers || r.TypesetView.Lines != 3 || r.TypesetView.Line != 1 {
-		t.Fatalf("view with numbers %+v", r.TypesetView)
+	if !r.Typeset.View.Numbers || r.Typeset.View.Lines != 3 || r.Typeset.View.Line != 1 {
+		t.Fatalf("view with numbers %+v", r.Typeset.View)
 	}
 }
 
@@ -44,27 +44,27 @@ func TestTypesetLineNumbersGutter(t *testing.T) {
 func TestTypesetGoToLine(t *testing.T) {
 	l := &Loader{Files: fstest.MapFS{"long.txt": {Data: []byte(linesSource(300))}, "page.md": {Data: []byte("# Title\n\nProse.\n")}}}
 	defer l.Close()
-	q := Request{Theme: testTheme("light"), Path: "long.txt", Typeset: true, Page: 1, TypesetView: &TypesetViewport{Height: 400, Line: 120}}
+	q := Request{Theme: testTheme("light"), Path: "long.txt", Typeset: true, Page: 1, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 400, Line: 120}}}
 	r := l.Load(q)
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if want := l.typeset().direct.Starts()[119] - 50; r.TypesetView.Top != want || r.TypesetView.Line != 120 || r.TypesetView.Lines != 300 {
-		t.Fatalf("go to 120: %+v, want top %d", r.TypesetView, want)
+	if want := l.typeset().direct.Starts()[119] - 50; r.Typeset.View.Top != want || r.Typeset.View.Line != 120 || r.Typeset.View.Lines != 300 {
+		t.Fatalf("go to 120: %+v, want top %d", r.Typeset.View, want)
 	}
 	// Scrolling on from there reports the line at the top.
-	q.TypesetView = &TypesetViewport{Height: 400, Top: r.TypesetView.Top + 200}
-	if r = l.Load(q); r.Err != nil || r.TypesetView.Line <= 120 || r.TypesetView.Line > 130 {
-		t.Fatalf("scrolled view %+v", r.TypesetView)
+	q.Typesetting.View = &TypesetViewport{Height: 400, Top: r.Typeset.View.Top + 200}
+	if r = l.Load(q); r.Err != nil || r.Typeset.View.Line <= 120 || r.Typeset.View.Line > 130 {
+		t.Fatalf("scrolled view %+v", r.Typeset.View)
 	}
-	q.TypesetView = &TypesetViewport{Height: 400, Line: 9999}
+	q.Typesetting.View = &TypesetViewport{Height: 400, Line: 9999}
 	r = l.Load(q)
-	if r.Err != nil || !r.TypesetDone || r.TypesetView.Top != max(0, r.TypesetExtent-400) {
-		t.Fatalf("past the end %+v extent %d", r.TypesetView, r.TypesetExtent)
+	if r.Err != nil || !r.Typeset.Done || r.Typeset.View.Top != max(0, r.Typeset.Extent-400) {
+		t.Fatalf("past the end %+v extent %d", r.Typeset.View, r.Typeset.Extent)
 	}
-	q = Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Page: 1, TypesetLineNumbers: true, TypesetView: &TypesetViewport{Height: 400, Line: 2}}
-	if r = l.Load(q); r.Err != nil || r.TypesetView.Lines != 0 || r.TypesetView.Line != 0 || r.TypesetView.Top != 0 {
-		t.Fatalf("markdown page %+v", r.TypesetView)
+	q = Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Page: 1, Typesetting: TypesetRequest{LineNumbers: true, View: &TypesetViewport{Height: 400, Line: 2}}}
+	if r = l.Load(q); r.Err != nil || r.Typeset.View.Lines != 0 || r.Typeset.View.Line != 0 || r.Typeset.View.Top != 0 {
+		t.Fatalf("markdown page %+v", r.Typeset.View)
 	}
 }
 
@@ -74,9 +74,9 @@ func TestTypesetChopLongLines(t *testing.T) {
 	long := "short\n" + strings.Repeat("a long line of words that will wrap at the measure ", 8) + "\nend\n"
 	l := &Loader{Files: fstest.MapFS{"long.txt": {Data: []byte(long)}, "page.md": {Data: []byte("# Title\n\n" + strings.Repeat("prose ", 300) + "\n")}}}
 	defer l.Close()
-	q := Request{Theme: testTheme("light"), Path: "long.txt", Typeset: true, Page: 1, TypesetView: &TypesetViewport{Height: 400}}
-	if r := l.Load(q); r.Err != nil || r.TypesetView.Chop {
-		t.Fatalf("plain %+v %v", r.TypesetView, r.Err)
+	q := Request{Theme: testTheme("light"), Path: "long.txt", Typeset: true, Page: 1, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 400}}}
+	if r := l.Load(q); r.Err != nil || r.Typeset.View.Chop {
+		t.Fatalf("plain %+v %v", r.Typeset.View, r.Err)
 	}
 	// A line taller than the one-row first line has wrapped.
 	wrapped := func(block int) bool {
@@ -86,10 +86,10 @@ func TestTypesetChopLongLines(t *testing.T) {
 	if !wrapped(1) {
 		t.Fatal("long line did not wrap without chop")
 	}
-	q.TypesetChop = true
+	q.Typesetting.Chop = true
 	r := l.Load(q)
-	if r.Err != nil || !r.TypesetView.Chop {
-		t.Fatalf("chopped %+v %v", r.TypesetView, r.Err)
+	if r.Err != nil || !r.Typeset.View.Chop {
+		t.Fatalf("chopped %+v %v", r.Typeset.View, r.Err)
 	}
 	if wrapped(1) {
 		t.Fatal("chopped line wrapped")
@@ -98,19 +98,19 @@ func TestTypesetChopLongLines(t *testing.T) {
 	if widest <= l.typeset().direct.Width() {
 		t.Fatal("chopped line does not reach past the page width")
 	}
-	q.TypesetView = &TypesetViewport{Height: 400, Left: 1 << 20}
+	q.Typesetting.View = &TypesetViewport{Height: 400, Left: 1 << 20}
 	r = l.Load(q)
-	if r.Err != nil || r.TypesetView.Left != widest+50-r.TypesetView.Width || r.TypesetView.Left <= 0 {
-		t.Fatalf("pan clamp %+v, widest %d", r.TypesetView, widest)
+	if r.Err != nil || r.Typeset.View.Left != widest+50-r.Typeset.View.Width || r.Typeset.View.Left <= 0 {
+		t.Fatalf("pan clamp %+v, widest %d", r.Typeset.View, widest)
 	}
 	// Panning back to the left and wrapping again.
-	q.TypesetChop = false
-	q.TypesetView = &TypesetViewport{Height: 400, Left: 1 << 20}
-	if r = l.Load(q); r.Err != nil || r.TypesetView.Chop || r.TypesetView.Left != 0 || !wrapped(1) {
-		t.Fatalf("wrapped again %+v", r.TypesetView)
+	q.Typesetting.Chop = false
+	q.Typesetting.View = &TypesetViewport{Height: 400, Left: 1 << 20}
+	if r = l.Load(q); r.Err != nil || r.Typeset.View.Chop || r.Typeset.View.Left != 0 || !wrapped(1) {
+		t.Fatalf("wrapped again %+v", r.Typeset.View)
 	}
-	q = Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Page: 1, TypesetChop: true, TypesetView: &TypesetViewport{Height: 400}}
-	if r = l.Load(q); r.Err != nil || r.TypesetView.Chop {
-		t.Fatalf("markdown page chopped: %+v", r.TypesetView)
+	q = Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Page: 1, Typesetting: TypesetRequest{Chop: true, View: &TypesetViewport{Height: 400}}}
+	if r = l.Load(q); r.Err != nil || r.Typeset.View.Chop {
+		t.Fatalf("markdown page chopped: %+v", r.Typeset.View)
 	}
 }

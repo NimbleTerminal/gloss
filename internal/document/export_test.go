@@ -105,7 +105,7 @@ func TestMeshExportPrefersTheGPU(t *testing.T) {
 		t.Fatalf("img=%v err=%v asked=%v", img.Bounds(), err, *asked)
 	}
 	// Software asked for by name is what is used.
-	img, err = ExportImage(Result{Mesh: mesh, CPU: true}, 128)
+	img, err = ExportPosed(Result{Mesh: mesh}, 128, Pose{CPU: true})
 	if err != nil || img == image.Image(picture) || len(*asked) != 1 || img.Bounds() != image.Rect(0, 0, 128, 128) {
 		t.Fatalf("img=%v err=%v asked=%v", img.Bounds(), err, *asked)
 	}
@@ -218,11 +218,11 @@ func inked(img image.Image, region image.Rectangle) (ink, model int) {
 func TestExportFromANamedView(t *testing.T) {
 	mesh := box(t, 10, 1, 2)
 	views, _ := ParseViews("top")
-	plain, err := ExportImage(Result{Mesh: mesh, CPU: true}, 300)
+	plain, err := ExportPosed(Result{Mesh: mesh}, 300, Pose{CPU: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	top, err := ExportImage(Result{Mesh: mesh, CPU: true, Views: views}, 300)
+	top, err := ExportPosed(Result{Mesh: mesh}, 300, Pose{CPU: true, Views: views})
 	if err != nil || top.Bounds() != image.Rect(0, 0, 300, 300) {
 		t.Fatalf("%v %v", top.Bounds(), err)
 	}
@@ -238,7 +238,7 @@ func TestExportFromANamedView(t *testing.T) {
 	}
 	// What the viewer's camera sees is what is saved, whatever was asked for at the start.
 	camera := nt3d.DefaultCamera()
-	saved, err := ExportImage(Result{Mesh: mesh, CPU: true, Views: views, Camera: &camera}, 300)
+	saved, err := ExportPosed(Result{Mesh: mesh}, 300, Pose{CPU: true, Views: views, Camera: &camera})
 	if err != nil || saved.Bounds() != plain.Bounds() {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestExportContactSheet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		img, err := ExportImage(Result{Mesh: mesh, CPU: true, Views: views}, 900)
+		img, err := ExportPosed(Result{Mesh: mesh}, 900, Pose{CPU: true, Views: views})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -299,7 +299,7 @@ func TestExportContactSheet(t *testing.T) {
 func TestContactSheetFitsAProfileEdge(t *testing.T) {
 	views, _ := ParseViews("all")
 	for name, profile := range VisionProfiles {
-		img, err := ExportImage(Result{Mesh: box(t, 4, 2, 1), CPU: true, Views: views}, profile.MaxEdge)
+		img, err := ExportPosed(Result{Mesh: box(t, 4, 2, 1)}, profile.MaxEdge, Pose{CPU: true, Views: views})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -317,7 +317,7 @@ func TestContactSheetIsDrawnOnTheGPUAtOnce(t *testing.T) {
 	picture := image.NewRGBA(image.Rect(0, 0, 300, 300))
 	asked := drawing(t, picture)
 	views, _ := ParseViews("all")
-	img, err := ExportImage(Result{Mesh: box(t, 4, 2, 1), Views: views}, 900)
+	img, err := ExportPosed(Result{Mesh: box(t, 4, 2, 1)}, 900, Pose{Views: views})
 	if err != nil || img.Bounds() != image.Rect(0, 0, 900, 600) {
 		t.Fatalf("%v %v", img.Bounds(), err)
 	}
@@ -353,7 +353,7 @@ func TestEveryViewIsLit(t *testing.T) {
 	// shoulder, so that each shows as much as any other.
 	views, _ := ParseViews("all")
 	mesh := box(t, 3, 3, 3)
-	sheet, err := ExportImage(Result{Mesh: mesh, CPU: true, Views: views}, 900)
+	sheet, err := ExportPosed(Result{Mesh: mesh}, 900, Pose{CPU: true, Views: views})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,9 +367,9 @@ func TestEveryViewIsLit(t *testing.T) {
 		}
 	}
 	// With no view asked for the light is where the viewer has it.
-	plain, _ := ExportImage(Result{Mesh: mesh, CPU: true}, 300)
+	plain, _ := ExportPosed(Result{Mesh: mesh}, 300, Pose{CPU: true})
 	camera := nt3d.DefaultCamera()
-	saved, _ := ExportImage(Result{Mesh: mesh, CPU: true, Camera: &camera, Views: views}, 300)
+	saved, _ := ExportPosed(Result{Mesh: mesh}, 300, Pose{CPU: true, Views: views, Camera: &camera})
 	if brightness(plain, plain.Bounds()) != brightness(saved, saved.Bounds()) {
 		t.Error("what the viewer saves is lit differently from what it shows")
 	}

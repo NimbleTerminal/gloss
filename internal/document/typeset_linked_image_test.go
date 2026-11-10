@@ -40,7 +40,7 @@ func TestTypesetLinkedImageCompositesLikeStandalone(t *testing.T) {
 					files["docs/page.md"] = &fstest.MapFile{Data: []byte(source)}
 					l := &Loader{Files: files}
 					defer l.Close()
-					r := l.Load(Request{Path: "docs/page.md", Typeset: true, Theme: testTheme(themeName), TypesetView: &TypesetViewport{Height: 150}})
+					r := l.Load(Request{Path: "docs/page.md", Typeset: true, Theme: testTheme(themeName), Typesetting: TypesetRequest{View: &TypesetViewport{Height: 150}}})
 					if r.Err != nil {
 						t.Fatal(r.Err)
 					}
@@ -96,28 +96,28 @@ func TestTypesetAnimatedImageIsReservedRectangle(t *testing.T) {
 	load := func(animate bool) Result {
 		l := &Loader{Files: files}
 		defer l.Close()
-		r := l.Load(Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Animate: animate, TypesetView: &TypesetViewport{Height: 400}})
+		r := l.Load(Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Animate: animate, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 400}}})
 		if r.Err != nil {
 			t.Fatal(r.Err)
 		}
 		return r
 	}
 	animated := load(true)
-	if len(animated.Animated) != 1 || animated.Animated[0].Destination != "anim.gif" {
-		t.Fatalf("Animated = %+v, want one region for anim.gif", animated.Animated)
+	if len(animated.Typeset.Animated) != 1 || animated.Typeset.Animated[0].Destination != "anim.gif" {
+		t.Fatalf("Animated = %+v, want one region for anim.gif", animated.Typeset.Animated)
 	}
-	if animated.AnimationBase == nil {
+	if animated.Typeset.AnimationBase == nil {
 		t.Fatal("AnimationBase is nil")
 	}
-	rect := animated.Animated[0].Rect
+	rect := animated.Typeset.Animated[0].Rect
 	center := image.Pt((rect.Min.X+rect.Max.X)/2, (rect.Min.Y+rect.Max.Y)/2)
 	want := color.RGBAModel.Convert(testTheme("light").Palette.Background)
-	if got := color.RGBAModel.Convert(animated.AnimationBase.At(center.X, center.Y)); got != want {
+	if got := color.RGBAModel.Convert(animated.Typeset.AnimationBase.At(center.X, center.Y)); got != want {
 		t.Fatalf("AnimationBase at %v = %v, want background %v", center, got, want)
 	}
 	still := load(false)
-	if len(still.Animated) != 0 {
-		t.Fatalf("still page reports Animated regions: %+v", still.Animated)
+	if len(still.Typeset.Animated) != 0 {
+		t.Fatalf("still page reports Animated regions: %+v", still.Typeset.Animated)
 	}
 	if got := color.RGBAModel.Convert(still.Image.At(center.X, center.Y)); got != color.RGBAModel.Convert(palette[0]) {
 		t.Fatalf("still Image at %v = %v, want first frame %v", center, got, palette[0])

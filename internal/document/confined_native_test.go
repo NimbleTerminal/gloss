@@ -169,28 +169,39 @@ func TestStrictRejectsUncarriedRequestFields(t *testing.T) {
 		"TextOnly": true, "Describe": true, "Preview": true, "Stdin": true, "Strict": true,
 		// Viewer/export defaults that may accompany non-typeset requests:
 		"Reload": true, "Layout": true, "MarkdownMode": true, "Font": true, "Mono": true,
-		"TypesetWidth": true, "TypesetLineNumbers": true, "TypesetChop": true, "BaseDir": true,
+		"Typesetting.Width": true, "Typesetting.LineNumbers": true, "Typesetting.Chop": true, "BaseDir": true,
 	}
 	rejected := map[string]Request{
-		"Playback":      {Playback: &animation.Composite{}},
-		"TypesetView":   {TypesetView: &TypesetViewport{Height: 100}},
-		"TypesetSelect": {TypesetSelect: &TypesetSelection{}},
-		"TypesetFocus":  {TypesetFocus: []image.Rectangle{image.Rect(0, 0, 1, 1)}},
-		"TypesetMarks":  {TypesetMarks: []TypesetMark{{}}},
-		"Typeset":       {Typeset: true},
-		"At":            {At: time.Second},
-		"Times":         {Times: []time.Duration{time.Second}},
-		"FrameCount":    {FrameCount: 2},
-		"Parts":         {Parts: PartFilter{Names: []string{"body"}}},
-		"Up":            {Up: "y"},
-		"Shown":         {Shown: []bool{true}},
-		"Color":         {Color: &color.RGBA{R: 255, A: 255}},
-		"PaintAll":      {PaintAll: true},
+		"Typesetting.Playback": {Typesetting: TypesetRequest{Playback: &animation.Composite{}}},
+		"Typesetting.View":     {Typesetting: TypesetRequest{View: &TypesetViewport{Height: 100}}},
+		"Typesetting.Select":   {Typesetting: TypesetRequest{Select: &TypesetSelection{}}},
+		"Typesetting.Focus":    {Typesetting: TypesetRequest{Focus: []image.Rectangle{image.Rect(0, 0, 1, 1)}}},
+		"Typesetting.Marks":    {Typesetting: TypesetRequest{Marks: []TypesetMark{{}}}},
+		"Typeset":              {Typeset: true},
+		"At":                   {At: time.Second},
+		"Times":                {Times: []time.Duration{time.Second}},
+		"FrameCount":           {FrameCount: 2},
+		"Parts":                {Parts: PartFilter{Names: []string{"body"}}},
+		"Up":                   {Up: "y"},
+		"Shown":                {Shown: []bool{true}},
+		"Color":                {Color: &color.RGBA{R: 255, A: 255}},
+		"PaintAll":             {PaintAll: true},
 	}
 
+	// The typeset part of a request is checked field by field, as the rest is.
+	var names []string
 	rt := reflect.TypeFor[Request]()
 	for i := 0; i < rt.NumField(); i++ {
-		name := rt.Field(i).Name
+		f := rt.Field(i)
+		if f.Type != reflect.TypeFor[TypesetRequest]() {
+			names = append(names, f.Name)
+			continue
+		}
+		for j := 0; j < f.Type.NumField(); j++ {
+			names = append(names, f.Name+"."+f.Type.Field(j).Name)
+		}
+	}
+	for _, name := range names {
 		if !carriedOrBenign[name] {
 			if _, ok := rejected[name]; !ok {
 				t.Errorf("Request.%s is neither carried in confinedRequest nor rejected by checkConfinedRequest", name)

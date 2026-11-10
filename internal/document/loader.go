@@ -22,7 +22,6 @@ import (
 
 	"github.com/gen2brain/h265/heic"
 	"github.com/gen2brain/jxl"
-	"nimbleterminal.dev/nt3d"
 	"nimbleterminal.dev/ntpdf"
 	"nimbleterminal.dev/ntpdf/pdfdoc"
 	"nimbleterminal.dev/ntpicture/animation"
@@ -121,96 +120,111 @@ type Theme struct {
 }
 
 type Request struct {
-	Playback      animation.PositionSource
-	Context       context.Context
-	TypesetView   *TypesetViewport
-	TypesetSelect *TypesetSelection // Text to highlight, and to return as TypesetSelected.
-	TypesetFocus  []image.Rectangle // Page rectangles to outline: the item Tab is on.
-	TypesetMarks  []TypesetMark     // Text to tint behind its glyphs: the link under the pointer.
-	Path, Type    string
-	MarkdownMode  string
-	Typeset       bool
+	Context context.Context
+	// Typesetting is what a typeset page is asked for beyond the document
+	// itself: its measure, and the view of it the viewer is on.
+	Typesetting  TypesetRequest
+	Path, Type   string
+	MarkdownMode string
+	Typeset      bool
 	// Layout asks an export for an HTML page as its HTML and CSS lay it
 	// out, in slices, rather than for the Markdown taken from it.
-	Layout       bool
-	Theme        Theme
-	Locale       Locale // The language numbers in the details are written in; the zero Locale is English.
-	Font, Mono   string
-	TypesetWidth int // Reading width in points; zero uses the fixed export measure.
-	// TypesetLineNumbers asks for a gutter of file line numbers on a document
-	// whose blocks are its lines: text, source and JSON.
-	TypesetLineNumbers bool
-	// TypesetChop lays each line of such a document on one row, however
-	// long, for the viewer to pan across, instead of wrapping it.
-	TypesetChop bool
-	Page, DPI   int
-	Generation  uint64
-	Reload      bool
-	MaxEdge     int             // Export raster target; zero keeps interactive defaults.
-	Animate     bool            // Decode bounded GIF/WebP playback; still exports and previews leave this false.
-	TextOnly    bool            // The text layer of a PDF page is wanted, not a picture of it.
-	Describe    bool            // Only the info fields are wanted: a PDF page is not drawn.
-	At          time.Duration   // The moment of a video to draw; its first frame when zero.
-	Times       []time.Duration // Moments of a video to draw, as Frames, in one batch; several make a sheet.
-	FrameCount  int             // Draw this many frames of a video, spread through it, as Frames.
-	Preview     bool            // A small, quick rendering is wanted: a thumbnail will do.
-	Parts       PartFilter      // The parts of a 3MF to show; empty shows them all.
-	Up          string          // "y" or "z": the up axis of an STL, OBJ or PLY; empty is the format's usual.
-	Shown       []bool          // The parts of a 3MF already chosen, over any filter; nil for all.
-	Color       *color.RGBA     // Paint for the faces of a mesh that its file left plain.
-	PaintAll    bool            // Paint every face, not only the plain ones.
-	Stdin       bool            // The file is what stdin was read into: it is shown as "stdin", not by its temporary name.
-	BaseDir     string          // Relative Markdown assets; empty uses the source directory.
+	Layout     bool
+	Theme      Theme
+	Locale     Locale // The language numbers in the details are written in; the zero Locale is English.
+	Font, Mono string
+	Page, DPI  int
+	Generation uint64
+	Reload     bool
+	MaxEdge    int             // Export raster target; zero keeps interactive defaults.
+	Animate    bool            // Decode bounded GIF/WebP playback; still exports and previews leave this false.
+	TextOnly   bool            // The text layer of a PDF page is wanted, not a picture of it.
+	Describe   bool            // Only the info fields are wanted: a PDF page is not drawn.
+	At         time.Duration   // The moment of a video to draw; its first frame when zero.
+	Times      []time.Duration // Moments of a video to draw, as Frames, in one batch; several make a sheet.
+	FrameCount int             // Draw this many frames of a video, spread through it, as Frames.
+	Preview    bool            // A small, quick rendering is wanted: a thumbnail will do.
+	Parts      PartFilter      // The parts of a 3MF to show; empty shows them all.
+	Up         string          // "y" or "z": the up axis of an STL, OBJ or PLY; empty is the format's usual.
+	Shown      []bool          // The parts of a 3MF already chosen, over any filter; nil for all.
+	Color      *color.RGBA     // Paint for the faces of a mesh that its file left plain.
+	PaintAll   bool            // Paint every face, not only the plain ones.
+	Stdin      bool            // The file is what stdin was read into: it is shown as "stdin", not by its temporary name.
+	BaseDir    string          // Relative Markdown assets; empty uses the source directory.
 	// Exactly what was asked for: a page or part that is not there is an
 	// error, not the nearest one. The viewer turns pages and keeps within
 	// them; an export or a text must not answer for another page.
 	Strict bool
 }
 
+// TypesetRequest is the part of a Request only a typeset page reads. An
+// export sets the layout alone; the viewer adds the view it is on and what it
+// has marked there.
+type TypesetRequest struct {
+	Width int // Reading width in points; zero uses the fixed export measure.
+	// LineNumbers asks for a gutter of file line numbers on a document whose
+	// blocks are its lines: text, source and JSON.
+	LineNumbers bool
+	// Chop lays each line of such a document on one row, however long, for
+	// the viewer to pan across, instead of wrapping it.
+	Chop     bool
+	View     *TypesetViewport         // The part of the page wanted; nil lays out for an export.
+	Select   *TypesetSelection        // Text to highlight, and to return as Selected.
+	Focus    []image.Rectangle        // Page rectangles to outline: the item Tab is on.
+	Marks    []TypesetMark            // Text to tint behind its glyphs: the link under the pointer.
+	Playback animation.PositionSource // Where the page's animations are, to go on from.
+}
+
 type Result struct {
-	Links            []TypesetLink
-	TypesetView      *TypesetViewport
-	TypesetAsked     *TypesetSelection // The selection as the request asked for it.
-	TypesetSelection *TypesetSelection // The same with both ends placed in the text; nil when a place is not in it.
-	TypesetSelected  string            // Its text.
-	TypesetItems     []TypesetItem     // Every item laid so far, in reading order; Markdown only.
-	TypesetItemsAll  bool              // TypesetItems are all the document has, though the page may go on.
-	TypesetFocus     []image.Rectangle // The focus outlined, as the request asked.
-	TypesetMarks     []TypesetMark     // The text tinted, as the request asked.
-	Animated         []TypesetRegion
-	AnimationBase    image.Image
-	Playback         *animation.Composite
-	TypesetDone      bool
-	Theme            string
-	FontKey          string
-	TypesetExtent    int
-	Generation       uint64
-	Kind             string
-	Page, Pages      int
-	Image            image.Image
-	Animation        *animation.Player
-	Mesh             *Mesh
-	Video            *Video                      // A video, played from its file; Image is its first frame.
-	Map              *Map                        // Places, lines and areas from GeoJSON or GPX; Image draws them framed.
-	Frames           []Frame                     // The frames of a video asked for by Times or FrameCount; Image is the first.
-	Cues             []ntvideo.CaptionCue        // A video's subtitles, when its text was asked for; Text is them written out.
-	Parts            []Part                      // What a 3MF build places, for choosing among.
-	Shown            []bool                      // Which of them the mesh holds; nil for all.
-	Assemble         func([]bool) (*Mesh, error) // The mesh of the parts marked, for a 3MF.
-	Markdown         *Markdown
-	TypesetWidth     int
-	Typeset          *Markdown    // Terminal text/source representation of a typeset image.
-	Text             string       // Plain text, or pretty JSON, as a reader wants it, without the viewer's fences.
-	Sheet            *Sheet       // One sheet of a workbook; Page and Pages count sheets.
-	Layer            *TextLayer   // How much of a PDF page its text is, when the text was asked for.
-	Camera           *nt3d.Camera // Export view of a mesh, as the viewer has it; nil uses Views.
-	Views            []View       // Export views of a mesh: several make a sheet. None uses the default camera.
-	CPU              bool         // Export a mesh without trying the GPU.
-	Info             []Field      // What the file says about itself, for the info panel.
+	// Typeset is the page a typeset request was answered with; its Source is
+	// nil for every other document.
+	Typeset     TypesetPage
+	Theme       string // The theme it was drawn in, to tell drawings apart.
+	Generation  uint64
+	Kind        string
+	Page, Pages int
+	Image       image.Image
+	Animation   *animation.Player
+	Mesh        *Mesh
+	Video       *Video                      // A video, played from its file; Image is its first frame.
+	Map         *Map                        // Places, lines and areas from GeoJSON or GPX; Image draws them framed.
+	Frames      []Frame                     // The frames of a video asked for by Times or FrameCount; Image is the first.
+	Cues        []ntvideo.CaptionCue        // A video's subtitles, when its text was asked for; Text is them written out.
+	Parts       []Part                      // What a 3MF build places, for choosing among.
+	Shown       []bool                      // Which of them the mesh holds; nil for all.
+	Assemble    func([]bool) (*Mesh, error) // The mesh of the parts marked, for a 3MF.
+	Markdown    *Markdown
+	Text        string     // Plain text, or pretty JSON, as a reader wants it, without the viewer's fences.
+	Sheet       *Sheet     // One sheet of a workbook; Page and Pages count sheets.
+	Layer       *TextLayer // How much of a PDF page its text is, when the text was asked for.
+	Info        []Field    // What the file says about itself, for the info panel.
 	// What Image is when it stands in for the document, as a 3MF's
 	// thumbnail does for a mesh too large to show: empty otherwise.
 	Standin string
 	Err     error
+}
+
+// TypesetPage is what a typeset request is answered with beside the picture
+// in Result.Image: the view drawn, what lies on it, and the request's marks
+// as they were drawn, for the viewer to tell which answer this is.
+type TypesetPage struct {
+	Source        *Markdown         // The terminal text and source of the page, for s and /.
+	Width         int               // The measure it was laid out at.
+	FontKey       string            // The fonts it was set in.
+	View          *TypesetViewport  // The part of the page drawn.
+	Extent        int               // The page's height as far as it is laid.
+	Done          bool              // The whole page is laid.
+	Links         []TypesetLink     // The links in view.
+	Items         []TypesetItem     // Every item laid so far, in reading order.
+	ItemsAll      bool              // Items are all the document has, though the page may go on.
+	Asked         *TypesetSelection // The selection as the request asked for it.
+	Selection     *TypesetSelection // The same with both ends placed in the text; nil when a place is not in it.
+	Selected      string            // Its text.
+	Focus         []image.Rectangle // The focus outlined, as the request asked.
+	Marks         []TypesetMark     // The text tinted, as the request asked.
+	Animated      []TypesetRegion   // The pictures on the page that move.
+	AnimationBase image.Image       // The page without them.
+	Playback      *animation.Composite
 }
 
 // Loader serializes renderer access and shutdown. Commands that complete out of
@@ -448,7 +462,7 @@ func (l *Loader) Load(q Request) (out Result) {
 		out.Text = doc.Plain
 		details = func() []Field { return doc.fields(q.Locale) }
 	case "html":
-		if q.MarkdownMode == "typeset" && q.TypesetView == nil && !q.TextOnly {
+		if q.MarkdownMode == "typeset" && q.Typesetting.View == nil && !q.TextOnly {
 			return typesetHTML(q, data, cmp.Or(q.BaseDir, filepath.Dir(q.Path)), l.Files, file)
 		}
 		details = func() []Field { return Section("Page", Field{"Format", "HTML"}) }
@@ -462,7 +476,7 @@ func (l *Loader) Load(q Request) (out Result) {
 			details = func() []Field { return page.fields(nil) }
 			break
 		}
-		if q.MarkdownMode == "typeset" && q.TypesetView != nil && !q.TextOnly {
+		if q.MarkdownMode == "typeset" && q.Typesetting.View != nil && !q.TextOnly {
 			// The viewer's graphical view of a page is the page as its CSS
 			// lays it out.
 			l.layHTMLView(q, data, page, cmp.Or(q.BaseDir, filepath.Dir(q.Path)), l.Files, file, previousHTML, &out)

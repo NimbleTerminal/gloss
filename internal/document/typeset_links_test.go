@@ -14,13 +14,13 @@ func TestTypesetLinksWrapReflowAndViewport(t *testing.T) {
 	// Use the original fixture image for the linked figure.
 	l := &Loader{Files: fstest.MapFS{"doc.md": {Data: []byte(source)}, "local.png": {Data: pngBytes(t)}}}
 	defer l.Close()
-	q := Request{Theme: testTheme("light"), Path: "doc.md", Typeset: true, TypesetWidth: 192, TypesetView: &TypesetViewport{Height: 1200}}
+	q := Request{Theme: testTheme("light"), Path: "doc.md", Typeset: true, Typesetting: TypesetRequest{Width: 192, View: &TypesetViewport{Height: 1200}}}
 	first := l.Load(q)
 	if first.Err != nil {
 		t.Fatal(first.Err)
 	}
 	counts := map[string]int{}
-	for _, link := range first.Links {
+	for _, link := range first.Typeset.Links {
 		counts[link.URL]++
 		if link.Rect.Empty() || !link.Rect.In(first.Image.Bounds()) {
 			t.Fatal("bad link rect", link)
@@ -34,24 +34,24 @@ func TestTypesetLinksWrapReflowAndViewport(t *testing.T) {
 			t.Fatal("missing link", url)
 		}
 	}
-	q.TypesetView = &TypesetViewport{Top: 100, Height: 150, Zoom: 1, Pixels: image.Pt(384, 300)}
+	q.Typesetting.View = &TypesetViewport{Top: 100, Height: 150, Zoom: 1, Pixels: image.Pt(384, 300)}
 	next := l.Load(q)
 	if next.Err != nil {
 		t.Fatal(next.Err)
 	}
-	for _, link := range next.Links {
+	for _, link := range next.Typeset.Links {
 		if !link.Rect.In(next.Image.Bounds()) {
 			t.Fatal("link not clipped after scroll/zoom")
 		}
 	}
-	q.TypesetWidth = 384
-	q.TypesetView = &TypesetViewport{Height: 1200}
+	q.Typesetting.Width = 384
+	q.Typesetting.View = &TypesetViewport{Height: 1200}
 	wide := l.Load(q)
 	if wide.Err != nil {
 		t.Fatal(wide.Err)
 	}
 	n := 0
-	for _, link := range wide.Links {
+	for _, link := range wide.Typeset.Links {
 		if link.URL == url {
 			n++
 		}

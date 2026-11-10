@@ -257,7 +257,7 @@ A theme mismatch schedules a cancellable viewport repaint and preserves scroll.
 The normal generation/revision checks reject stale completions. Embedded
 pictures, PDF pages and QR colors are not transformed.
 
-`Request.TypesetView` supplies a continuous viewport in 150-DPI layout pixels;
+`Request.Typesetting.View` supplies a continuous viewport in 150-DPI layout pixels;
 nil requests a headless 1125-pixel slice. `--dpi` scales drawing, not wrapping.
 Under Kitty graphics the viewer also names its picture's device size in
 `TypesetView.Pixels`, and the raster is exactly that size, so the picture
@@ -855,7 +855,7 @@ are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 Normal Markdown keeps OSC 8 sequences through wrapping and search highlighting.
 `internal/app/links.go` hit-tests those sequences in terminal cells; linked image
 blocks retain their parent link. Typeset spans carry destinations into drawing
-operations and `Result.Links` reports clipped raster-pixel rectangles, including
+operations and `Result.Typeset.Links` reports clipped raster-pixel rectangles, including
 linked images. Link destinations stay out of the shaping cache. Hit testing
 inverts picture's integer FitContain mapping and rejects stale/pending viewports.
 Typeset views with links request all-motion mouse reporting and use the same
@@ -875,7 +875,7 @@ A typeset page is a picture, so the terminal cannot select from it, while the
 text screens keep the mouse only for the wheel and clicks and leave selection
 to the terminal's Shift override. `internal/app/typeset_select.go` follows a
 plain left drag over the page: the press is a page point, each motion asks
-for a reflow with `Request.TypesetSelect` holding the two ends, and the
+for a reflow with `Request.Typesetting.Select` holding the two ends, and the
 result's picture has the text between them highlighted behind the glyphs
 (`nttypeset.Layout.Raster`, `Palette.Selection`). `View.Unproject` maps raster
 pixels back to page points at the drawing scale. `nttypeset.Layout.Select`
@@ -888,8 +888,8 @@ keeps those: a scroll, zoom, reflow or theme change re-highlights the same
 text. A drag does not cancel the job in flight, as a scroll does: a finished
 job for an earlier point of the drag shows the right part of the page with
 the selection behind, so it is shown and the current selection asked for
-(`typesetReflowed`); its placed ends are adopted only when `TypesetAsked` is
-the selection as it is now. `Result.TypesetSelected` is the text in reading order: a wrapped line
+(`typesetReflowed`); its placed ends are adopted only when `Typeset.Asked` is
+the selection as it is now. `Result.Typeset.Selected` is the text in reading order: a wrapped line
 is a space, a paragraph a line break, a table cell a tab, a block a blank
 line. `y` sends it with `tea.SetClipboard`, OSC 52, which works through SSH
 and in the browser build and needs no clipboard package; `Esc`, a click or a
@@ -937,7 +937,7 @@ gutter is prepended after search highlighting, with the wrap width reduced by
 its columns, and a wrapped line is numbered on its first row only.
 
 A typeset text, source or JSON document already has one block per line
-(`nttypeset.Document.Lines`), so `Request.TypesetLineNumbers` sets
+(`nttypeset.Document.Lines`), so `Request.Typesetting.LineNumbers` sets
 `nttypeset.LayoutOptions.Numbers` to place a monospace number left of each
 block and move the text right by the width of the widest number. Numbers are
 gutter operations: drawn in the muted color, skipped by caret

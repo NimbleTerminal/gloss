@@ -109,8 +109,8 @@ func TestLongTypesetNavigation(t *testing.T) {
 	loader := &document.Loader{Files: m.opts.FilesFS}
 	defer loader.Close()
 	r := loader.Load(m.exportRequest())
-	if r.Err != nil || r.Image == nil || r.TypesetView.Chunk != chunk {
-		t.Fatalf("export: %v %+v", r.Err, r.TypesetView)
+	if r.Err != nil || r.Image == nil || r.Typeset.View.Chunk != chunk {
+		t.Fatalf("export: %v %+v", r.Err, r.Typeset.View)
 	}
 	cmd, _ = m.documentKey("home")
 	drainAnimation(t, m, cmd)

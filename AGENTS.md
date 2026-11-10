@@ -91,6 +91,14 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   from `m.opts`, which is not written to afterwards. Where an export goes
   (`Output`, `OutputDir`, `FrameCount`) is `cmd/gloss`'s `options`, not the
   pager's.
+  `document.Request` and `Result` keep what only a typeset page reads or
+  answers in one nested struct each: `Request.Typesetting` (`TypesetRequest`:
+  measure, gutter, chop, and the viewer's view, selection, focus, marks and
+  playback) and `Result.Typeset` (`TypesetPage`; its `Source` is nil for any
+  other document). A new typeset field goes there, not beside `Path` or
+  `Image`; the strict-mode test walks both levels. How an export looks at a
+  mesh is `document.Pose`, an argument of `ExportPosed`, not a field of the
+  result.
   A mesh, a video and a map are each a `viewer` (`viewer.go`): the document
   a sibling library's model draws. `Model.viewer()` is the one on show, and
   the body, status line, key hints, keys, resize, the menu, quit and clearing
@@ -318,7 +326,7 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   `Options.OpenLink`. Normal text retains OSC 8.
   Typeset links preview their URL in the status bar on hover using all-motion
   mouse reporting, and are tinted behind their text (`typesetHover`, the link
-  item's `Marks` as `Request.TypesetMarks`, nttypeset's `RasterOptions.Marks`); normal text retains the terminal's own hover behavior.
+  item's `Marks` as `Request.Typesetting.Marks`, nttypeset's `RasterOptions.Marks`); normal text retains the terminal's own hover behavior.
   Safe README HTML `img` tags (including linked images in `p`/`div`) normalize
   to the shared image AST. Relative assets resolve beside the Markdown file;
   numeric width/height bounds and left/center/right alignment are supported.
@@ -395,12 +403,12 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   `s` and `/` return to normal text for reading/search. `#` toggles a gutter of
   file line numbers and `:` goes to a line, in the normal and typeset views of
   text, source, JSON and Markdown source (`internal/app/line_numbers.go`;
-  typeset: `Request.TypesetLineNumbers`, `TypesetViewport.Line/Lines/Numbers`);
+  typeset: `Request.Typesetting.LineNumbers`, `TypesetViewport.Line/Lines/Numbers`);
   `--line-numbers` (`-N`) starts with them on, in the viewer and typeset exports.
   Rendered Markdown prose and JSON records have no file lines. `S` chops long
   lines instead of wrapping them, as `less -S` does, with the arrows scrolling
   sideways: any text view, and typeset text/source/JSON pages
-  (`Request.TypesetChop`, `TypesetViewport.Chop`); `--chop-long-lines` (`-S`)
+  (`Request.Typesetting.Chop`, `TypesetViewport.Chop`); `--chop-long-lines` (`-S`)
   starts chopped. Large interactive plain/source text uses nttypeset's
   `LineChunks` and `Chunked` (`internal/document/typeset_chunks.go`): at most
   256 lines / 64 KiB per AST, two cached layouts, global line navigation and
@@ -441,14 +449,14 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   `TextIndex` and come back placed as byte offsets of that layout
   (`Place.Block` is `htmlView.serial`, `Para`/`Rune` the character's range),
   so a relayout drops them. Its items are its links (`htmlView.items`,
-  `TypesetItemsAll`), outlined by `outlineFocus` like Markdown's; a `#id`
+  `Typeset.ItemsAll`), outlined by `outlineFocus` like Markdown's; a `#id`
   link (`pageFragment` in `links.go`) is not handed to `OpenLink`: a click
   or the menu's Go to sets `typesetGoLink`, which `renderHTMLView` scrolls to
   through `Result.Anchors` (an unknown id stays put). Headless `--typeset` exports use `nthtml/typeset.BuildWithSources` directly
   through the shared typeset renderer (`html_typeset.go`), with the documented
   reading CSS subset and its canvas palette; no Markdown conversion. Parsing,
   local assets and theme/font defaults are shared in `prepareHTML`.
-  The Markdown rides along as `Result.Typeset` for `s` and `/`;
+  The Markdown rides along as `Result.Typeset.Source` for `s` and `/`;
   a page over nthtml's limits is shown as that text, the reason under `i`.
 - **Word** (.docx/.docm): converted to Markdown.
 - **Excel** (.xlsx/.xlsm): sheets as scrollable grids (`n`/`p` switch sheets);

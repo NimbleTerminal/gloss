@@ -20,7 +20,7 @@ func TestTypesetThemeRepaintsWithoutRelayout(t *testing.T) {
 		t.Run(tc.path, func(t *testing.T) {
 			l := &Loader{Files: fstest.MapFS{tc.path: {Data: []byte(tc.source)}}}
 			defer l.Close()
-			q := Request{Path: tc.path, Typeset: true, Theme: testTheme("light"), TypesetView: &TypesetViewport{Height: 900}}
+			q := Request{Path: tc.path, Typeset: true, Theme: testTheme("light"), Typesetting: TypesetRequest{View: &TypesetViewport{Height: 900}}}
 			light := l.Load(q)
 			if light.Err != nil {
 				t.Fatal(light.Err)
@@ -35,7 +35,7 @@ func TestTypesetThemeRepaintsWithoutRelayout(t *testing.T) {
 			if l.typeset().typesetEngine != eng || l.typeset().typesetDocument != doc || l.typeset().direct != layout || !slices.Equal(layout.Starts(), starts) {
 				t.Fatal("theme change repeated preparation, shaping or layout")
 			}
-			if *light.TypesetView != *dark.TypesetView {
+			if *light.Typeset.View != *dark.Typeset.View {
 				t.Fatal("theme moved viewport")
 			}
 			for _, r := range []Result{light, dark} {
@@ -78,7 +78,7 @@ func TestTypesetThemePreservesImage(t *testing.T) {
 	}
 	l := &Loader{Files: fstest.MapFS{"page.md": {Data: []byte("![local](local.png)")}, "local.png": {Data: encoded.Bytes()}}}
 	defer l.Close()
-	q := Request{Path: "page.md", Typeset: true, Theme: testTheme("light"), TypesetView: &TypesetViewport{Height: 100}}
+	q := Request{Path: "page.md", Typeset: true, Theme: testTheme("light"), Typesetting: TypesetRequest{View: &TypesetViewport{Height: 100}}}
 	a := l.Load(q)
 	if a.Err != nil {
 		t.Fatal(a.Err)

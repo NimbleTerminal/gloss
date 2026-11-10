@@ -12,7 +12,7 @@ import (
 // Markdown. Interactive HTML keeps its CSS page layout and source navigation.
 func typesetHTML(q Request, data []byte, base string, files fs.FS, file []Field) Result {
 	fail := func(err error) Result { return Result{Kind: "html", Err: err, Generation: q.Generation} }
-	doc, opts, err := prepareHTML(q.Context, q, data, htmlLayoutWidthFor(q.TypesetWidth), base, files)
+	doc, opts, err := prepareHTML(q.Context, q, data, htmlLayoutWidthFor(q.Typesetting.Width), base, files)
 	if err != nil {
 		return fail(err)
 	}

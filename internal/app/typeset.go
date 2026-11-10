@@ -177,7 +177,7 @@ func (m *Model) typesetReflowed(msg typesetReflowResult) tea.Cmd {
 		m.typesetActive = 0
 	}
 	stale := v.Generation != m.generation || msg.revision != m.typesetRevision
-	if m.typeset == nil || (stale && (v.Err != nil || v.FontKey != document.FontKey(m.settings.Font, m.settings.Mono) || !m.viewportAsked(v.TypesetView, v.TypesetWidth, v.Theme))) {
+	if m.typeset == nil || (stale && (v.Err != nil || v.Typeset.FontKey != document.FontKey(m.settings.Font, m.settings.Mono) || !m.viewportAsked(v.Typeset.View, v.Typeset.Width, v.Theme))) {
 		return m.queueTypesetReflow()
 	}
 	if v.Err != nil {
@@ -187,7 +187,7 @@ func (m *Model) typesetReflowed(msg typesetReflowResult) tea.Cmd {
 	}
 	m.note = ""
 	m.source, m.fields = v.Image, v.Info
-	m.typeset, m.typesetWidth = v.Typeset, v.TypesetWidth
+	m.typeset, m.typesetWidth = v.Typeset.Source, v.Typeset.Width
 	overlays := m.acceptTypesetView(v)
 	if stale {
 		// The part of the page is right; only the selection is behind.
@@ -203,48 +203,48 @@ func (m *Model) typesetReflowed(msg typesetReflowResult) tea.Cmd {
 // Under Kitty graphics the animated regions play in overlays and the page
 // picture stays still; otherwise the composite page animates as a whole.
 func (m *Model) acceptTypesetView(v document.Result) tea.Cmd {
-	m.typesetLinks = v.Links
-	m.typesetItems, m.typesetFocusShown, m.typesetHoverShown = v.TypesetItems, v.TypesetFocus, v.TypesetMarks
-	m.typesetSelectShown, m.typesetSelected = v.TypesetSelection, v.TypesetSelected
+	m.typesetLinks = v.Typeset.Links
+	m.typesetItems, m.typesetFocusShown, m.typesetHoverShown = v.Typeset.Items, v.Typeset.Focus, v.Typeset.Marks
+	m.typesetSelectShown, m.typesetSelected = v.Typeset.Selection, v.Typeset.Selected
 	// When the result answers the selection as it is now, that becomes the
 	// placed one, both ends in the text, or nothing when the text has no
 	// such place. A drag that has closed on nothing is no selection.
-	if selectionsEqual(v.TypesetAsked, m.typesetSelect) {
+	if selectionsEqual(v.Typeset.Asked, m.typesetSelect) {
 		m.typesetSelect = nil
-		if v.TypesetSelection != nil {
+		if v.Typeset.Selection != nil {
 			// A copy: the shown one must stay what the picture has while a
 			// drag moves this one on.
-			placed := *v.TypesetSelection
+			placed := *v.Typeset.Selection
 			m.typesetSelect = &placed
 		}
 		if m.typesetSelected == "" && !m.typesetDragging {
 			m.typesetSelect, m.typesetSelectShown = nil, nil
 		}
 	}
-	m.typesetPlayback = v.Playback
+	m.typesetPlayback = v.Typeset.Playback
 	var overlays tea.Cmd
 	m.typesetPending = nil
-	if v.Playback != nil && !m.isPreview {
-		if m.kitty && len(v.Animated) > 0 && v.TypesetView != nil {
+	if v.Typeset.Playback != nil && !m.isPreview {
+		if m.kitty && len(v.Typeset.Animated) > 0 && v.Typeset.View != nil {
 			pending := v
 			m.typesetPending = &pending
 			m.typesetSettle++
 			owner, revision := m.ownerID, m.typesetSettle
 			overlays = tea.Tick(typesetSettleDelay, func(time.Time) tea.Msg { return typesetSettled{owner, revision} })
 		}
-		overlays = tea.Batch(overlays, m.showTypesetLayers(v.Playback))
+		overlays = tea.Batch(overlays, m.showTypesetLayers(v.Typeset.Playback))
 	} else {
 		overlays = m.clearTypesetLayers()
 	}
-	m.typesetShown = v.TypesetView
+	m.typesetShown = v.Typeset.View
 	m.typesetTheme = v.Theme
-	m.typesetFont = v.FontKey
-	if v.TypesetView != nil {
-		m.typesetTop, m.typesetLeft = v.TypesetView.Top, v.TypesetView.Left
-		m.typesetChunk = v.TypesetView.Chunk
+	m.typesetFont = v.Typeset.FontKey
+	if v.Typeset.View != nil {
+		m.typesetTop, m.typesetLeft = v.Typeset.View.Top, v.Typeset.View.Left
+		m.typesetChunk = v.Typeset.View.Chunk
 		m.typesetEnd, m.typesetGoLine = false, 0
 		m.typesetGoLink, m.typesetGoTop, m.typesetAhead = "", -1, false
-		m.typesetDone = v.TypesetDone || v.TypesetItemsAll
+		m.typesetDone = v.Typeset.Done || v.Typeset.ItemsAll
 		overlays = tea.Batch(overlays, m.followTypesetFocus())
 	}
 	return overlays

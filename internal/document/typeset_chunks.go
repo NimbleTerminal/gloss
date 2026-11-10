@@ -42,7 +42,7 @@ func (l *Loader) loadTypesetChunks(q Request, data []byte, file []Field) Result 
 func (s *typesetSession) renderTypesetChunks(q Request) Result {
 	chunks, source := s.typesetChunks, s.typesetLineChunks
 	fail := func(err error) Result { return Result{Generation: q.Generation, Kind: s.typesetKind, Err: err} }
-	if q.TypesetView == nil {
+	if q.Typesetting.View == nil {
 		return fail(fmt.Errorf("large typeset text requires an interactive viewport"))
 	}
 	if q.Context == nil {
@@ -54,7 +54,7 @@ func (s *typesetSession) renderTypesetChunks(q Request) Result {
 	if _, err := setTypesetFonts(s.typesetEngine, q.Font, q.Mono); err != nil {
 		return fail(err)
 	}
-	v := *q.TypesetView
+	v := *q.Typesetting.View
 	index := max(0, min(v.Chunk, chunks.Chunks()-1))
 	if v.End {
 		index = chunks.Chunks() - 1
@@ -72,7 +72,7 @@ func (s *typesetSession) renderTypesetChunks(q Request) Result {
 	// cannot force a pass over the whole history before producing a viewport.
 	for attempt := 0; attempt < 2; attempt++ {
 		first, _ := source.LineRange(index)
-		options := nttypeset.LayoutOptions{Numbers: q.TypesetLineNumbers, Chop: q.TypesetChop, LineOffset: first - 1, LineCount: source.Lines()}
+		options := nttypeset.LayoutOptions{Numbers: q.Typesetting.LineNumbers, Chop: q.Typesetting.Chop, LineOffset: first - 1, LineCount: source.Lines()}
 		chunk, err := chunks.At(q.Context, index, width, options)
 		if err != nil {
 			return fail(err)
@@ -100,28 +100,28 @@ func (s *typesetSession) renderTypesetChunks(q Request) Result {
 		s.typesetDocument, s.direct, s.directOptions = chunk.Document, chunk.Layout, options
 		s.typesetLineOffset, s.typesetLineCount = first-1, source.Lines()
 		local := q
-		local.TypesetView = &v
+		local.Typesetting.View = &v
 		if globalLine > 0 {
 			v.Line = max(1, min(globalLine-first+1, len(chunk.Document.Blocks)))
 		}
-		if index != q.TypesetView.Chunk {
+		if index != q.Typesetting.View.Chunk {
 			// A selection's places and picture rectangles belong to the displayed
 			// chunk. Never reinterpret them as places in a neighboring AST.
-			local.TypesetSelect, local.TypesetFocus, local.TypesetMarks = nil, nil, nil
+			local.Typesetting.Select, local.Typesetting.Focus, local.Typesetting.Marks = nil, nil, nil
 		}
 		// Reuse the normal renderer with this bounded document and shared engine.
 		result := s.renderTypesetPage(local)
 		if result.Err != nil {
 			return result
 		}
-		shown := result.TypesetView
+		shown := result.Typeset.View
 		if shown == nil {
 			return fail(fmt.Errorf("typeset chunk returned no viewport"))
 		}
-		bottom := max(0, result.TypesetExtent-shown.Height)
+		bottom := max(0, result.Typeset.Extent-shown.Height)
 		atBottom := previous != nil && previous.Chunk == index && previous.Top >= bottom
 		sameLayout := old == chunk.Layout && previous != nil && previous.Height == shown.Height && previous.Zoom == shown.Zoom
-		if attempt == 0 && atBottom && sameLayout && !v.End && globalLine == 0 && result.TypesetDone && v.Top > bottom && index+1 < chunks.Chunks() {
+		if attempt == 0 && atBottom && sameLayout && !v.End && globalLine == 0 && result.Typeset.Done && v.Top > bottom && index+1 < chunks.Chunks() {
 			index++
 			v.Top, v.Left, v.Line = 0, 0, 0
 			continue
@@ -129,14 +129,14 @@ func (s *typesetSession) renderTypesetChunks(q Request) Result {
 		shown.Chunk, shown.Chunks = index, chunks.Chunks()
 		shown.Line += first - 1
 		shown.Lines = source.Lines()
-		if index != q.TypesetView.Chunk && q.TypesetSelect != nil {
-			asked := *q.TypesetSelect
-			result.TypesetAsked = &asked
+		if index != q.Typesetting.View.Chunk && q.Typesetting.Select != nil {
+			asked := *q.Typesetting.Select
+			result.Typeset.Asked = &asked
 		}
 		saved := *shown
 		s.typesetChunkShown = &saved
 		// Chunk-local layout completion is not the end of the whole history.
-		result.TypesetDone = result.TypesetDone && index == chunks.Chunks()-1
+		result.Typeset.Done = result.Typeset.Done && index == chunks.Chunks()-1
 		return result
 	}
 	return fail(fmt.Errorf("typeset chunk navigation did not settle"))

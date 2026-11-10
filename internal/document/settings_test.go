@@ -14,7 +14,7 @@ func TestSettingsRequestCarriesEverySetting(t *testing.T) {
 		Parts: PartFilter{Names: []string{"lid"}}, Stdin: "/tmp/in", MarkdownBase: "/work"}
 	q := s.Request("/tmp/in", Theme{Name: "dark", Dark: true})
 	if q.Path != "/tmp/in" || q.Type != "markdown" || q.MarkdownMode != "typeset" || !q.Typeset ||
-		!q.TypesetLineNumbers || !q.TypesetChop || q.Theme.Name != "dark" || q.Locale.Tag != "es-MX" ||
+		!q.Typesetting.LineNumbers || !q.Typesetting.Chop || q.Theme.Name != "dark" || q.Locale.Tag != "es-MX" ||
 		q.Font != "editorial" || q.Mono != "jetbrains" || q.Page != 3 || q.DPI != 72 || q.Up != "y" ||
 		q.Color != paint || len(q.Parts.Names) != 1 {
 		t.Fatalf("request = %+v", q)

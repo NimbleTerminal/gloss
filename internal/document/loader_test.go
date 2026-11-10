@@ -258,7 +258,7 @@ func TestMeshLimitIsTheGPUs(t *testing.T) {
 	if err := mesh.SetScene(chart.Scene()); err != nil {
 		t.Fatalf("nt3d refused the mesh: %v", err)
 	}
-	img, err := ExportImage(Result{Mesh: mesh, CPU: true}, 256)
+	img, err := ExportPosed(Result{Mesh: mesh}, 256, Pose{CPU: true})
 	if err != nil || img.Bounds().Dx() != 256 {
 		t.Fatalf("export: %v", err)
 	}

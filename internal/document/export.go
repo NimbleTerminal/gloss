@@ -15,9 +15,22 @@ import (
 	math3d "nimbleterminal.dev/nt3d/math"
 )
 
+// Pose is how an export looks at a mesh; other documents have none. The zero
+// Pose is the default camera, drawn on the GPU where there is one.
+type Pose struct {
+	Camera *nt3d.Camera // The view as the viewer has it; nil uses Views.
+	Views  []View       // Several make a sheet. None uses the default camera.
+	CPU    bool         // Draw without trying the GPU.
+}
+
 // ExportImage produces an opaque image bounded by maxEdge on both axes.
 // Raster sources are never enlarged; vector documents render at the target.
 func ExportImage(r Result, maxEdge int) (image.Image, error) {
+	return ExportPosed(r, maxEdge, Pose{})
+}
+
+// ExportPosed is ExportImage with a mesh seen as pose says.
+func ExportPosed(r Result, maxEdge int, pose Pose) (image.Image, error) {
 	if maxEdge < 1 || maxEdge > 4096 {
 		return nil, fmt.Errorf("max edge must be 1..4096")
 	}
@@ -28,7 +41,7 @@ func ExportImage(r Result, maxEdge int) (image.Image, error) {
 		return nil, fmt.Errorf("Markdown PNG export is not supported; supply its text directly to the model")
 	}
 	if r.Mesh != nil {
-		return exportMesh(r, maxEdge)
+		return exportMesh(r.Mesh, maxEdge, pose)
 	}
 	if r.Map != nil {
 		// Drawn at the size asked for, as a vector document is.
@@ -54,16 +67,16 @@ func ExportImage(r Result, maxEdge int) (image.Image, error) {
 // exportMesh draws the mesh from the viewer's camera, or from each view
 // asked for. Several views make a sheet: square tiles, as many across as
 // down or one more, each named in its corner.
-func exportMesh(r Result, maxEdge int) (image.Image, error) {
+func exportMesh(mesh *Mesh, maxEdge int, pose Pose) (image.Image, error) {
 	shots, names := []shot{{nt3d.DefaultCamera(), worldLight}}, []string{""}
 	named := false
 	switch {
-	case r.Camera != nil:
-		shots[0].camera = *r.Camera
-	case len(r.Views) > 0:
+	case pose.Camera != nil:
+		shots[0].camera = *pose.Camera
+	case len(pose.Views) > 0:
 		shots, names, named = nil, nil, true
-		for _, v := range r.Views {
-			shots, names = append(shots, shot{v.Camera(r.Mesh), v.light()}), append(names, v.Name)
+		for _, v := range pose.Views {
+			shots, names = append(shots, shot{v.Camera(mesh), v.light()}), append(names, v.Name)
 		}
 	}
 	cols := int(math.Ceil(math.Sqrt(float64(len(shots)))))
@@ -79,14 +92,14 @@ func exportMesh(r Result, maxEdge int) (image.Image, error) {
 	}
 	var tiles []image.Image
 	var depths [][]float32
-	if !r.CPU {
-		if drawn, ok := gpuSnapshot(r.Mesh, tile, shots); ok && len(drawn) == len(shots) {
+	if !pose.CPU {
+		if drawn, ok := gpuSnapshot(mesh, tile, shots); ok && len(drawn) == len(shots) {
 			tiles = drawn
 		}
 	}
 	if tiles == nil {
 		for _, s := range shots {
-			frame, err := softwareSnapshot(r.Mesh, tile, s.camera, s.light)
+			frame, err := softwareSnapshot(mesh, tile, s.camera, s.light)
 			if err != nil {
 				return nil, err
 			}
@@ -98,10 +111,10 @@ func exportMesh(r Result, maxEdge int) (image.Image, error) {
 	// ahead a hole, or the floor of a box seen from the top, vanishes into
 	// what is behind it. Views asked for by name have their edges drawn.
 	// A cloud of points has no surface to find edges in.
-	if named && r.Mesh.Triangles() > 0 {
+	if named && mesh.Triangles() > 0 {
 		if depths == nil {
 			for _, s := range shots {
-				frame, err := softwareSnapshot(r.Mesh, tile, s.camera, s.light)
+				frame, err := softwareSnapshot(mesh, tile, s.camera, s.light)
 				if err != nil {
 					return nil, err
 				}

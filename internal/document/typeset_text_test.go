@@ -21,9 +21,9 @@ func TestTypesetTextLiteralAndHighlighted(t *testing.T) {
 		t.Run(tc.path, func(t *testing.T) {
 			l := &Loader{Files: fstest.MapFS{tc.path: {Data: []byte(tc.input)}}}
 			defer l.Close()
-			q := Request{Theme: testTheme("light"), Path: tc.path, Typeset: true, Page: 1, TypesetView: &TypesetViewport{Height: 400}}
+			q := Request{Theme: testTheme("light"), Path: tc.path, Typeset: true, Page: 1, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 400}}}
 			r := l.Load(q)
-			if r.Err != nil || r.Image == nil || r.Kind != tc.kind || r.Typeset == nil || r.Markdown != nil {
+			if r.Err != nil || r.Image == nil || r.Kind != tc.kind || r.Typeset.Source == nil || r.Markdown != nil {
 				t.Fatalf("typeset: %+v", r)
 			}
 			var text strings.Builder
@@ -50,7 +50,7 @@ func TestTypesetTextLiteralAndHighlighted(t *testing.T) {
 				t.Fatal(text.String())
 			}
 			eng, doc := l.typeset().typesetEngine, l.typeset().typesetDocument
-			q.TypesetWidth, q.Generation = 300, 1
+			q.Typesetting.Width, q.Generation = 300, 1
 			if r = l.Load(q); r.Err != nil || l.typeset().typesetEngine != eng || l.typeset().typesetDocument != doc {
 				t.Fatal("resize discarded preparation", r.Err)
 			}

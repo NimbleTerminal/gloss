@@ -37,7 +37,7 @@ func TestFontLooksAndSubsets(t *testing.T) {
 func TestFontChangesReflowAndPreserveAssets(t *testing.T) {
 	l := &Loader{Files: fstest.MapFS{"page.md": {Data: []byte(strings.Repeat("A readable paragraph with café and **bold** words.\n\n", 40))}}}
 	defer l.Close()
-	q := Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Font: "readable", TypesetView: &TypesetViewport{Top: 700, Height: 600}}
+	q := Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Font: "readable", Typesetting: TypesetRequest{View: &TypesetViewport{Top: 700, Height: 600}}}
 	r := l.Load(q)
 	if r.Err != nil {
 		t.Fatal(r.Err)
@@ -48,7 +48,7 @@ func TestFontChangesReflowAndPreserveAssets(t *testing.T) {
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if l.typeset().typesetDocument != doc || l.typeset().typesetEngine != eng || l.typeset().direct == layout || r.TypesetView.Top == 0 {
+	if l.typeset().typesetDocument != doc || l.typeset().typesetEngine != eng || l.typeset().direct == layout || r.Typeset.View.Top == 0 {
 		t.Fatal("font switch lost prepared content or did not reflow")
 	}
 	layout = l.typeset().direct
@@ -100,7 +100,7 @@ func TestFontFallbackMissingAndLigatures(t *testing.T) {
 	source := "Fallback " + string(candidate) + " and missing 🙂漢.\n"
 	l := &Loader{Files: fstest.MapFS{"page.md": {Data: []byte(source)}}}
 	defer l.Close()
-	r := l.Load(Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Font: "technical", TypesetView: &TypesetViewport{Height: 300}})
+	r := l.Load(Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Font: "technical", Typesetting: TypesetRequest{View: &TypesetViewport{Height: 300}}})
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}

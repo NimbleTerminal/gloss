@@ -408,14 +408,14 @@ func (m *Model) request(reload bool) document.Request {
 	q.Page, q.Generation, q.Reload, q.Preview, q.Animate = m.page, m.generation, reload, m.isPreview, !m.isPreview
 	q.Shown, q.Color, q.PaintAll = m.partsShown, m.tint, m.tintAll
 	m.diagramsDark = theme.Dark(m.theme)
-	q.TypesetWidth = m.typesetMeasure()
-	q.TypesetLineNumbers, q.TypesetChop = m.lineNumbers, m.chopLines
+	q.Typesetting.Width = m.typesetMeasure()
+	q.Typesetting.LineNumbers, q.Typesetting.Chop = m.lineNumbers, m.chopLines
 	if !reload {
 		if m.typesetPlayback != nil {
-			q.Playback = m.typesetPlayback.Positions()
+			q.Typesetting.Playback = m.typesetPlayback.Positions()
 		}
 		if m.typesetLayers != nil {
-			q.Playback = m.typesetLayers.Positions()
+			q.Typesetting.Playback = m.typesetLayers.Positions()
 		}
 	}
 	if m.settings.TypesetOn() && !m.isPreview {
@@ -423,13 +423,13 @@ func (m *Model) request(reload bool) document.Request {
 		if m.typeset == nil && m.page > 1 {
 			view.Top = (m.page - 1) * 1125
 		}
-		q.TypesetView = &view
+		q.Typesetting.View = &view
 		if m.typesetSelect != nil {
 			// The loader reads its copy off the event loop; a drag moves ours.
 			sel := *m.typesetSelect
-			q.TypesetSelect = &sel
+			q.Typesetting.Select = &sel
 		}
-		q.TypesetFocus, q.TypesetMarks = m.typesetFocus, m.typesetHover
+		q.Typesetting.Focus, q.Typesetting.Marks = m.typesetFocus, m.typesetHover
 	}
 	return q
 }
@@ -973,7 +973,7 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 
 	cleanup := tea.Batch(animationCleanup, m.clearQR(), m.clearMarkdown(), m.clearViewer())
 	m.sheet = nil
-	m.typeset, m.typesetMode, m.typesetWidth = v.Typeset, typesetPage, v.TypesetWidth
+	m.typeset, m.typesetMode, m.typesetWidth = v.Typeset.Source, typesetPage, v.Typeset.Width
 	overlays := m.acceptTypesetView(v)
 	if m.typeset != nil && m.savedFocus > 0 {
 		if i := m.savedFocus - 1; i < len(m.typesetItems) {

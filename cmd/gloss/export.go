@@ -114,7 +114,6 @@ func exportFiles(opts options, stdout, stderr io.Writer) error {
 			q := exportRequest(opts, path, generation)
 			q.Page, q.Layout = page, true
 			loaded := loader.Load(q)
-			loaded.CPU, loaded.Views = opts.OnCPU(), opts.Views
 			// Into a folder, a video's frames are a file each, not a sheet.
 			results := []document.Result{loaded}
 			if opts.OutputDir != "" && len(loaded.Frames) > 1 {
@@ -127,7 +126,7 @@ func exportFiles(opts options, stdout, stderr io.Writer) error {
 			}
 			for _, r := range results {
 				entry := made{Path: path, Kind: r.Kind, Page: r.Page, Pages: r.Pages, MaxEdge: opts.MaxEdge, VisionProfile: opts.VisionProfile, VisionReason: opts.EdgeReason, Frames: framesOf(r)}
-				img, err := document.ExportImage(r, opts.MaxEdge)
+				img, err := document.ExportPosed(r, opts.MaxEdge, document.Pose{CPU: opts.OnCPU(), Views: opts.Views})
 				if err == nil && r.Standin != "" {
 					entry.Note = r.Standin + standinLoses(opts)
 					fmt.Fprintf(stderr, "gloss: %s: %s\n", svg.SanitizeForTerminal(path), svg.SanitizeForTerminal(entry.Note))
@@ -339,7 +338,7 @@ func targetFor(opts options, i int, path string, r document.Result, ext string) 
 	}
 	suffix := ""
 	switch {
-	case (r.Kind == "pdf" || r.Kind == "html" || r.Typeset != nil) && r.Pages > 1:
+	case (r.Kind == "pdf" || r.Kind == "html" || r.Typeset.Source != nil) && r.Pages > 1:
 		suffix = fmt.Sprintf("-page-%d", r.Page)
 	case r.Kind == "xlsx" && r.Pages > 1:
 		suffix = fmt.Sprintf("-sheet-%d", r.Page)

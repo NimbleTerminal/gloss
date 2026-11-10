@@ -49,9 +49,9 @@ func TypesetZoomSize(size, zoom int) int {
 // typesetLayoutWidth keeps the viewport fixed in device pixels while zoom
 // changes the available line width in layout units. Exports retain their width.
 func typesetLayoutWidth(q Request) int {
-	width := int(math.Round(float64(typesetMeasure(q.TypesetWidth)) * 150 / 72))
-	if q.TypesetView != nil {
-		width = TypesetZoomSize(width, q.TypesetView.Zoom)
+	width := int(math.Round(float64(typesetMeasure(q.Typesetting.Width)) * 150 / 72))
+	if q.Typesetting.View != nil {
+		width = TypesetZoomSize(width, q.Typesetting.View.Zoom)
 	}
 	return width
 }
@@ -71,7 +71,7 @@ type TypesetViewport struct {
 	End           bool
 	// Ahead asks the layout to go on past the view to the next block with a
 	// picture, a link or a table in it, or to the end, without moving the
-	// view: the next item is then among the result's TypesetItems.
+	// view: the next item is then among the result's Typeset.Items.
 	Ahead bool
 	// Last asks the layout to go on to the last block with an item in it,
 	// for a step back from the first item round to the last.
@@ -143,7 +143,8 @@ func (s *typesetSession) render(q Request) Result {
 }
 
 func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
-	out = Result{FontKey: FontKey(q.Font, q.Mono), Theme: q.Theme.Name, Generation: q.Generation, Kind: s.typesetKind, Text: s.typesetText, Typeset: s.typeset, TypesetWidth: typesetMeasure(q.TypesetWidth), Page: 1, Pages: 1}
+	out = Result{Theme: q.Theme.Name, Generation: q.Generation, Kind: s.typesetKind, Text: s.typesetText, Page: 1, Pages: 1,
+		Typeset: TypesetPage{Source: s.typeset, Width: typesetMeasure(q.Typesetting.Width), FontKey: FontKey(q.Font, q.Mono)}}
 	if q.Theme.Palette.Background.A == 0 {
 		// Every theme's background is opaque: no palette is a caller's mistake,
 		// and drawing the page in transparent black would hide it.
@@ -173,8 +174,8 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 	}
 	doc := s.typesetDocument
 	width := typesetLayoutWidth(q)
-	numbers := q.TypesetLineNumbers && doc.Lines
-	chop := q.TypesetChop && doc.Lines
+	numbers := q.Typesetting.LineNumbers && doc.Lines
+	chop := q.Typesetting.Chop && doc.Lines
 	options := nttypeset.LayoutOptions{Numbers: numbers, Chop: chop, LineOffset: s.typesetLineOffset, LineCount: s.typesetLineCount}
 	old := s.direct
 	if old == nil || old.Width() != width || changed || s.directOptions != options {
@@ -186,8 +187,8 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 	}
 	lay := s.direct
 	top, height, left, zoom := 0, 1125, 0, 0
-	if q.TypesetView != nil {
-		v := q.TypesetView
+	if q.Typesetting.View != nil {
+		v := q.Typesetting.View
 		top, height, left, zoom = max(0, min(v.Top, 1125*MaxPages)), max(1, min(v.Height, 4096)), max(0, v.Left), max(MinTypesetZoom, min(v.Zoom, MaxTypesetZoom))
 		if old != nil && old != lay && top > 0 {
 			// Anchor the visible block when line wrapping changes above it.
@@ -264,7 +265,7 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 		return fail(err)
 	}
 	done := lay.Done()
-	if q.TypesetView != nil && done {
+	if q.Typesetting.View != nil && done {
 		top = min(top, max(0, lay.Extent()-height))
 	}
 	left = min(left, max(0, max(lay.Width(), lay.ExtentX()+50)-width))
@@ -276,17 +277,17 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 		scale = float64(q.MaxEdge) / float64(max(width, height))
 	}
 	var pixels image.Point
-	if q.TypesetView != nil {
-		if p := q.TypesetView.Pixels; p.X > 0 && p.Y > 0 {
+	if q.Typesetting.View != nil {
+		if p := q.Typesetting.View.Pixels; p.X > 0 && p.Y > 0 {
 			pixels = p
 			scale = float64(p.X) / float64(width)
 		}
-		out.TypesetView = &TypesetViewport{Top: top, Height: height, Left: left, Zoom: zoom, Pixels: pixels, Width: width, Numbers: numbers, Chop: chop}
+		out.Typeset.View = &TypesetViewport{Top: top, Height: height, Left: left, Zoom: zoom, Pixels: pixels, Width: width, Numbers: numbers, Chop: chop}
 		if doc.Lines {
-			out.TypesetView.Lines, out.TypesetView.Line = len(doc.Blocks), lay.LineAt(top)
+			out.Typeset.View.Lines, out.Typeset.View.Line = len(doc.Blocks), lay.LineAt(top)
 		}
-		out.TypesetDone = done
-		out.TypesetExtent = lay.Extent()
+		out.Typeset.Done = done
+		out.Typeset.Extent = lay.Extent()
 	}
 	view := nttypeset.View{Top: top, Left: left, Width: width, Height: height, Scale: scale, Pixels: pixels}
 	size := view.Size()
@@ -297,15 +298,15 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 	if q.Animate && !q.Preview {
 		for _, im := range lay.Images(view) {
 			if player := s.typesetAnimations[im.Key]; player != nil {
-				out.Animated = append(out.Animated, TypesetRegion{Rect: im.Rect, Player: player, Destination: im.Key})
+				out.Typeset.Animated = append(out.Typeset.Animated, TypesetRegion{Rect: im.Rect, Player: player, Destination: im.Key})
 			}
 		}
 	}
-	opts := nttypeset.RasterOptions{Palette: q.Theme.Palette, OmitAnimated: len(out.Animated) > 0, Marks: q.TypesetMarks}
-	out.TypesetMarks = append([]TypesetMark(nil), q.TypesetMarks...)
-	if q.TypesetSelect != nil {
-		asked := *q.TypesetSelect
-		out.TypesetAsked = &asked
+	opts := nttypeset.RasterOptions{Palette: q.Theme.Palette, OmitAnimated: len(out.Typeset.Animated) > 0, Marks: q.Typesetting.Marks}
+	out.Typeset.Marks = append([]TypesetMark(nil), q.Typesetting.Marks...)
+	if q.Typesetting.Select != nil {
+		asked := *q.Typesetting.Select
+		out.Typeset.Asked = &asked
 		sel, err := lay.Select(ctx, asked)
 		if err != nil {
 			return fail(err)
@@ -313,7 +314,7 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 		if sel != nil {
 			places := sel.Places()
 			opts.Selection = sel
-			out.TypesetSelection, out.TypesetSelected = &places, sel.Text()
+			out.Typeset.Selection, out.Typeset.Selected = &places, sel.Text()
 		}
 	}
 	picture, err := lay.Raster(ctx, view, opts)
@@ -323,24 +324,24 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 	// The focus is drawn into the page before the animations' frames go in:
 	// it lies outside them, so none covers it, and it shows in glyphs and
 	// under Kitty alike.
-	if len(q.TypesetFocus) > 0 {
-		out.TypesetFocus = append([]image.Rectangle(nil), q.TypesetFocus...)
-		outlineFocus(picture, view, q.TypesetFocus, q.Theme.Palette)
+	if len(q.Typesetting.Focus) > 0 {
+		out.Typeset.Focus = append([]image.Rectangle(nil), q.Typesetting.Focus...)
+		outlineFocus(picture, view, q.Typesetting.Focus, q.Theme.Palette)
 	}
-	if len(out.Animated) > 0 {
+	if len(out.Typeset.Animated) > 0 {
 		// The page is drawn once, without its animated images: the composite
 		// puts their current frames in. Drawing them here too would be a second
 		// raster and a resample of each first frame, thrown away.
-		out.AnimationBase = picture
+		out.Typeset.AnimationBase = picture
 	} else {
 		out.Image = picture
 	}
-	if q.Animate && !q.Preview && (len(out.Animated) > 0 || q.Playback != nil) {
-		base := out.AnimationBase
+	if q.Animate && !q.Preview && (len(out.Typeset.Animated) > 0 || q.Typesetting.Playback != nil) {
+		base := out.Typeset.AnimationBase
 		if base == nil {
 			base = out.Image
 		}
-		previous := q.Playback
+		previous := q.Typesetting.Playback
 		if q.Reload {
 			previous = nil
 		}
@@ -348,8 +349,8 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 		if ctx == nil {
 			ctx = context.Background()
 		}
-		regions := make([]animation.Region, 0, len(out.Animated))
-		for _, r := range out.Animated {
+		regions := make([]animation.Region, 0, len(out.Typeset.Animated))
+		for _, r := range out.Typeset.Animated {
 			regions = append(regions, animation.Region{Rect: r.Rect, Player: r.Player, Key: r.Destination})
 		}
 		playback, err := animation.NewCompositeImmutable(ctx, base, regions, previous)
@@ -357,13 +358,13 @@ func (s *typesetSession) renderTypesetPage(q Request) (out Result) {
 			out.Err = err
 			return
 		}
-		out.Playback = playback
-		out.Image = out.Playback.Image()
+		out.Typeset.Playback = playback
+		out.Image = out.Typeset.Playback.Image()
 	}
-	out.Links = lay.Links(view)
-	if q.TypesetView != nil && s.typesetKind == "markdown" {
-		out.TypesetItems = s.typesetItems(lay)
-		out.TypesetItemsAll = lay.Laid() > lastItemBlock(doc.Blocks)
+	out.Typeset.Links = lay.Links(view)
+	if q.Typesetting.View != nil && s.typesetKind == "markdown" {
+		out.Typeset.Items = s.typesetItems(lay)
+		out.Typeset.ItemsAll = lay.Laid() > lastItemBlock(doc.Blocks)
 	}
 	out.Info = append(append([]Field(nil), s.file...), s.typesetInfo...)
 	out.Info = append(out.Info, fontFields(s.typesetEngine)...)

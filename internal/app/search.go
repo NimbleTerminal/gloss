@@ -233,7 +233,7 @@ func (m *Model) startSearch() tea.Cmd {
 	strict := m.opts.StrictMode
 	request.TextOnly, request.Animate, request.Context = true, false, ctx
 	if m.typeset != nil {
-		request.TypesetWidth = m.typesetWidth
+		request.Typesetting.Width = m.typesetWidth
 	}
 	pattern, revision := s.pattern, s.revision
 	if m.searchWorker == nil {

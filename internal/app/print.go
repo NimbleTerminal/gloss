@@ -47,9 +47,8 @@ func PrintView(ctx context.Context, r document.Result, opts document.Settings, w
 		m.close()
 	default:
 		if r.Mesh != nil {
-			r.CPU, r.Views = true, opts.Views
 			var err error
-			r.Image, err = document.ExportImage(r, min(4096, max(width*2, height*4)))
+			r.Image, err = document.ExportPosed(r, min(4096, max(width*2, height*4)), document.Pose{CPU: true, Views: opts.Views})
 			if err != nil {
 				return "", err
 			}

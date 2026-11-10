@@ -22,7 +22,7 @@ func TestReadmeHTMLImages(t *testing.T) {
 			// A nested document directory makes a CWD-relative implementation fail.
 			files := fstest.MapFS{"project/docs/README.md": {Data: []byte(source)}, "project/docs/assets/hello.gif": {Data: gifTestData(t, 0)}}
 			l := &Loader{Files: files}
-			r := l.Load(Request{Theme: testTheme("light"), Path: "project/docs/README.md", Typeset: typeset, Animate: true, TypesetView: &TypesetViewport{Height: 500}})
+			r := l.Load(Request{Theme: testTheme("light"), Path: "project/docs/README.md", Typeset: typeset, Animate: true, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 500}}})
 			if r.Err != nil {
 				t.Fatal(r.Err)
 			}
@@ -31,17 +31,17 @@ func TestReadmeHTMLImages(t *testing.T) {
 				continue
 			} // Mixed inline figures use the existing text placeholder in typeset.
 			if typeset {
-				if len(r.Animated) != 1 || r.Playback == nil {
+				if len(r.Typeset.Animated) != 1 || r.Typeset.Playback == nil {
 					t.Fatalf("HTML figure missing: %q", source)
 				}
-				before := r.Playback.Image()
-				advanced, more, err := r.Playback.Advance(context.Background())
+				before := r.Typeset.Playback.Image()
+				advanced, more, err := r.Typeset.Playback.Advance(context.Background())
 				if err != nil {
 					t.Fatal(err)
 				}
 				next := advanced.(*animation.Composite)
 				after := next.Image()
-				rect := r.Animated[0].Rect
+				rect := r.Typeset.Animated[0].Rect
 				x, y := rect.Min.X+rect.Dx()/2, rect.Min.Y+rect.Dy()/2
 				if !more || before.At(x, y) == after.At(x, y) {
 					t.Fatal("typeset GIF did not animate")

@@ -116,7 +116,7 @@ func TestTypesetRedrawsMermaidForTheme(t *testing.T) {
 		if r.Err != nil {
 			t.Fatal(r.Err)
 		}
-		return r.Typeset
+		return r.Typeset.Source
 	}
 	first := load("light")
 	if first.Diagrams != 3 {

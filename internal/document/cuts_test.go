@@ -120,11 +120,11 @@ func TestTypesetAnimatesWebP(t *testing.T) {
 		"motion.webp": {Data: exampleWebP(t)},
 	}}
 	defer l.Close()
-	r := l.Load(Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Animate: true, TypesetView: &TypesetViewport{Height: 400}})
+	r := l.Load(Request{Theme: testTheme("light"), Path: "page.md", Typeset: true, Animate: true, Typesetting: TypesetRequest{View: &TypesetViewport{Height: 400}}})
 	if r.Err != nil {
 		t.Fatal(r.Err)
 	}
-	if len(r.Animated) != 1 || r.Animated[0].Destination != "motion.webp" {
-		t.Fatalf("Animated = %+v, want one region for motion.webp", r.Animated)
+	if len(r.Typeset.Animated) != 1 || r.Typeset.Animated[0].Destination != "motion.webp" {
+		t.Fatalf("Animated = %+v, want one region for motion.webp", r.Typeset.Animated)
 	}
 }

@@ -142,7 +142,7 @@ func (m *Model) loadThumb(path string) tea.Cmd {
 		case r.Image != nil:
 			tile.Image = thumbnail(r.Image)
 		case r.Mesh != nil:
-			if img, err := document.ExportImage(document.Result{Kind: r.Kind, Mesh: r.Mesh, CPU: true}, thumbEdge); err == nil {
+			if img, err := document.ExportPosed(document.Result{Kind: r.Kind, Mesh: r.Mesh}, thumbEdge, document.Pose{CPU: true}); err == nil {
 				tile.Image = img
 			}
 		}

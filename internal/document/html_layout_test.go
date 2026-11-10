@@ -111,7 +111,7 @@ func TestHTMLView(t *testing.T) {
 	defer l.Close()
 	ask := func(v TypesetViewport, measure int) Result {
 		t.Helper()
-		r := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: measure, Theme: Theme{Name: "light"}, Page: 1})
+		r := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v, Width: measure}, Theme: Theme{Name: "light"}, Page: 1})
 		if r.Err != nil {
 			t.Fatal(r.Err)
 		}
@@ -120,72 +120,72 @@ func TestHTMLView(t *testing.T) {
 	// 768 points of measure are 1024 CSS pixels, 1600 typeset pixels; the
 	// raster is the device pixels asked, twice those.
 	r := ask(TypesetViewport{Height: 900, Pixels: image.Pt(3200, 1800)}, 768)
-	if r.Kind != "html" || r.Typeset == nil || r.Markdown != nil || r.Image.Bounds().Size() != image.Pt(3200, 1800) {
-		t.Fatalf("kind %q typeset %v markdown %v image %v", r.Kind, r.Typeset != nil, r.Markdown != nil, r.Image.Bounds())
+	if r.Kind != "html" || r.Typeset.Source == nil || r.Markdown != nil || r.Image.Bounds().Size() != image.Pt(3200, 1800) {
+		t.Fatalf("kind %q typeset %v markdown %v image %v", r.Kind, r.Typeset.Source != nil, r.Markdown != nil, r.Image.Bounds())
 	}
-	if v := r.TypesetView; v == nil || v.Width != 1600 || v.Height != 900 || r.TypesetExtent <= 900 || !r.TypesetDone {
-		t.Fatalf("view %+v extent %d", r.TypesetView, r.TypesetExtent)
+	if v := r.Typeset.View; v == nil || v.Width != 1600 || v.Height != 900 || r.Typeset.Extent <= 900 || !r.Typeset.Done {
+		t.Fatalf("view %+v extent %d", r.Typeset.View, r.Typeset.Extent)
 	}
-	if len(r.Links) != 1 || r.Links[0].URL != "https://example.com/more" || !r.Links[0].Rect.In(r.Image.Bounds()) {
-		t.Fatalf("links %v", r.Links)
+	if len(r.Typeset.Links) != 1 || r.Typeset.Links[0].URL != "https://example.com/more" || !r.Typeset.Links[0].Rect.In(r.Image.Bounds()) {
+		t.Fatalf("links %v", r.Typeset.Links)
 	}
 	kept := l.htmlView()
 	end := ask(TypesetViewport{Height: 900, End: true}, 768)
-	if l.htmlView() != kept || end.TypesetView.Top != r.TypesetExtent-900 || len(end.Links) != 0 {
-		t.Fatalf("end: kept %v top %d of %d, links %d", l.htmlView() == kept, end.TypesetView.Top, r.TypesetExtent, len(end.Links))
+	if l.htmlView() != kept || end.Typeset.View.Top != r.Typeset.Extent-900 || len(end.Typeset.Links) != 0 {
+		t.Fatalf("end: kept %v top %d of %d, links %d", l.htmlView() == kept, end.Typeset.View.Top, r.Typeset.Extent, len(end.Typeset.Links))
 	}
-	if at := ask(TypesetViewport{Height: 300, Link: "#end"}, 768); at.TypesetView.Top <= 0 || at.TypesetView.Top >= r.TypesetExtent {
-		t.Fatalf("anchor at %d of %d", at.TypesetView.Top, r.TypesetExtent)
+	if at := ask(TypesetViewport{Height: 300, Link: "#end"}, 768); at.Typeset.View.Top <= 0 || at.Typeset.View.Top >= r.Typeset.Extent {
+		t.Fatalf("anchor at %d of %d", at.Typeset.View.Top, r.Typeset.Extent)
 	}
 	// A drag from the top of the page to the link's last letter selects the
 	// text between, and comes back placed, to be asked for again as it
 	// scrolls; one to the middle of the link stops in the word.
-	link := r.Links[0].Rect
+	link := r.Typeset.Links[0].Rect
 	middle := image.Pt((link.Min.X+link.Max.X)/4, (link.Min.Y+link.Max.Y)/4) // device pixels, at twice typeset ones
 	last := image.Pt((link.Max.X-2)/2, middle.Y)
 	drag := TypesetSelection{Anchor: TypesetPlace{Point: image.Pt(0, 0)}, Focus: TypesetPlace{Point: last}}
 	selected := func(sel TypesetSelection, measure int) Result {
 		t.Helper()
 		v := TypesetViewport{Height: 900}
-		res := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: measure, TypesetSelect: &sel, Theme: Theme{Name: "light"}, Page: 1})
+		res := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v, Width: measure, Select: &sel}, Theme: Theme{Name: "light"}, Page: 1})
 		if res.Err != nil {
 			t.Fatal(res.Err)
 		}
 		return res
 	}
 	first := selected(drag, 768)
-	if first.TypesetSelected != "See more" || first.TypesetSelection == nil || !first.TypesetSelection.Anchor.Placed || !first.TypesetSelection.Focus.Placed {
-		t.Fatalf("selected %q, %+v", first.TypesetSelected, first.TypesetSelection)
+	if first.Typeset.Selected != "See more" || first.Typeset.Selection == nil || !first.Typeset.Selection.Anchor.Placed || !first.Typeset.Selection.Focus.Placed {
+		t.Fatalf("selected %q, %+v", first.Typeset.Selected, first.Typeset.Selection)
 	}
-	if again := selected(*first.TypesetSelection, 768); again.TypesetSelected != "See more" {
-		t.Fatalf("placed selection gave %q", again.TypesetSelected)
+	if again := selected(*first.Typeset.Selection, 768); again.Typeset.Selected != "See more" {
+		t.Fatalf("placed selection gave %q", again.Typeset.Selected)
 	}
-	part := selected(TypesetSelection{Anchor: drag.Anchor, Focus: TypesetPlace{Point: middle}}, 768).TypesetSelected
+	part := selected(TypesetSelection{Anchor: drag.Anchor, Focus: TypesetPlace{Point: middle}}, 768).Typeset.Selected
 	if !strings.HasPrefix(part, "See m") || len(part) >= len("See more") {
 		t.Fatalf("to the middle of the link selected %q", part)
 	}
 	// Another width is another layout, where the old places are not.
-	narrow := selected(*first.TypesetSelection, 384)
-	if l.htmlView() == kept || narrow.TypesetView.Width != 800 || narrow.TypesetExtent <= r.TypesetExtent {
-		t.Fatalf("narrow: relaid %v width %d extent %d", l.htmlView() != kept, narrow.TypesetView.Width, narrow.TypesetExtent)
+	narrow := selected(*first.Typeset.Selection, 384)
+	if l.htmlView() == kept || narrow.Typeset.View.Width != 800 || narrow.Typeset.Extent <= r.Typeset.Extent {
+		t.Fatalf("narrow: relaid %v width %d extent %d", l.htmlView() != kept, narrow.Typeset.View.Width, narrow.Typeset.Extent)
 	}
 	if _, err := kept.painter.Paint(context.Background(), kept.result.Bounds(), 1); err == nil {
 		t.Fatal("reflow left the old painter open")
 	}
-	if narrow.TypesetSelection != nil || narrow.TypesetSelected != "" || narrow.TypesetAsked == nil {
-		t.Fatalf("stale selection: %q", narrow.TypesetSelected)
+	if narrow.Typeset.Selection != nil || narrow.Typeset.Selected != "" || narrow.Typeset.Asked == nil {
+		t.Fatalf("stale selection: %q", narrow.Typeset.Selected)
 	}
 	// A page that sets no colors takes the theme's, and a new theme or font
 	// lays it out again.
 	kept = l.htmlView()
 	v := TypesetViewport{Height: 900}
-	dark := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: 384, Theme: testTheme("dark"), Page: 1})
+	dark := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v, Width: 384}, Theme: testTheme("dark"), Page: 1})
 	if dark.Err != nil || l.htmlView() == kept || dark.Image.At(1, 1) != testTheme("dark").Palette.Background {
 		t.Fatalf("dark: %v relaid %v background %v", dark.Err, l.htmlView() != kept, dark.Image.At(1, 1))
 	}
 	kept = l.htmlView()
 	v = TypesetViewport{Height: 900}
-	if tech := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: 384, Theme: testTheme("dark"), Font: "technical", Page: 1}); tech.Err != nil || l.htmlView() == kept {
+	if tech := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v, Width: 384}, Theme: testTheme("dark"), Font: "technical", Page: 1}); tech.Err != nil || l.htmlView() == kept {
 		t.Fatalf("technical: %v relaid %v", tech.Err, l.htmlView() != kept)
 	}
 }
@@ -198,7 +198,7 @@ func TestHTMLViewTooLarge(t *testing.T) {
 	}
 	l := &Loader{}
 	defer l.Close()
-	r := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &TypesetViewport{Height: 900}, Theme: Theme{Name: "light"}, Page: 1})
+	r := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &TypesetViewport{Height: 900}}, Theme: Theme{Name: "light"}, Page: 1})
 	if r.Err != nil || r.Markdown == nil || r.Image != nil {
 		t.Fatalf("err %v markdown %v", r.Err, r.Markdown != nil)
 	}
@@ -222,9 +222,9 @@ func TestHTMLViewLong(t *testing.T) {
 	l := &Loader{}
 	defer l.Close()
 	v := TypesetViewport{Height: 900, End: true}
-	r := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, Theme: Theme{Name: "light"}, Page: 1})
-	if r.Err != nil || r.Image == nil || r.TypesetExtent <= 16384*htmlScale || r.TypesetView.Top != r.TypesetExtent-900 {
-		t.Fatalf("err %v extent %d view %+v", r.Err, r.TypesetExtent, r.TypesetView)
+	r := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v}, Theme: Theme{Name: "light"}, Page: 1})
+	if r.Err != nil || r.Image == nil || r.Typeset.Extent <= 16384*htmlScale || r.Typeset.View.Top != r.Typeset.Extent-900 {
+		t.Fatalf("err %v extent %d view %+v", r.Err, r.Typeset.Extent, r.Typeset.View)
 	}
 }
 
@@ -245,7 +245,7 @@ func TestHTMLViewCanvas(t *testing.T) {
 		}
 		l := &Loader{}
 		v := TypesetViewport{Height: 900}
-		r := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, Theme: testTheme("dark"), Page: 1})
+		r := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v}, Theme: testTheme("dark"), Page: 1})
 		l.Close()
 		if r.Err != nil {
 			t.Fatal(r.Err)
@@ -277,7 +277,7 @@ func TestHTMLViewColorScheme(t *testing.T) {
 		{"light", color.RGBA{0xff, 0xff, 0xff, 0xff}},
 	} {
 		v := TypesetViewport{Height: 900}
-		r := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, Theme: testTheme(c.theme), Page: 1})
+		r := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v}, Theme: testTheme(c.theme), Page: 1})
 		if r.Err != nil {
 			t.Fatal(r.Err)
 		}
@@ -298,26 +298,26 @@ func TestHTMLViewSections(t *testing.T) {
 	defer l.Close()
 	ask := func(v TypesetViewport, focus []image.Rectangle) Result {
 		t.Helper()
-		r := l.Load(Request{Path: path, MarkdownMode: "typeset", TypesetView: &v, TypesetWidth: 600, TypesetFocus: focus, Theme: testTheme("light"), Page: 1})
+		r := l.Load(Request{Path: path, MarkdownMode: "typeset", Typesetting: TypesetRequest{View: &v, Width: 600, Focus: focus}, Theme: testTheme("light"), Page: 1})
 		if r.Err != nil {
 			t.Fatal(r.Err)
 		}
 		return r
 	}
 	r := ask(TypesetViewport{Height: 600}, nil)
-	if len(r.TypesetItems) != 2 || !r.TypesetItemsAll || r.TypesetItems[0].URL != "#wednesday" || r.TypesetItems[1].URL != "#monday-tide" {
-		t.Fatalf("items %+v, all %v", r.TypesetItems, r.TypesetItemsAll)
+	if len(r.Typeset.Items) != 2 || !r.Typeset.ItemsAll || r.Typeset.Items[0].URL != "#wednesday" || r.Typeset.Items[1].URL != "#monday-tide" {
+		t.Fatalf("items %+v, all %v", r.Typeset.Items, r.Typeset.ItemsAll)
 	}
-	for _, it := range r.TypesetItems {
-		if it.Kind != TypesetLinkItem || len(it.Rects) == 0 || it.Rects[0].Max.Y > r.TypesetExtent {
+	for _, it := range r.Typeset.Items {
+		if it.Kind != TypesetLinkItem || len(it.Rects) == 0 || it.Rects[0].Max.Y > r.Typeset.Extent {
 			t.Fatalf("item %+v", it)
 		}
 	}
 	// Focused, a link is outlined in the theme's accent.
-	focus := r.TypesetItems[0].Rects
+	focus := r.Typeset.Items[0].Rects
 	accent := testTheme("light").Palette.Accent
 	outlined := ask(TypesetViewport{Height: 1000}, focus)
-	if len(outlined.TypesetFocus) == 0 {
+	if len(outlined.Typeset.Focus) == 0 {
 		t.Fatal("focus not answered")
 	}
 	edge := focus[0].Min.Sub(image.Pt(1, 1))
@@ -327,8 +327,8 @@ func TestHTMLViewSections(t *testing.T) {
 	// Wednesday is below the first screen; Monday's tide is on it.
 	at := ask(TypesetViewport{Height: 600, Link: "#wednesday"}, nil)
 	back := ask(TypesetViewport{Height: 600, Link: "#monday-tide"}, nil)
-	if at.TypesetView.Top <= 600 || back.TypesetView.Top >= at.TypesetView.Top {
-		t.Fatalf("wednesday at %d, monday's tide at %d", at.TypesetView.Top, back.TypesetView.Top)
+	if at.Typeset.View.Top <= 600 || back.Typeset.View.Top >= at.Typeset.View.Top {
+		t.Fatalf("wednesday at %d, monday's tide at %d", at.Typeset.View.Top, back.Typeset.View.Top)
 	}
 }
 
@@ -389,7 +389,7 @@ func TestHTMLTypesetExport(t *testing.T) {
 		t.Fatal("accepted page past end")
 	}
 	q.Page = 1
-	q.TypesetView = &TypesetViewport{Height: 300}
+	q.Typesetting.View = &TypesetViewport{Height: 300}
 	if view := l.Load(q); view.Err != nil || view.Image == nil || l.htmlView() == nil {
 		t.Fatalf("CSS view after export: %v", view.Err)
 	}
@@ -403,7 +403,7 @@ func TestHTMLZoomReflows(t *testing.T) {
 	source := `<html><body>` + strings.Repeat(`<p>`+strings.Repeat("words to wrap ", 16)+`</p>`, 40) + `</body></html>`
 	l := &Loader{Files: fstest.MapFS{"x.html": {Data: []byte(source)}}}
 	defer l.Close()
-	q := Request{Path: "x.html", Typeset: true, Theme: testTheme("light"), TypesetView: &TypesetViewport{Height: 300, Pixels: image.Pt(800, 300)}}
+	q := Request{Path: "x.html", Typeset: true, Theme: testTheme("light"), Typesetting: TypesetRequest{View: &TypesetViewport{Height: 300, Pixels: image.Pt(800, 300)}}}
 	load := func() Result {
 		t.Helper()
 		r := l.Load(q)
@@ -419,29 +419,29 @@ func TestHTMLZoomReflows(t *testing.T) {
 	old := l.htmlView()
 	// Put a known character at the viewport top, away from either page end.
 	run := old.index.Runs[len(old.index.Runs)/3]
-	q.TypesetView.Top = int(math.Round(float64(run.Bounds.Min.Y) * htmlScale))
-	y := int(float64(q.TypesetView.Top) / htmlScale)
+	q.Typesetting.View.Top = int(math.Round(float64(run.Bounds.Min.Y) * htmlScale))
+	y := int(float64(q.Typesetting.View.Top) / htmlScale)
 	anchor, ok := old.index.Hit(image.Rect(0, y, 1, y+1))
 	if !ok {
 		t.Fatal("missing reading anchor")
 	}
 	load()
-	q.TypesetView.Zoom = 5
+	q.Typesetting.View.Zoom = 5
 	large := load()
-	if l.htmlView() == old || l.htmlView().width >= old.width || large.TypesetExtent <= first.TypesetExtent {
+	if l.htmlView() == old || l.htmlView().width >= old.width || large.Typeset.Extent <= first.Typeset.Extent {
 		t.Fatal("zoom-in did not rewrap HTML")
 	}
 	if l.htmlView().index.Text != old.index.Text {
 		t.Fatal("reflow changed logical text")
 	}
 	region := l.htmlView().index.Regions(anchor.Start, anchor.End)[0]
-	if delta := large.TypesetView.Top - int(math.Round(float64(region.Min.Y)*htmlScale)); delta < -2 || delta > 2 {
+	if delta := large.Typeset.View.Top - int(math.Round(float64(region.Min.Y)*htmlScale)); delta < -2 || delta > 2 {
 		t.Fatalf("reading anchor moved by %d", delta)
 	}
-	q.TypesetView.Top = large.TypesetView.Top
-	q.TypesetView.Zoom = -5
+	q.Typesetting.View.Top = large.Typeset.View.Top
+	q.Typesetting.View.Zoom = -5
 	small := load()
-	if l.htmlView().width <= old.width || small.TypesetExtent >= first.TypesetExtent {
+	if l.htmlView().width <= old.width || small.Typeset.Extent >= first.Typeset.Extent {
 		t.Fatal("zoom-out did not rewrap HTML")
 	}
 }

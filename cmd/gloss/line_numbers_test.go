@@ -32,7 +32,7 @@ func TestLineNumbersExportCLI(t *testing.T) {
 		t.Fatal("--line-numbers did not change the export")
 	}
 	opts, _, err := parse([]string{"--line-numbers", path}, &bytes.Buffer{})
-	if err != nil || !opts.LineNumbers || !exportRequest(opts, path, 1).TypesetLineNumbers {
+	if err != nil || !opts.LineNumbers || !exportRequest(opts, path, 1).Typesetting.LineNumbers {
 		t.Fatalf("flag not carried: %v %+v", err, opts.LineNumbers)
 	}
 	// -N is its short form, as in less.
@@ -66,7 +66,7 @@ func TestChopLongLinesCLI(t *testing.T) {
 	}
 	for _, flag := range []string{"--chop-long-lines", "-S"} {
 		opts, _, err := parse([]string{flag, path}, &bytes.Buffer{})
-		if err != nil || !opts.ChopLines || !exportRequest(opts, path, 1).TypesetChop {
+		if err != nil || !opts.ChopLines || !exportRequest(opts, path, 1).Typesetting.Chop {
 			t.Fatalf("%s not carried: %v %+v", flag, err, opts.ChopLines)
 		}
 	}
