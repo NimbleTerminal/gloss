@@ -1,6 +1,10 @@
 package app
 
 import (
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -85,5 +89,38 @@ func TestStrictThumbnails(t *testing.T) {
 		if result.tile.Failed || result.tile.Image == nil {
 			t.Fatalf("%s: %+v", path, result.tile)
 		}
+	}
+}
+
+// A thumbnail is kept at thumbnail size, not at the picture's own: the grid
+// holds one for every file in the list.
+func TestThumbnailIsKeptSmall(t *testing.T) {
+	big := image.NewNRGBA(image.Rect(0, 0, 1200, 800))
+	path := filepath.Join(t.TempDir(), "big.png")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, big); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	m := viewing(t, Options{Files: []string{path, samples + "shapes.svg"}}, "png")
+	send(m, tea.WindowSizeMsg{Width: 100, Height: 30}, press("m"), press("t"))
+	if m.grid == nil {
+		t.Fatal("no grid")
+	}
+	m.grid.loading = ""
+	m.Update(m.loadThumb(path)())
+	tile := m.grid.tiles[path]
+	if tile.Image == nil {
+		t.Fatalf("no thumbnail: %+v", tile)
+	}
+	if b := tile.Image.Bounds(); b.Dx() != thumbEdge || b.Dy() != thumbEdge*800/1200 {
+		t.Fatalf("thumbnail kept at %dx%d, want %dx%d", b.Dx(), b.Dy(), thumbEdge, thumbEdge*800/1200)
+	}
+	// Its clear pixels stay clear: the grid's own ground shows through.
+	if _, _, _, a := tile.Image.At(10, 10).RGBA(); a != 0 {
+		t.Fatalf("alpha = %#x, want a transparent thumbnail", a)
 	}
 }

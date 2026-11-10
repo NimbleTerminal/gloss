@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
+	xdraw "golang.org/x/image/draw"
 	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/i18n"
 )
@@ -139,7 +140,7 @@ func (m *Model) loadThumb(path string) tea.Cmd {
 		case r.Err != nil:
 			tile.Failed = true
 		case r.Image != nil:
-			tile.Image = r.Image
+			tile.Image = thumbnail(r.Image)
 		case r.Mesh != nil:
 			if img, err := document.ExportImage(document.Result{Kind: r.Kind, Mesh: r.Mesh, CPU: true}, thumbEdge); err == nil {
 				tile.Image = img
@@ -147,6 +148,24 @@ func (m *Model) loadThumb(path string) tea.Cmd {
 		}
 		return thumbResult{generation: generation, path: path, tile: tile}
 	}
+}
+
+// thumbnail is the picture no larger than a tile needs, so the grid holds
+// that much of each file and not the whole of it. Clear pixels stay clear.
+func thumbnail(img image.Image) image.Image {
+	b := img.Bounds()
+	if b.Dx() <= thumbEdge && b.Dy() <= thumbEdge {
+		return img
+	}
+	w, h := thumbEdge, thumbEdge
+	if b.Dx() >= b.Dy() {
+		h = max(1, thumbEdge*b.Dy()/b.Dx())
+	} else {
+		w = max(1, thumbEdge*b.Dx()/b.Dy())
+	}
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	xdraw.ApproxBiLinear.Scale(out, out.Bounds(), img, b, xdraw.Src, nil)
+	return out
 }
 
 // kindWord is what a tile says for a file that has no picture. Mosaic
