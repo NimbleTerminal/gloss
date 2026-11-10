@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -8,16 +9,18 @@ import (
 	"nimbleterminal.dev/gloss/internal/i18n"
 )
 
-// A viewer is a document that a sibling library's model draws and steers: a
-// mesh on nt3d's widget, a video on ntvideo's player, a map on ntmaps'
-// model. The pager asks the one on show for what differs between them, so
-// its body, status line, key hints, keys, resizing, quitting and clearing
-// each ask once, in one order, rather than testing for each kind.
+// A viewer is a document with a view of its own filling the body: a mesh on
+// nt3d's widget, a video on ntvideo's player, a map on ntmaps' model, a sheet
+// on its grid, or Markdown and other text on its scrolling page. The pager
+// asks the one on show for what differs between them, so its body, status
+// line, key hints, keys, mouse, resizing, quitting and clearing each ask
+// once, in one order, rather than testing for each kind.
 //
 // What only one kind has stays the model's own: a mesh's parts and paint, a
-// video's subtitles and export frame, a map's place lookup. Pictures,
-// Markdown, typeset pages and sheets are not viewers; the pager draws those
-// itself.
+// video's subtitles and export frame, a map's place lookup, a sheet's column
+// picker, the text's search and line numbers. Pictures and typeset pages are
+// not viewers; the pager draws those itself, as one picture. A typeset
+// document shown as its text is: that view is the text's.
 type viewer interface {
 	// view is the body, the mouse reporting it needs, and whether it already
 	// fills its rectangle exactly.
@@ -38,8 +41,8 @@ type viewer interface {
 	close()          // Release it with the pager, the terminal gone.
 }
 
-// viewer is the viewer on show, or nil: a picture, a page, text or a sheet.
-// At most one is ever set.
+// viewer is the viewer on show, or nil: a picture or a typeset page. At most
+// one is ever set.
 func (m *Model) viewer() viewer {
 	switch {
 	case m.video != nil:
@@ -48,6 +51,10 @@ func (m *Model) viewer() viewer {
 		return mapViewer{m}
 	case m.widget != nil:
 		return meshViewer{m}
+	case m.sheet != nil:
+		return sheetViewer{m}
+	case m.markdown != nil:
+		return textViewer{m}
 	}
 	return nil
 }
@@ -218,3 +225,198 @@ func (v mapViewer) setAside()                  {}
 func (v mapViewer) keep() tea.Cmd              { return v.m.mapView.Keep() }
 func (v mapViewer) clear() tea.Cmd             { return v.m.clearMap() }
 func (v mapViewer) close()                     { v.m.mapView.Close() }
+
+type sheetViewer struct{ m *Model }
+
+func (v sheetViewer) view(w, h int) (string, tea.MouseMode, bool) {
+	return v.m.sheet.view(w, h), tea.MouseModeCellMotion, false
+}
+
+func (v sheetViewer) detail() string {
+	m := v.m
+	w, h := max(1, m.width), m.bodyHeight() // As View measures the body.
+	switch m.kind {
+	case "xlsx":
+		return "xlsx · " + i18n.Tf("app.status.sheet", "sheet %d/%d", m.page, m.pages) + " · " + safe(m.sheet.sheet.Name) + " · " + m.sheet.status(w, h)
+	case "grist":
+		return "grist · " + i18n.Tf("app.status.table", "table %d/%d", m.page, m.pages) + " · " + safe(m.sheet.sheet.Name) + " · " + m.sheet.status(w, h)
+	}
+	return fmt.Sprintf("%s · %s", m.kind, m.sheet.status(w, h))
+}
+
+func (v sheetViewer) hints() keyRow {
+	m := v.m
+	turn := i18n.T("app.keys.sheets", "n/p sheets")
+	switch {
+	case m.kind == "grist":
+		turn = i18n.T("app.keys.tables", "n/p tables")
+	case !m.booked():
+		turn = i18n.T("app.keys.nextFiles", "n/p files")
+	}
+	keys := keyRow{quitKey(), menuKey(), i18n.T("app.keys.move", "↑/↓ ←/→ move"), i18n.T("app.keys.page", "Space/b page"), turn, i18n.T("app.keys.columns", "c columns"), infoKey()}
+	if m.sheet.rows() > 0 { // An empty sheet has no cell to act on.
+		keys = append(keys, actionsKey())
+	}
+	if m.sheet.url() != "" && m.opts.Fetch != nil {
+		keys = keys.instead(i18n.T("app.keys.openAddress", "Enter open address"))
+	}
+	if m.sheet.url() != "" {
+		keys = keys.instead(i18n.T("app.keys.qrAddress", "u QR of address"))
+	}
+	return keys
+}
+
+func (v sheetViewer) key(k string) (tea.Cmd, bool) {
+	m := v.m
+	if k == "u" && m.sheet.url() != "" {
+		return m.openQR(m.sheet.url()), true
+	}
+	if k == "c" {
+		m.sheet.picker = &columnPicker{at: m.sheet.column()}
+		m.layer = layerColumns
+		return nil, true
+	}
+	if m.sheet.key(k, m.width, m.bodyHeight()-1) {
+		return nil, true
+	}
+	if k == "enter" && m.sheet.url() != "" {
+		return m.open(m.sheet.url()), true
+	}
+	return nil, false
+}
+
+func (v sheetViewer) passesKeys() bool { return false }
+
+// update takes the mouse: a click picks a cell, and a second click on it
+// does what Enter does; the wheel scrolls.
+func (v sheetViewer) update(msg tea.Msg) tea.Cmd {
+	m := v.m
+	if m.help || m.screen != screenDocument {
+		return nil
+	}
+	switch msg := msg.(type) {
+	case tea.MouseClickMsg:
+		if m.layer != layerNone || msg.Button != tea.MouseLeft {
+			return nil
+		}
+		if again, ok := m.sheet.click(msg.X, msg.Y, m.width, m.bodyHeight()); ok && again && m.sheet.url() != "" {
+			return m.open(m.sheet.url())
+		}
+	case tea.MouseWheelMsg:
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			m.sheet.scroll(-3, m.width, m.bodyHeight()-1)
+		case tea.MouseWheelDown:
+			m.sheet.scroll(3, m.width, m.bodyHeight()-1)
+		}
+	}
+	return nil
+}
+
+func (v sheetViewer) resize() tea.Cmd { return nil }
+func (v sheetViewer) setAside()       {}
+func (v sheetViewer) keep() tea.Cmd   { return nil }
+
+func (v sheetViewer) clear() tea.Cmd {
+	v.m.sheet = nil
+	return nil
+}
+
+func (v sheetViewer) close() {}
+
+// textViewer is Markdown, and what is shown as it: text, source, JSON, a
+// notebook, Word, and a typeset document's text view.
+type textViewer struct{ m *Model }
+
+func (v textViewer) view(int, int) (string, tea.MouseMode, bool) {
+	return v.m.markdown.view(), tea.MouseModeCellMotion, false
+}
+
+func (v textViewer) detail() string {
+	m := v.m
+	mode := i18n.T("app.status.rendered", "rendered")
+	if m.markdown.raw {
+		mode = i18n.T("app.status.source", "source")
+	}
+	format := map[string]string{"docx": "Word", "json": "JSON", "html": "HTML"}[m.kind]
+	switch m.kind {
+	case "ipynb":
+		format = i18n.T("app.status.notebook", "notebook")
+	case "text":
+		format = i18n.T("app.status.text", "text")
+	}
+	if format == "" {
+		format = "Markdown"
+	}
+	if m.kind == "text" {
+		// Source says its language, as the highlighter names it.
+		for _, f := range m.fields {
+			if f.Label == "Language" && f.Value != "" {
+				format = f.Value
+			}
+		}
+	}
+	return fmt.Sprintf("%s · %s · %s", format, mode, m.markdown.lineDetail())
+}
+
+func (v textViewer) hints() keyRow {
+	m := v.m
+	if m.typeset != nil {
+		// The text of a typeset document: s goes back to its page.
+		view := i18n.T("app.keys.typesetView", "s typeset view")
+		if m.kind == "html" {
+			view = i18n.T("app.keys.pageView", "s page view")
+		}
+		return keyRow{quitKey(), menuKey(), i18n.T("app.keys.scroll", "↑/↓ scroll"), i18n.T("app.keys.spaceScroll", "Space/b scroll"), view, i18n.T("app.keys.text", "t text")}
+	}
+	keys := keyRow{quitKey(), menuKey(), i18n.T("app.keys.scroll", "↑/↓ scroll"), i18n.T("app.keys.page", "Space/b page"), i18n.T("app.keys.source", "s source"), i18n.T("app.keys.graphics", "g graphics")}
+	if m.canTypeset() {
+		if m.kind == "html" {
+			keys = append(keys, i18n.T("app.keys.pageLayout", "t page"))
+		} else {
+			keys = append(keys, i18n.T("app.keys.typeset", "t typeset"))
+		}
+	}
+	if m.markdown.numbered() {
+		keys = append(keys, i18n.T("app.keys.line", ": line"), i18n.T("app.keys.numbers", "# numbers"))
+	}
+	return append(keys, chopKey(m.markdown.chop), selectHint())
+}
+
+func (v textViewer) key(k string) (tea.Cmd, bool) {
+	m := v.m
+	if m.markdown.key(k) {
+		return nil, true
+	}
+	if k == "s" {
+		m.markdown.raw = !m.markdown.raw
+		m.markdown.offset, m.markdown.focus = 0, nil
+		return m.layoutMarkdown(), true
+	}
+	return nil, false
+}
+
+func (v textViewer) passesKeys() bool { return false }
+
+// update takes the wheel. The view's pictures are passed every message with
+// the others (graphicsTick), whatever the screen is doing.
+func (v textViewer) update(msg tea.Msg) tea.Cmd {
+	m := v.m
+	if wheel, ok := msg.(tea.MouseWheelMsg); ok && !m.help && m.screen == screenDocument {
+		switch wheel.Button {
+		case tea.MouseWheelUp:
+			m.markdown.scroll(-3)
+		case tea.MouseWheelDown:
+			m.markdown.scroll(3)
+		}
+	}
+	return nil
+}
+
+// resize does nothing here: the window's change lays the text out before
+// anything else follows it (layoutMarkdown).
+func (v textViewer) resize() tea.Cmd { return nil }
+func (v textViewer) setAside()       { v.m.savedMarkdown = v.m.markdown }
+func (v textViewer) keep() tea.Cmd   { return v.m.markdown.keep(v.m.keepOnMainScreen) }
+func (v textViewer) clear() tea.Cmd  { return v.m.clearMarkdown() }
+func (v textViewer) close()          { v.m.markdown.close() }

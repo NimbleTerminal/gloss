@@ -99,13 +99,16 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   `Image`; the strict-mode test walks both levels. How an export looks at a
   mesh is `document.Pose`, an argument of `ExportPosed`, not a field of the
   result.
-  A mesh, a video and a map are each a `viewer` (`viewer.go`): the document
-  a sibling library's model draws. `Model.viewer()` is the one on show, and
-  the body, status line, key hints, keys, resize, the menu, quit and clearing
-  ask it rather than testing `widget`, `video` and `mapView` in turn; add a
-  kind that wraps such a model as another viewer. What only one kind has
-  (parts and paint, subtitles, place lookup) stays on the model, and
-  pictures, Markdown, typeset pages and sheets are not viewers.
+  A mesh, a video, a map, a sheet and a page of text are each a `viewer`
+  (`viewer.go`): a document with a view of its own filling the body.
+  `Model.viewer()` is the one on show, and the body, status line, key hints,
+  keys, mouse, resize, the menu, quit and clearing ask it rather than testing
+  `widget`, `video`, `mapView`, `sheet` and `markdown` in turn; add a kind
+  with its own view as another viewer. What only one kind has (parts and
+  paint, subtitles, place lookup, the column picker, search and line
+  numbers) stays on the model. Pictures and typeset pages are not viewers:
+  the pager draws them as one picture; a typeset document shown as its text
+  is the text viewer's.
 - The file chooser is `nimbleterminal.dev/ntfilepicker` (layouts: list,
   columns, places; ranked filter, tab completion, breadcrumbs, mouse), with
   its script harness and golden screens in that repo. `internal/app/opener.go`

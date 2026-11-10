@@ -341,9 +341,6 @@ func (m *Model) Close() error {
 	if m.qr != nil {
 		m.qr.model.Close()
 	}
-	if m.markdown != nil {
-		m.markdown.close()
-	}
 	if m.preview != nil {
 		_ = m.preview.Close()
 	}
@@ -389,15 +386,11 @@ func (m *Model) quit() tea.Cmd {
 	if m.browsing() {
 		m.showDocument()
 	}
-	var markdownCleanup tea.Cmd
-	if m.markdown != nil {
-		markdownCleanup = m.markdown.keep(m.keepOnMainScreen)
-	}
 	var keepViewer tea.Cmd
 	if v := m.viewer(); v != nil {
 		keepViewer = v.keep()
 	}
-	return tea.Sequence(tea.Batch(qrCleanup, markdownCleanup, m.keepAnimationPicture(), keepViewer), settleMouse, tea.Quit)
+	return tea.Sequence(tea.Batch(qrCleanup, m.keepAnimationPicture(), keepViewer), settleMouse, tea.Quit)
 }
 
 // request is what the loader is asked for the current file and page.
@@ -852,15 +845,6 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		return m.thumbnailMade(v)
 	case document.Result:
 		return m.loaded(v)
-	case tea.MouseClickMsg:
-		// A click picks a cell; a second click on it does what Enter does.
-		if m.sheet != nil && !m.help && m.screen == screenDocument && m.layer == layerNone && v.Button == tea.MouseLeft {
-			again, ok := m.sheet.click(v.X, v.Y, m.width, m.bodyHeight())
-			if ok && again && m.sheet.url() != "" {
-				return m.open(m.sheet.url())
-			}
-			return nil
-		}
 	case tea.MouseWheelMsg:
 		if m.showingTypesetPage() && !m.help && m.screen == screenDocument {
 			// Scrolling gives up a Tab still waiting for more of the page,
@@ -876,14 +860,6 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			}
 			return nil
 		}
-		if m.markdown != nil && !m.help && m.screen == screenDocument {
-			if v.Button == tea.MouseWheelUp {
-				m.markdown.scroll(-3)
-			} else if v.Button == tea.MouseWheelDown {
-				m.markdown.scroll(3)
-			}
-			return nil
-		}
 		if m.pictureMouse() {
 			// What the terminal sent for the wheel before the picture took
 			// the mouse.
@@ -894,14 +870,6 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			case tea.MouseWheelDown:
 				cmd, _ := m.key(tea.KeyPressMsg{Code: tea.KeyDown})
 				return cmd
-			}
-			return nil
-		}
-		if m.sheet != nil && !m.help && m.screen == screenDocument {
-			if v.Button == tea.MouseWheelUp {
-				m.sheet.scroll(-3, m.width, m.bodyHeight()-1)
-			} else if v.Button == tea.MouseWheelDown {
-				m.sheet.scroll(3, m.width, m.bodyHeight()-1)
 			}
 			return nil
 		}

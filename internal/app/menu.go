@@ -90,7 +90,6 @@ func (m *Model) disposePreview() tea.Cmd {
 func (m *Model) openMenu(selection int) tea.Cmd {
 	m.selection, m.suspended = selection, true
 	m.keepLayer()
-	m.savedMarkdown = m.markdown
 	if v := m.viewer(); v != nil {
 		v.setAside()
 	}

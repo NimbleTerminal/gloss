@@ -100,10 +100,6 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 	case m.viewer() != nil:
 		body, mouse, exact = m.viewer().view(w, h)
 		plain = false
-	case m.markdown != nil:
-		body, mouse, plain = m.markdown.view(), tea.MouseModeCellMotion, false
-	case m.sheet != nil:
-		body, mouse, plain = m.sheet.view(w, h), tea.MouseModeCellMotion, false
 	default:
 		body, plain = m.pictureView(), false
 		exact = !m.quitting && m.pictureExact(w, h)
@@ -384,38 +380,6 @@ func (m *Model) detail(w, h int) string {
 		if s := m.typesetShown; s != nil && s.Lines > 0 {
 			detail += " · " + i18n.Tf("app.status.line", "line %d/%d", s.Line, s.Lines)
 		}
-	case m.markdown != nil:
-		mode := i18n.T("app.status.rendered", "rendered")
-		if m.markdown.raw {
-			mode = i18n.T("app.status.source", "source")
-		}
-		format := map[string]string{"docx": "Word", "json": "JSON", "html": "HTML"}[m.kind]
-		switch m.kind {
-		case "ipynb":
-			format = i18n.T("app.status.notebook", "notebook")
-		case "text":
-			format = i18n.T("app.status.text", "text")
-		}
-		if format == "" {
-			format = "Markdown"
-		}
-		if m.kind == "text" {
-			// Source says its language, as the highlighter names it.
-			for _, f := range m.fields {
-				if f.Label == "Language" && f.Value != "" {
-					format = f.Value
-				}
-			}
-		}
-		detail = fmt.Sprintf("%s · %s · %s", format, mode, m.markdown.lineDetail())
-	case m.sheet != nil:
-		detail = fmt.Sprintf("%s · %s", m.kind, m.sheet.status(w, h))
-		switch m.kind {
-		case "xlsx":
-			detail = "xlsx · " + i18n.Tf("app.status.sheet", "sheet %d/%d", m.page, m.pages) + " · " + safe(m.sheet.sheet.Name) + " · " + m.sheet.status(w, h)
-		case "grist":
-			detail = "grist · " + i18n.Tf("app.status.table", "table %d/%d", m.page, m.pages) + " · " + safe(m.sheet.sheet.Name) + " · " + m.sheet.status(w, h)
-		}
 	case m.kind == "3mf":
 		// Too large to draw, or a preview: the picture the file carries.
 		detail = "3MF · " + i18n.T("app.status.thumbnail", "thumbnail") + fmt.Sprintf(" · %dx", 1<<max(0, m.zoom))
@@ -513,45 +477,8 @@ func (m *Model) hints() string {
 		if m.typesetSelected != "" {
 			keys = keyRow{i18n.T("app.keys.copy", "y copy selection"), i18n.T("app.keys.clear", "Esc clear"), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), zoomKey(), exportKey(), quitKey()}
 		}
-	case m.typeset != nil:
-		view := i18n.T("app.keys.typesetView", "s typeset view")
-		if m.kind == "html" {
-			view = i18n.T("app.keys.pageView", "s page view")
-		}
-		keys = keyRow{quitKey(), menuKey(), i18n.T("app.keys.scroll", "↑/↓ scroll"), i18n.T("app.keys.spaceScroll", "Space/b scroll"), view, i18n.T("app.keys.text", "t text")}
 	case m.animation != nil:
 		keys = keyRow{i18n.T("app.keys.pause", "Space pause/play"), i18n.T("app.keys.speed", "</> speed"), i18n.T("app.keys.normalSpeed", "Backspace 1×"), zoomKey(), i18n.T("app.keys.exportFrame", "e export frame"), helpKey(), quitKey()}
-	case m.markdown != nil:
-		keys = keyRow{quitKey(), menuKey(), i18n.T("app.keys.scroll", "↑/↓ scroll"), i18n.T("app.keys.page", "Space/b page"), i18n.T("app.keys.source", "s source"), i18n.T("app.keys.graphics", "g graphics")}
-		if m.canTypeset() {
-			if m.kind == "html" {
-				keys = append(keys, i18n.T("app.keys.pageLayout", "t page"))
-			} else {
-				keys = append(keys, i18n.T("app.keys.typeset", "t typeset"))
-			}
-		}
-		if m.markdown.numbered() {
-			keys = append(keys, i18n.T("app.keys.line", ": line"), i18n.T("app.keys.numbers", "# numbers"))
-		}
-		keys = append(keys, chopKey(m.markdown.chop), selectHint())
-	case m.sheet != nil:
-		turn := i18n.T("app.keys.sheets", "n/p sheets")
-		switch {
-		case m.kind == "grist":
-			turn = i18n.T("app.keys.tables", "n/p tables")
-		case !m.booked():
-			turn = i18n.T("app.keys.nextFiles", "n/p files")
-		}
-		keys = keyRow{quitKey(), menuKey(), i18n.T("app.keys.move", "↑/↓ ←/→ move"), i18n.T("app.keys.page", "Space/b page"), turn, i18n.T("app.keys.columns", "c columns"), infoKey()}
-		if m.sheet.rows() > 0 { // An empty sheet has no cell to act on.
-			keys = append(keys, actionsKey())
-		}
-		if m.sheet.url() != "" && m.opts.Fetch != nil {
-			keys = keys.instead(i18n.T("app.keys.openAddress", "Enter open address"))
-		}
-		if m.sheet.url() != "" {
-			keys = keys.instead(i18n.T("app.keys.qrAddress", "u QR of address"))
-		}
 	case m.viewer() != nil:
 		keys = m.viewer().hints()
 	}

@@ -87,3 +87,83 @@ func TestViewerKeysUnderALayer(t *testing.T) {
 		t.Error("f did not frame the map again")
 	}
 }
+
+// A sheet and a page of text are viewers too: the pager asks them for the
+// body, the status line, the hints, the keys and the wheel as it asks a
+// mesh, and has no branch of its own for either.
+func TestSheetsAndTextAreViewers(t *testing.T) {
+	sheet := tabulated(t, table(200, 4), 1, 1)
+	text := textViewing(t)
+	for _, c := range []struct {
+		name   string
+		m      *Model
+		detail string
+		hint   string
+	}{
+		{"sheet", sheet, "xlsx · sheet 1/1", "c columns"},
+		{"text", text, "Markdown · rendered", "s source"},
+	} {
+		v := c.m.viewer()
+		if v == nil {
+			t.Fatalf("%s: no viewer", c.name)
+		}
+		if got := v.detail(); !strings.HasPrefix(got, c.detail) {
+			t.Errorf("%s: detail %q", c.name, got)
+		}
+		if got := strings.Join(v.hints(), "|"); !strings.Contains(got, c.hint) {
+			t.Errorf("%s: hints %q", c.name, got)
+		}
+		if v.passesKeys() {
+			t.Errorf("%s: passes on keys it has no model to give them to", c.name)
+		}
+		if screen := c.m.View().Content; !strings.Contains(screen, c.detail) || !strings.Contains(screen, c.hint) {
+			t.Errorf("%s: the screen does not show %q and %q", c.name, c.detail, c.hint)
+		}
+		body := func() string { b, _, _ := c.m.viewer().view(100, c.m.bodyHeight()); return b }
+		before := body()
+		c.m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown, X: 2, Y: 2})
+		scrolled := body()
+		if scrolled == before {
+			t.Errorf("%s: the wheel did not scroll it", c.name)
+		}
+		// Behind the help page the wheel is not the document's.
+		c.m.help = true
+		c.m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown, X: 2, Y: 2})
+		c.m.help = false
+		if body() != scrolled {
+			t.Errorf("%s: scrolled behind the help page", c.name)
+		}
+		c.m.clearGraphics()
+		if c.m.viewer() != nil || c.m.sheet != nil || c.m.markdown != nil {
+			t.Errorf("%s: cleared, and still on show", c.name)
+		}
+	}
+}
+
+// textViewing is a pager on a Markdown file longer than its screen.
+func textViewing(t *testing.T) *Model {
+	t.Helper()
+	m := viewing(t, Options{Files: []string{samples + "markdown-extensions.md"}}, "markdown")
+	r := (&document.Loader{}).Load(document.Request{Path: samples + "markdown-extensions.md", Generation: m.generation})
+	if r.Err != nil {
+		t.Fatal(r.Err)
+	}
+	_, cmd := m.Update(r)
+	drainAnimation(t, m, cmd)
+	if m.markdown == nil {
+		t.Fatal("no text view")
+	}
+	return m
+}
+
+// The menu sets the text aside through its viewer, to come back to the same
+// place.
+func TestTextIsSetAsideForTheMenu(t *testing.T) {
+	m := textViewing(t)
+	m.markdown.offset = 3
+	shown := m.markdown
+	m.openMenu(0)
+	if m.savedMarkdown != shown || m.savedMarkdown.offset != 3 {
+		t.Fatalf("set aside %v, want the view at row 3", m.savedMarkdown)
+	}
+}

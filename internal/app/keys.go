@@ -230,22 +230,6 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 			return m.showParts(nil, false), true
 		}
 	}
-	if m.sheet != nil {
-		if k == "u" && m.sheet.url() != "" {
-			return m.openQR(m.sheet.url()), true
-		}
-		if k == "c" {
-			m.sheet.picker = &columnPicker{at: m.sheet.column()}
-			m.layer = layerColumns
-			return nil, true
-		}
-		if m.sheet.key(k, m.width, m.bodyHeight()-1) {
-			return nil, true
-		}
-		if k == "enter" && m.sheet.url() != "" {
-			return m.open(m.sheet.url()), true
-		}
-	}
 	if k == "t" && m.canTypeset() {
 		if m.loading {
 			return nil, true
@@ -269,16 +253,6 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	}
 	if cmd, ok := m.lineKey(k); ok {
 		return cmd, true
-	}
-	if m.markdown != nil {
-		if m.markdown.key(k) {
-			return nil, true
-		}
-		if k == "s" {
-			m.markdown.raw = !m.markdown.raw
-			m.markdown.offset, m.markdown.focus = 0, nil
-			return m.layoutMarkdown(), true
-		}
 	}
 	v := m.viewer()
 	if v != nil {
@@ -339,8 +313,8 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	case "r":
 		return m.load(true), true
 	case "0", "f":
-		if m.markdown != nil || m.sheet != nil || m.video != nil || m.typeset != nil {
-			return nil, true
+		if v != nil || m.typeset != nil {
+			return nil, true // A fit is a picture's; a mesh and a map took theirs above.
 		}
 		m.zoom, m.panX, m.panY = 0, 0, 0
 		return m.refreshImage(), true
@@ -348,7 +322,7 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	if v != nil && v.passesKeys() {
 		return nil, false // Orbit, pan, zoom and the rest are its model's.
 	}
-	if m.markdown != nil || m.sheet != nil || m.video != nil || m.typeset != nil {
+	if v != nil || m.typeset != nil {
 		return nil, true
 	}
 	return m.pictureKey(k), true
