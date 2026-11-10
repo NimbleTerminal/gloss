@@ -627,7 +627,9 @@ what gloss does not do. gloss has one default command, `view` (what `gloss FILE`
 runs), and two small ones, `skill` and `help`; `view`'s options are grouped into
 *domains* (opening and viewing, documents, meshes, exporting, text and details,
 handing files over, agents), and `cmd/gloss/domains.go` is where an option is
-given its domain. A test fails for an option that has none.
+given its domain. A test fails for an option that has none. `cmd/gloss/modes.go`
+is where an option says which modes take it (`takes`); given to another mode
+it is an error, and a test fails for an option with no line there.
 
 ```sh
 task docs                       # the gloss(1) man page, shell completions, the command reference, two guide pages

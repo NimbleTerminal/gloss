@@ -29,6 +29,9 @@ func writeDocs(f *pflag.FlagSet, req docsRequest, out *bytes.Buffer) error {
 	if err := checkDomains(f); err != nil {
 		return err
 	}
+	if err := checkTakes(f); err != nil {
+		return err
+	}
 	if req.ManDir != "" {
 		if err := os.MkdirAll(req.ManDir, 0o755); err != nil {
 			return err

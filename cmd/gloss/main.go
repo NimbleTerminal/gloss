@@ -375,22 +375,12 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 		return opts, false, fmt.Errorf("--print-width and --print-height require --print")
 	}
 	if opts.Print {
-		if opts.Output != "" || opts.OutputDir != "" || opts.Text || opts.Info || opts.Grep != nil || opts.JSON || opts.Apps || opts.Serve || opts.Pick || opts.Menu || opts.Preview || opts.KeepScreen || opts.VideoSandbox || opts.FetchAllowed || opts.Prompt != "" || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.NoOpen || opts.Timeout != 0 {
-			return opts, false, fmt.Errorf("--print cannot be combined with another output mode or interactive viewer options")
-		}
 		if opts.Render == "kitty" {
 			return opts, false, fmt.Errorf("--print uses glyphs; --render kitty requires the interactive viewer")
 		}
 	}
-	switch {
-	case opts.Grep != nil && (opts.Output != "" || opts.OutputDir != "" || opts.Info || opts.Serve || opts.Pick || opts.Menu || opts.Preview || opts.KeepScreen || opts.VideoSandbox || opts.FetchAllowed):
-		return opts, false, fmt.Errorf("--grep prints the matches and exits; it cannot be combined with an export, --info, or the viewer's options")
-	case opts.JSON && !opts.Apps && opts.Grep == nil && !opts.Info && !opts.Text && opts.Output == "" && opts.OutputDir == "" && opts.Resume == "" && !opts.PickWeb && opts.Remote == "" && !opts.Remotes:
+	if opts.JSON && !opts.Apps && opts.Grep == nil && !opts.Info && !opts.Text && opts.Output == "" && opts.OutputDir == "" && opts.Resume == "" && !opts.PickWeb && opts.Remote == "" && !opts.Remotes {
 		return opts, false, fmt.Errorf("--json goes with --info, --text, --grep, an export, --pick-web, --resume, --remote, or --remotes")
-	case opts.Info && (opts.Output != "" || opts.OutputDir != "" || opts.Text || opts.Serve || opts.Pick || opts.Menu || opts.Preview || opts.KeepScreen || opts.VideoSandbox):
-		return opts, false, fmt.Errorf("--info prints and exits; it cannot be combined with the viewer's or export's options")
-	case opts.Text && (opts.Serve || opts.Pick || opts.Menu || opts.Preview || opts.KeepScreen || opts.VideoSandbox || opts.FetchAllowed):
-		return opts, false, fmt.Errorf("--text prints and exits; it cannot be combined with the viewer's options")
 	}
 	if opts.VisionProfile != "" {
 		if opts.MaxEdge, opts.EdgeReason, err = document.ResolveEdge(opts.MaxEdge, f.Changed("max-edge"), opts.VisionProfile); err != nil {
@@ -409,29 +399,11 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 	if opts.Output != "" && len(opts.Files) > 1 {
 		return opts, false, fmt.Errorf("--output accepts one input; use --output-dir for multiple inputs")
 	}
-	if (opts.Output != "" || opts.OutputDir != "") && (opts.Menu || opts.Preview) {
-		return opts, false, fmt.Errorf("export cannot be combined with --menu or --preview")
-	}
-	if (opts.Output != "" || opts.OutputDir != "") && opts.KeepScreen {
-		return opts, false, fmt.Errorf("export draws nothing; it cannot be combined with --no-alt-screen")
-	}
-	if (opts.Output != "" || opts.OutputDir != "") && opts.VideoSandbox {
-		return opts, false, fmt.Errorf("export draws nothing; it cannot be combined with --video-sandbox")
-	}
-	if (opts.Output != "" || opts.OutputDir != "") && (opts.Serve || opts.Pick || opts.FetchAllowed) {
-		return opts, false, fmt.Errorf("export cannot be combined with --serve, --pick, or --fetch")
-	}
 	if opts.FetchAllowed && fetchDisabled() {
 		return opts, false, fmt.Errorf("--fetch is disabled by %s", noFetchVariable)
 	}
 	if opts.UserAgent, err = userAgent(opts.UserAgent); err != nil {
 		return opts, false, err
-	}
-	if opts.Serve && opts.KeepScreen {
-		return opts, false, fmt.Errorf("--serve draws on a page; it cannot be combined with --no-alt-screen")
-	}
-	if opts.Serve && opts.VideoSandbox {
-		return opts, false, fmt.Errorf("--serve draws on a page; it cannot be combined with --video-sandbox")
 	}
 	if opts.NoOpen && !opts.Serve {
 		return opts, false, fmt.Errorf("--no-open requires --serve")
@@ -439,28 +411,15 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 	if opts.Timeout < 0 || (opts.Timeout > 0 && !opts.Serve && !opts.Pick && opts.Resume == "") {
 		return opts, false, fmt.Errorf("--timeout must be positive, and requires --serve, --pick, or --resume")
 	}
-	// What a mode that stands alone is not given either, beyond what its own
-	// line names.
-	other := opts.Grep != nil || opts.QR != "" || opts.Menu || opts.Preview || opts.FetchAllowed || opts.Print
 	switch {
-	case opts.Resume != "" && (other || len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.VideoSandbox || len(opts.Globs) > 0):
-		return opts, false, fmt.Errorf("--resume only asks what a pick came to: it takes no files and no other mode (--json, --timeout excepted)")
-	case opts.Status != "" && (other || len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.JSON || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.Resume != "" || opts.Timeout > 0 || opts.Prompt != "" || opts.VideoSandbox || len(opts.Globs) > 0):
-		return opts, false, fmt.Errorf("--status only asks how a pick stands: it takes no files, no timeout, and no other mode")
-	case opts.Cancel != "" && (other || len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.JSON || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.Resume != "" || opts.Status != "" || opts.Timeout > 0 || opts.Prompt != "" || opts.VideoSandbox || len(opts.Globs) > 0):
-		return opts, false, fmt.Errorf("--cancel only ends a session: it takes no files, no timeout, and no other mode")
 	case opts.Detached != "" && (!opts.Serve || !session.ValidToken(opts.Detached)):
 		return opts, false, fmt.Errorf("--detached is for gloss's own use")
 	}
 	switch {
-	case opts.Remotes && (len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.PickWeb || opts.Info || opts.Text || opts.Grep != nil || opts.Output != "" || opts.OutputDir != "" || opts.Print || opts.Apps || opts.QR != "" || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.Detached != "" || opts.Socket != "" || opts.Remote != "" || opts.Reload || opts.Quit || len(opts.Globs) > 0 || opts.Menu || opts.Preview || opts.FetchAllowed || opts.Prompt != "" || opts.Timeout != 0):
-		return opts, false, fmt.Errorf("--remotes only lists viewers: it takes no files and no other mode (--json excepted)")
 	case f.Changed("remote") && opts.Remote == "":
 		return opts, false, fmt.Errorf("--remote needs the name of the viewer's socket")
 	case f.Changed("socket") && opts.Socket == "":
 		return opts, false, fmt.Errorf("--socket needs a name for the socket")
-	case opts.Remote != "" && (opts.Serve || opts.Pick || opts.PickWeb || opts.Info || opts.Text || opts.Grep != nil || opts.Output != "" || opts.OutputDir != "" || opts.Print || opts.Apps || opts.QR != "" || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.Detached != "" || opts.Socket != "" || len(opts.Globs) > 0 || opts.Menu || opts.Preview || opts.FetchAllowed || opts.Prompt != "" || opts.Timeout != 0):
-		return opts, false, fmt.Errorf("--remote only speaks to a running viewer: it takes files, --page, --reload, --quit and --json, and no other mode")
 	case (opts.Reload || opts.Quit) && opts.Remote == "":
 		return opts, false, fmt.Errorf("--reload and --quit go with --remote")
 	case opts.Reload && opts.Quit:
@@ -469,8 +428,6 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 		return opts, false, fmt.Errorf("--reload and --quit take no files")
 	case opts.Remote != "" && opts.pageExplicit && len(opts.Files) == 0:
 		return opts, false, fmt.Errorf("--page with --remote says where the file named opens")
-	case opts.Socket != "" && (opts.Serve || opts.PickWeb || opts.Info || opts.Text || opts.Grep != nil || opts.Output != "" || opts.OutputDir != "" || opts.Print || opts.Apps || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.Detached != ""):
-		return opts, false, fmt.Errorf("--socket is the terminal viewer's: it goes with no export, --info, --text, --grep, --print or --serve")
 	}
 	if opts.Remote != "" {
 		if _, err := remote.SocketPath(opts.Remote); err != nil {
@@ -483,8 +440,9 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 		}
 	}
 
-	if opts.Apps && (other || len(opts.Files) > 0 || len(opts.Globs) > 0 || opts.Serve || opts.Pick || opts.PickWeb || opts.Info || opts.Text || opts.Grep != nil || opts.Output != "" || opts.OutputDir != "" || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.Detached != "" || opts.Menu || opts.Preview || opts.VideoSandbox || opts.FetchAllowed) {
-		return opts, false, fmt.Errorf("--apps lists applications; it takes no files or other mode")
+	// Whatever the mode is, it was given only what it takes (modes.go).
+	if err := checkModes(f, opts); err != nil {
+		return opts, false, err
 	}
 	if opts.StrictMode {
 		if opts.Serve || opts.Pick || opts.PickWeb || opts.Resume != "" || opts.Detached != "" || opts.FetchAllowed || opts.QR != "" {

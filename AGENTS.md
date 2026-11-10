@@ -777,7 +777,13 @@ pinned in `go.mod`; builds use `-mod=readonly`. Bubble Tea's renderer,
   belongs to exactly one *domain* in `cmd/gloss/domains.go` (the clusters the
   man page and reference are grouped by; a command's domain has none); a new
   option without one fails the tests. Each domain's examples may only use real
-  options.
+  options. Every visible option also has a line in `takes` in
+  `cmd/gloss/modes.go`, naming the modes it goes with (viewer, `--serve`,
+  `--print`, export, `--text`, `--grep`, `--info`, `--apps`, `--resume`,
+  `--status`, `--cancel`, `--remote`, `--remotes`; `modeOf` picks the mode in
+  the order `run` acts): `checkModes` refuses an option given to a mode that
+  does not take it, so none is silently ignored. Do not add a hand-written
+  exclusion to `parse` for that; rules about values and pairs stay there.
 - Keep the README short and direct; anything for developers goes in DEVELOP.md.
   User-facing detail (keys, formats and limits, export, handing files over)
   belongs in the guide, `docs/hugo/content/guide`: a new page needs a title and
