@@ -41,7 +41,7 @@ func (m *Model) remote(v RemoteMsg) tea.Cmd {
 		v.answer(remote.Response{OK: true})
 		return m.quit()
 	case "reload":
-		if len(m.opts.Files) == 0 {
+		if len(m.files) == 0 {
 			v.answer(remote.Response{Error: "nothing is open"})
 			return nil
 		}
@@ -103,9 +103,9 @@ func isAddress(s string) bool {
 
 // remoteStatus fills in what the viewer shows.
 func (m *Model) remoteStatus(r remote.Response) remote.Response {
-	r.Files = len(m.opts.Files)
-	if len(m.opts.Files) > 0 && m.index < len(m.opts.Files) {
-		r.File = m.opts.Files[m.index]
+	r.Files = len(m.files)
+	if len(m.files) > 0 && m.index < len(m.files) {
+		r.File = m.files[m.index]
 		if full, err := filepath.Abs(r.File); err == nil && m.opts.FilesFS == nil {
 			r.File = full
 		}

@@ -174,7 +174,7 @@ func TestNoteCountsAgree(t *testing.T) {
 // The landing page for a pick keeps the key apart from the conjunction.
 func TestPickLandingInSpanish(t *testing.T) {
 	speaking(t, "es")
-	m := New(Options{Render: "glyph", Page: 1, DPI: 72, Pick: true})
+	m := New(Options{Render: "glyph", Pick: true, Settings: document.Settings{Page: 1, DPI: 72}})
 	t.Cleanup(func() { m.Close() })
 	m.Init()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})

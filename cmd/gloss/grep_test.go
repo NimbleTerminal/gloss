@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"nimbleterminal.dev/gloss/internal/document"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -58,7 +59,7 @@ func TestTextManifestSaysWhenAPageIsAPicture(t *testing.T) {
 		"q /Im1 Do Q",
 	)
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{path}, DPI: 72}, Text: true, JSON: true, Pages: pageRange{all: true}}
+	opts := options{Options: app.Options{Files: []string{path}, Settings: document.Settings{DPI: 72}}, Text: true, JSON: true, Pages: pageRange{all: true}}
 	err := textFiles(opts, &stdout, &stderr)
 	if session.ExitCode(err) != 1 {
 		t.Fatalf("a page with no text layer must fail the run: %v", err)
@@ -94,7 +95,7 @@ func TestGrepPrintsMatchingPagesOnly(t *testing.T) {
 		err := grepFiles(opts, &stdout, &stderr)
 		return stdout.String(), stderr.String(), err
 	}
-	opts := options{Options: app.Options{Files: []string{path}, DPI: 72}, Grep: regexp.MustCompile(`invoice`), Pages: pageRange{all: true}}
+	opts := options{Options: app.Options{Files: []string{path}, Settings: document.Settings{DPI: 72}}, Grep: regexp.MustCompile(`invoice`), Pages: pageRange{all: true}}
 	out, errs, err := run(opts)
 	if err != nil {
 		t.Fatalf("a page without text is not a failure of a search: %v", err)
@@ -130,7 +131,7 @@ func TestGrepPrintsMatchingPagesOnly(t *testing.T) {
 func TestGrepStopsAtItsCap(t *testing.T) {
 	path := figurePDF(t, "BT /F1 12 Tf 10 10 Td ("+strings.Repeat("a ", maxGrepHits+50)+") Tj ET")
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{path}, DPI: 72}, Grep: regexp.MustCompile(`a`), JSON: true, Pages: pageRange{all: true}}
+	opts := options{Options: app.Options{Files: []string{path}, Settings: document.Settings{DPI: 72}}, Grep: regexp.MustCompile(`a`), JSON: true, Pages: pageRange{all: true}}
 	if err := grepFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}

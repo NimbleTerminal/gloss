@@ -22,7 +22,7 @@ func painted(t *testing.T) *Model {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := viewing(t, Options{Files: []string{"part.stl"}, Render3D: "software"}, "")
+	m := viewing(t, Options{Files: []string{"part.stl"}, Settings: document.Settings{Render3D: "software"}}, "")
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	send(m, document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	if m.widget == nil || m.mesh == nil {
@@ -85,7 +85,7 @@ func TestColorPickerPaintsTheMesh(t *testing.T) {
 
 func TestColorOptionPaintsOnLoad(t *testing.T) {
 	red := color.RGBA{R: 255, A: 255}
-	m := viewing(t, Options{Files: []string{"part.stl"}, Color: &red}, "")
+	m := viewing(t, Options{Files: []string{"part.stl"}, Settings: document.Settings{Color: &red}}, "")
 	if q := m.request(false); q.Color == nil || *q.Color != red {
 		t.Fatalf("request: %+v", q.Color)
 	}
@@ -109,7 +109,7 @@ func TestExportCarriesWhatIsOnScreen(t *testing.T) {
 	if q := m.request(true); !slices.Equal(q.Shown, []bool{true, false, true}) {
 		t.Fatalf("reload request: shown=%v", q.Shown)
 	}
-	m.opts.Files = append(m.opts.Files, "other.3mf")
+	m.files = append(m.files, "other.3mf")
 	m.switchFile(1)
 	if q := m.request(false); q.Shown != nil || q.Color == nil {
 		t.Fatalf("next file: shown=%v color=%v", q.Shown, q.Color)
@@ -309,7 +309,7 @@ func colored3MF(t *testing.T) *Model {
 	if res.Err != nil || res.Mesh == nil {
 		t.Fatalf("load: %v", res.Err)
 	}
-	m := viewing(t, Options{Files: []string{path}, Render3D: "software"}, "")
+	m := viewing(t, Options{Files: []string{path}, Settings: document.Settings{Render3D: "software"}}, "")
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	res.Generation = m.generation
 	send(m, res)

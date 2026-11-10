@@ -359,8 +359,8 @@ func (m *Model) openBrowser() tea.Cmd {
 		return nil
 	}
 	dir, err := os.Getwd()
-	if len(m.opts.Files) > 0 && !m.opts.IsStdin(m.opts.Files[m.index]) {
-		if file, fileErr := filepath.Abs(m.opts.Files[m.index]); fileErr == nil {
+	if len(m.files) > 0 && !m.settings.IsStdin(m.files[m.index]) {
+		if file, fileErr := filepath.Abs(m.files[m.index]); fileErr == nil {
 			dir, err = filepath.Dir(file), nil
 		}
 	}
@@ -379,7 +379,7 @@ func (m *Model) browseFrom(dir string) tea.Cmd {
 	reads := &readLog{ReadDirFS: os.DirFS(string(filepath.Separator)).(fs.ReadDirFS), hide: m.hideUnsupported, text: !m.noTextFiles}
 	options := []ntfilepicker.Option{ntfilepicker.WithMarker(mark), ntfilepicker.WithSort(ordering(m.sortBy)), ntfilepicker.WithLayout(ntfilepicker.Layout(m.browseLayout)), ntfilepicker.WithPrompt(filterPrompt()),
 		ntfilepicker.WithFilters(browseFilters()), ntfilepicker.WithActiveFilters(shownKinds(m.browseTypes)...), ntfilepicker.WithLinksFollowed(), ntfilepicker.WithUnchoosableNote(i18n.T("app.browser.unchoosable", "gloss cannot show this file"))}
-	if m.opts.Type == "" {
+	if m.settings.Type == "" {
 		// Judged by name where the name says; the rest by a look inside.
 		reads.allowed = document.Extensions
 		options = append(options, ntfilepicker.WithSelectable(reads.selectable))
@@ -429,7 +429,7 @@ func (m *Model) browse(msg tea.Msg) tea.Cmd {
 		return cmd
 	}
 	o.picker.ClearChosen()
-	path, forced, accept := filepath.FromSlash(chosen), m.opts.Type, m.opts.Accept
+	path, forced, accept := filepath.FromSlash(chosen), m.settings.Type, m.opts.Accept
 	strict := m.opts.StrictMode
 	return tea.Batch(cmd, func() tea.Msg {
 		_, err := document.Probe(path, forced, strict)

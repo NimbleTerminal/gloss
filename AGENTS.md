@@ -78,6 +78,19 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   catalogs and the source in step. See DEVELOP.md, Internationalization.
 - `internal/app`: terminal pager, file-selection menu, preview pane, the
   adapter for the file browser, and Markdown layout.
+  `app.Options` starts a pager and embeds two things: `document.Settings`
+  (`internal/document/settings.go`: how documents are read and drawn, the
+  same for the viewer and every headless mode) and `app.Host` (what the
+  embedding program lends: `OpenLink`, `Fetch`, `Save`, `Scratch`, the saved
+  choices; nil where there is none). A request is built in one place,
+  `Settings.Request(path, theme)`: the viewer (`Model.request`) and the
+  exporters (`exportRequest` in `cmd/gloss/export.go`) add only what is
+  theirs. A new setting that reaches the loader goes there, not into either
+  caller. `New` takes the files and the settings as the model's own
+  (`m.files`, `m.settings`, which pickers and drops change) and clears them
+  from `m.opts`, which is not written to afterwards. Where an export goes
+  (`Output`, `OutputDir`, `FrameCount`) is `cmd/gloss`'s `options`, not the
+  pager's.
   A mesh, a video and a map are each a `viewer` (`viewer.go`): the document
   a sibling library's model draws. `Model.viewer()` is the one on show, and
   the body, status line, key hints, keys, resize, the menu, quit and clearing
@@ -257,7 +270,7 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   PNG/JPEG beside or below the model, none for stdin: 32 files, 1 MiB libraries,
   textures 16 MiB / 16 MP each and 64 MP together, checked by DecodeConfig
   before nt3d decodes; refusals keep `Kd` and show in `i`. `--up y|z`
-  (`Options.Up`/`Request.Up`, `upAxis`) overrides the up axis of STL (z), OBJ
+  (`Settings.Up`/`Request.Up`, `upAxis`) overrides the up axis of STL (z), OBJ
   and PLY (y); 3MF stays Z-up. PLY point clouds
   (500,000 points) draw as world-unit discs sized to their spacing
   (`cloudRadius`, scaled in `SetScene`); export outlines skip them.

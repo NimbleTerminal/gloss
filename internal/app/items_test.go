@@ -4,6 +4,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"image"
 	"image/png"
+	"nimbleterminal.dev/gloss/internal/document"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +43,7 @@ func besideFiles(t *testing.T, source string) (*Model, string) {
 	if err := os.WriteFile(filepath.Join(dir, "doc.md"), []byte(source), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{filepath.Join(dir, "doc.md")}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{filepath.Join(dir, "doc.md")}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 30})
 	_, cmd := m.Update(m.loader.Load(m.request(false)))
@@ -114,7 +115,7 @@ func TestItemsMergeWrappedLinkAndLinkedPicture(t *testing.T) {
 
 func TestTabMovesFocusNotFiles(t *testing.T) {
 	m := renderedDocument(t, "[one](https://e.org/1)\n\n[two](https://e.org/2)")
-	m.opts.Files = []string{"text.md", "other.md"}
+	m.files = []string{"text.md", "other.md"}
 	m.Update(tab)
 	if m.index != 0 || m.markdown.focus == nil || m.markdown.focus.url != "https://e.org/1" {
 		t.Fatalf("index %d focus %+v", m.index, m.markdown.focus)
@@ -131,7 +132,7 @@ func TestTabMovesFocusNotFiles(t *testing.T) {
 
 func TestTabWithNoItems(t *testing.T) {
 	m := renderedDocument(t, "Just a paragraph.")
-	m.opts.Files = []string{"text.md", "other.md"}
+	m.files = []string{"text.md", "other.md"}
 	m.Update(tab)
 	if m.index != 0 {
 		t.Fatal("Tab changed the file")
@@ -230,7 +231,7 @@ func TestTableCopies(t *testing.T) {
 
 func TestRawViewHasNoItems(t *testing.T) {
 	m := renderedDocument(t, "[l](https://e.org/)")
-	m.opts.Files = []string{"text.md", "other.md"}
+	m.files = []string{"text.md", "other.md"}
 	m.Update(press("s"))
 	if !m.markdown.raw || m.markdown.items() != nil {
 		t.Fatal("source view has items")

@@ -2,6 +2,7 @@ package app
 
 import (
 	"io"
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -18,7 +19,7 @@ func twoFrames(tb testing.TB, render, mode string, cols, rows int) [2]string {
 	tb.Helper()
 
 	files := fstest.MapFS{"page.md": &fstest.MapFile{Data: []byte("# A typeset page\n\n" + strings.Repeat("Café and a paragraph of words that wraps across the measure.\n\n", 100))}}
-	m := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: mode, Render: render, DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: render, Settings: document.Settings{MarkdownMode: mode, DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	tb.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	drainAnimation(tb, m, m.load(false))

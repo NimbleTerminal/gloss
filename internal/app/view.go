@@ -60,8 +60,8 @@ func (m *Model) View() tea.View {
 	}
 	v := tea.NewView(content)
 	v.ProgramStatus = m.programStatus()
-	v.ReportFocus = m.opts.Theme == "" || m.opts.Theme == "auto"
-	v.AltScreen, v.MouseMode = !m.opts.KeepScreen, mouse
+	v.ReportFocus = m.settings.Theme == "" || m.settings.Theme == "auto"
+	v.AltScreen, v.MouseMode = !m.keepScreen, mouse
 	return v
 }
 
@@ -79,7 +79,7 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 		if m.opener.find == nil {
 			mouse = tea.MouseModeCellMotion // For clicks on crumbs and rows, and the wheel.
 		}
-	case len(m.opts.Files) == 0:
+	case len(m.files) == 0:
 		body = m.emptyView(w)
 	case m.listing():
 		body, plain = m.menuView(), false
@@ -94,7 +94,7 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 		body, plain = m.pictureView(), false
 		exact = !m.quitting && m.pictureExact(w, h)
 	case m.loading:
-		body = i18n.Tf("app.loading", "Loading %s…", safe(filepath.Base(m.opts.Files[m.index])))
+		body = i18n.Tf("app.loading", "Loading %s…", safe(filepath.Base(m.files[m.index])))
 	case m.err != nil:
 		body = i18n.Tf("app.loadError", "Cannot open file\n\n%s\n\nR retry · ] next file · q quit", safe(m.err.Error()))
 	case m.viewer() != nil:
@@ -129,7 +129,7 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 		p := m.palette()
 		frame = frame.Foreground(p.Foreground).Background(p.Background)
 	}
-	if len(m.opts.Files) == 0 && !m.help && m.screen != screenBrowser {
+	if len(m.files) == 0 && !m.help && m.screen != screenBrowser {
 		frame = frame.Align(lipgloss.Center, lipgloss.Center)
 	}
 	return frame.Render(body), mouse
@@ -288,10 +288,10 @@ func (m *Model) browserStatus(w int) (bar, hint string) {
 }
 
 func (m *Model) listStatus(w int) (bar, hint string) {
-	status := " " + i18n.Tf("app.files.status", "Files · %d/%d selected · current %d", m.selection+1, len(m.opts.Files), m.index+1)
+	status := " " + i18n.Tf("app.files.status", "Files · %d/%d selected · current %d", m.selection+1, len(m.files), m.index+1)
 	hint = " " + i18n.T("app.files.keys", "↑/↓ select · Enter open · t thumbnails · v preview · w/W apps · Esc cancel · q quit")
 	if m.screen == screenGrid && m.grid != nil {
-		status = " " + i18n.Tf("app.files.gridStatus", "Files · grid · %d/%d selected · current %d", m.selection+1, len(m.opts.Files), m.index+1)
+		status = " " + i18n.Tf("app.files.gridStatus", "Files · grid · %d/%d selected · current %d", m.selection+1, len(m.files), m.index+1)
 		if m.grid.pending() {
 			status += " · " + i18n.T("app.files.thumbnails", "making thumbnails")
 		}
@@ -306,11 +306,11 @@ func (m *Model) listStatus(w int) (bar, hint string) {
 // documentStatus names the file and says what is shown of it, and which
 // keys work: the document's own, and those of the layer over it.
 func (m *Model) documentStatus(w, h int) (bar, hint string) {
-	empty := len(m.opts.Files) == 0
+	empty := len(m.files) == 0
 	name := i18n.T("app.status.noFiles", "no files")
 	if !empty {
-		name = safe(filepath.Base(m.opts.Files[m.index]))
-		if m.opts.IsStdin(m.opts.Files[m.index]) {
+		name = safe(filepath.Base(m.files[m.index]))
+		if m.settings.IsStdin(m.files[m.index]) {
 			name = "stdin"
 		}
 	}
@@ -319,7 +319,7 @@ func (m *Model) documentStatus(w, h int) (bar, hint string) {
 	if m.note != "" {
 		detail = m.note + " · " + detail
 	}
-	status := fmt.Sprintf(" %s  [%d/%d]  %s", name, m.index+1, len(m.opts.Files), detail)
+	status := fmt.Sprintf(" %s  [%d/%d]  %s", name, m.index+1, len(m.files), detail)
 	if note := m.actionsNote(); note != "" {
 		status = " " + note + " · " + status[1:]
 	}
@@ -477,7 +477,7 @@ func (m *Model) hints() string {
 	if m.placeInput != nil {
 		return m.placeInput.status(m.width)
 	}
-	if len(m.opts.Files) == 0 {
+	if len(m.files) == 0 {
 		keys := keyRow{quitKey(), helpKey(), infoKey()}
 		if m.canBrowse() {
 			keys = append(keys, i18n.T("app.keys.browse", "o browse"))

@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"image"
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -15,7 +16,7 @@ import (
 func selectModel(t *testing.T) *Model {
 	t.Helper()
 	files := fstest.MapFS{"page.md": &fstest.MapFile{Data: []byte("# A typeset page\n\n" + strings.Repeat("Café and a paragraph of words.\n\n", 40))}}
-	m := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 30
 	drainAnimation(t, m, m.load(false))
@@ -39,7 +40,7 @@ func drag(t *testing.T, m *Model, from, to image.Point) {
 // Selection must invert the uniform drawing scale, including its rounding.
 func TestTypesetSelectionAtFractionalRasterScale(t *testing.T) {
 	files := fstest.MapFS{"page.md": {Data: []byte(strings.Repeat("A paragraph of words.\n\n", 40))}}
-	m := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "kitty", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "kitty", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 21, Height: 13})
 	m.terminal.Update(uv.CellSizeEvent{Width: 7, Height: 13})
@@ -202,7 +203,7 @@ func TestTypesetSelectionDragShowsSupersededFrames(t *testing.T) {
 // part of the page drawn in it, so a drag starts under the pointer.
 func TestTypesetSelectionGlyphGeometry(t *testing.T) {
 	files := fstest.MapFS{"page.md": {Data: []byte(strings.Repeat("A paragraph of words.\n\n", 40))}}
-	m := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.terminal.Update(uv.CellSizeEvent{Width: 10, Height: 22})

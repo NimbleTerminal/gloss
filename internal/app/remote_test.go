@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,7 +34,7 @@ func abs(t *testing.T, path string) string {
 }
 
 func TestRemoteOpenPutsOverlaysAway(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.kind, m.zoom, m.help = "svg", 2, true
@@ -45,8 +46,8 @@ func TestRemoteOpenPutsOverlaysAway(t *testing.T) {
 	if !r.OK || r.Added != 1 || len(r.Skipped) != 0 || r.File != picture || r.Files != 2 {
 		t.Fatalf("answer %+v", r)
 	}
-	if len(m.opts.Files) != 2 || m.index != 1 || m.zoom != 0 || !m.loading {
-		t.Fatalf("not opened: files=%q index=%d zoom=%d loading=%v", m.opts.Files, m.index, m.zoom, m.loading)
+	if len(m.files) != 2 || m.index != 1 || m.zoom != 0 || !m.loading {
+		t.Fatalf("not opened: files=%q index=%d zoom=%d loading=%v", m.files, m.index, m.zoom, m.loading)
 	}
 	if m.help || m.search != nil || m.layer != layerNone || m.lineInput != nil || m.placeInput != nil || m.openWithPicker != nil {
 		t.Fatalf("overlays stayed: help=%v search=%v layer=%v line=%v place=%v openWith=%v", m.help, m.search != nil, m.layer, m.lineInput != nil, m.placeInput != nil, m.openWithPicker != nil)
@@ -54,7 +55,7 @@ func TestRemoteOpenPutsOverlaysAway(t *testing.T) {
 }
 
 func TestRemoteOpenStartsOnThePageAsked(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.kind, m.zoom, m.panX, m.panY = "svg", 2, 0.25, -0.25
@@ -78,7 +79,7 @@ func TestRemoteOpenStartsOnThePageAsked(t *testing.T) {
 }
 
 func TestRemoteOpenLeavesTheMenu(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.kind = "svg"
@@ -104,7 +105,7 @@ func TestRemoteOpenLeavesTheMenu(t *testing.T) {
 }
 
 func TestRemoteOpenRefusals(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.kind = "svg"
@@ -113,7 +114,7 @@ func TestRemoteOpenRefusals(t *testing.T) {
 	if r.OK || r.Added != 0 || len(r.Skipped) != 1 || !strings.Contains(r.Error, "nothing could be opened") {
 		t.Fatalf("missing file: %+v", r)
 	}
-	if len(m.opts.Files) != 1 || m.loading {
+	if len(m.files) != 1 || m.loading {
 		t.Fatal("a missing file changed the viewer")
 	}
 	for _, req := range []remote.Request{
@@ -130,7 +131,7 @@ func TestRemoteOpenRefusals(t *testing.T) {
 }
 
 func TestRemoteStatusReloadAndQuit(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.kind, m.page, m.pages, m.loading = "pdf", 2, 5, false
@@ -162,7 +163,7 @@ func TestRemoteStatusReloadAndQuit(t *testing.T) {
 }
 
 func TestRemoteReloadWithNothingOpen(t *testing.T) {
-	m := New(Options{Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	if r := ask(t, m, remote.Request{Action: "reload"}); r.OK || r.Error == "" {

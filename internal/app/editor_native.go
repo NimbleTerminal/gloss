@@ -63,7 +63,7 @@ func (m *Model) terminalEditorMessage(msg tea.Msg) (tea.Cmd, bool) {
 		if m.listing() {
 			// Previews are recreated, and the grid's loader must discard its cached input.
 			if m.grid != nil {
-				for _, path := range m.opts.Files {
+				for _, path := range m.files {
 					absolute, _ := filepath.Abs(path)
 					if absolute == v.picker.target.Path {
 						delete(m.grid.tiles, path)
@@ -77,7 +77,7 @@ func (m *Model) terminalEditorMessage(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			return m.updatePreview(), true
 		}
-		if m.opts.typesetEnabled() {
+		if m.settings.TypesetOn() {
 			m.page = 1
 		} // Restore the viewport, not a stale page number.
 		return m.load(true), true

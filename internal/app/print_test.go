@@ -25,7 +25,7 @@ func TestPrintMarkdownPicturesAndBounds(t *testing.T) {
 	doc := &document.Markdown{Source: []byte("# Hello\n\n![picture](local.png)\n\nlast paragraph"), Images: []document.MarkdownImage{{Alt: "picture", Image: image.NewRGBA(image.Rect(0, 0, 40, 20))}}}
 	r := document.Result{Kind: "markdown", Markdown: doc}
 	for _, size := range [][2]int{{40, 12}, {1, 1}} {
-		v, err := PrintView(context.Background(), r, Options{}, size[0], size[1])
+		v, err := PrintView(context.Background(), r, document.Settings{}, size[0], size[1])
 		if err != nil {
 			t.Fatal(err)
 		}

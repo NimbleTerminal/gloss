@@ -47,41 +47,41 @@ func TestPictureEntriesByHost(t *testing.T) {
 	scratch := func(string, []byte) (string, error) { return "", nil }
 	tests := []struct {
 		name  string
-		setup func(*Options)
+		setup func(*Model)
 		item  pictureItem
 		want  []string
 	}{
-		{"everything", func(o *Options) {
-			o.OpenWith, o.CopyImage = &fakeOpenHost{}, func([]byte) error { return nil }
+		{"everything", func(m *Model) {
+			m.opts.OpenWith, m.opts.CopyImage = &fakeOpenHost{}, func([]byte) error { return nil }
 		}, pictureItem{name: "a.png", path: "a.png", shown: shown}, []string{"Open with…", "Edit with…", "Copy image", "Copy path"}},
-		{"no open with", func(o *Options) {
-			o.CopyImage = func([]byte) error { return nil }
+		{"no open with", func(m *Model) {
+			m.opts.CopyImage = func([]byte) error { return nil }
 		}, pictureItem{name: "a.png", path: "a.png", shown: shown}, []string{"Copy image", "Copy path"}},
-		{"a temporary file is not edited", func(o *Options) {
-			o.OpenWith = &fakeOpenHost{}
-			o.IsTemporary = func(string) bool { return true }
+		{"a temporary file is not edited", func(m *Model) {
+			m.opts.OpenWith = &fakeOpenHost{}
+			m.opts.IsTemporary = func(string) bool { return true }
 		}, pictureItem{name: "a.png", path: "/tmp/a.png", shown: shown}, []string{"Open with…", "Copy path"}},
-		{"standard input is not edited", func(o *Options) {
-			o.OpenWith, o.Stdin = &fakeOpenHost{}, "/tmp/in"
+		{"standard input is not edited", func(m *Model) {
+			m.opts.OpenWith, m.settings.Stdin = &fakeOpenHost{}, "/tmp/in"
 		}, pictureItem{name: "stdin", path: "/tmp/in", shown: shown}, []string{"Open with…", "Copy path"}},
-		{"no file, no way to write one", func(o *Options) {
-			o.OpenWith = &fakeOpenHost{}
+		{"no file, no way to write one", func(m *Model) {
+			m.opts.OpenWith = &fakeOpenHost{}
 		}, pictureItem{name: "page", shown: shown}, nil},
-		{"no file, scratch", func(o *Options) {
-			o.OpenWith, o.Scratch = &fakeOpenHost{}, scratch
+		{"no file, scratch", func(m *Model) {
+			m.opts.OpenWith, m.opts.Scratch = &fakeOpenHost{}, scratch
 		}, pictureItem{name: "page", shown: shown}, []string{"Open with…"}},
-		{"a video", func(o *Options) {
-			o.OpenWith = &fakeOpenHost{}
+		{"a video", func(m *Model) {
+			m.opts.OpenWith = &fakeOpenHost{}
 		}, pictureItem{name: "v.mp4", path: "v.mp4", shown: shown, video: true}, []string{"Copy path", "Save frame as PNG"}},
-		{"a video's frame", func(o *Options) {
-			o.OpenWith, o.Scratch = &fakeOpenHost{}, scratch
+		{"a video's frame", func(m *Model) {
+			m.opts.OpenWith, m.opts.Scratch = &fakeOpenHost{}, scratch
 		}, pictureItem{name: "v.mp4", path: "v.mp4", shown: shown, video: true}, []string{"Open with…", "Copy path", "Save frame as PNG"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := loaded(t, "photos/landscape.png")
-			m.opts.OpenWith, m.opts.CopyImage, m.opts.Scratch, m.opts.IsTemporary, m.opts.Stdin = nil, nil, nil, nil, ""
-			tt.setup(&m.opts)
+			m.opts.OpenWith, m.opts.CopyImage, m.opts.Scratch, m.opts.IsTemporary, m.settings.Stdin = nil, nil, nil, nil, ""
+			tt.setup(m)
 			got := labels(m.pictureEntries(tt.item))
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("entries = %q, want %q", got, tt.want)

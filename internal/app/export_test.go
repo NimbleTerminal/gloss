@@ -46,7 +46,7 @@ func viewing(t *testing.T, opts Options, kind string) *Model {
 
 func TestExportKeySavesTheCurrentDocument(t *testing.T) {
 	var out saved
-	m := viewing(t, Options{Files: []string{samples + "shapes.svg"}, MaxEdge: 256, Save: out.save(t)}, "svg")
+	m := viewing(t, Options{Files: []string{samples + "shapes.svg"}, Settings: document.Settings{MaxEdge: 256}, Host: Host{Save: out.save(t)}}, "svg")
 	m.zoom, m.panX = 2, .1
 	_, cmd := m.Update(press("e"))
 	if cmd == nil {
@@ -72,7 +72,7 @@ func TestExportKeySavesTheCurrentDocument(t *testing.T) {
 
 func TestExportFollowsTheCamera(t *testing.T) {
 	var out saved
-	m := viewing(t, Options{Files: []string{samples + "gloss.stl"}, MaxEdge: 96, Save: out.save(t)}, "stl")
+	m := viewing(t, Options{Files: []string{samples + "gloss.stl"}, Settings: document.Settings{MaxEdge: 96}, Host: Host{Save: out.save(t)}}, "stl")
 	m.widget = widget.New(nil, 100, 28, widget.WithRenderMode(nt3d.Software))
 	for _, beta := range []float64{40, 130} {
 		camera := m.widget.Camera()
@@ -99,7 +99,7 @@ func TestExportFollowsTheCamera(t *testing.T) {
 
 func TestExportReportsWhatItCannotSave(t *testing.T) {
 	var out saved
-	m := viewing(t, Options{Files: []string{samples + "readme.md"}, Save: out.save(t)}, "markdown")
+	m := viewing(t, Options{Files: []string{samples + "readme.md"}, Host: Host{Save: out.save(t)}}, "markdown")
 	m.markdown = newMarkdownView(&document.Markdown{}, newTerminalSession("glyph"))
 	if _, cmd := m.Update(press("e")); cmd != nil {
 		m.Update(cmd())
@@ -108,9 +108,9 @@ func TestExportReportsWhatItCannotSave(t *testing.T) {
 		t.Fatalf("names=%q note=%q", out.names, m.note)
 	}
 
-	m = viewing(t, Options{Files: []string{samples + "shapes.svg"}, Save: func(string, []byte) (string, error) {
+	m = viewing(t, Options{Files: []string{samples + "shapes.svg"}, Host: Host{Save: func(string, []byte) (string, error) {
 		return "", errors.New("disk full\x1b]2;x\a")
-	}}, "svg")
+	}}}, "svg")
 	_, cmd := m.Update(press("e"))
 	m.Update(cmd())
 	if view := m.View().Content; !strings.Contains(view, "export failed") || !strings.Contains(view, "disk full") || strings.Contains(view, "\x1b]2;") {
@@ -122,11 +122,11 @@ func TestExportKeyWaitsForADocument(t *testing.T) {
 	var out saved
 	files := []string{samples + "shapes.svg"}
 	for name, m := range map[string]*Model{
-		"empty":   viewing(t, Options{Save: out.save(t)}, ""),
-		"loading": viewing(t, Options{Files: files, Save: out.save(t)}, ""),
-		"menu":    viewing(t, Options{Files: files, Menu: true, Save: out.save(t)}, "svg"),
-		"help":    viewing(t, Options{Files: files, Save: out.save(t)}, "svg"),
-		"failed":  viewing(t, Options{Files: files, Save: out.save(t)}, "svg"),
+		"empty":   viewing(t, Options{Host: Host{Save: out.save(t)}}, ""),
+		"loading": viewing(t, Options{Files: files, Host: Host{Save: out.save(t)}}, ""),
+		"menu":    viewing(t, Options{Files: files, Menu: true, Host: Host{Save: out.save(t)}}, "svg"),
+		"help":    viewing(t, Options{Files: files, Host: Host{Save: out.save(t)}}, "svg"),
+		"failed":  viewing(t, Options{Files: files, Host: Host{Save: out.save(t)}}, "svg"),
 	} {
 		switch name {
 		case "loading":
@@ -196,8 +196,8 @@ func TestSaveFileNeverOverwrites(t *testing.T) {
 func TestExportUsesTheViewersRenderer(t *testing.T) {
 	// --3d software means software for what is saved, too.
 	for mode, cpu := range map[string]bool{"": false, "auto": false, "software": true, "wireframe": true} {
-		m := viewing(t, Options{Files: []string{samples + "gloss.stl"}, Render3D: mode}, "stl")
-		if got := m.exportOnCPU(); got != cpu {
+		m := viewing(t, Options{Files: []string{samples + "gloss.stl"}, Settings: document.Settings{Render3D: mode}}, "stl")
+		if got := m.settings.OnCPU(); got != cpu {
 			t.Errorf("--3d %q: on the CPU = %v, want %v", mode, got, cpu)
 		}
 	}
@@ -212,7 +212,7 @@ func TestViewerStartsFromTheViewAskedFor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := viewing(t, Options{Files: []string{"part.stl"}, Render3D: "software", Views: views}, "")
+	m := viewing(t, Options{Files: []string{"part.stl"}, Settings: document.Settings{Render3D: "software", Views: views}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	want := views[0].CameraFor(mesh, m.frameAspect())
 	if got := m.widget.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
@@ -224,7 +224,7 @@ func TestViewerStartsFromTheViewAskedFor(t *testing.T) {
 	if got := m.widget.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
 		t.Fatalf("after reset: %+v", got)
 	}
-	plain := viewing(t, Options{Files: []string{"part.stl"}, Render3D: "software"}, "")
+	plain := viewing(t, Options{Files: []string{"part.stl"}, Settings: document.Settings{Render3D: "software"}}, "")
 	plain.Update(document.Result{Generation: plain.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	// With no view asked for, the default angles, at a distance fitted to
 	// the mesh rather than nt3d's own.

@@ -13,7 +13,7 @@ import (
 // A mesh, a video and a map are each the viewer while they are on show, and
 // the body, the status line and the key hints all ask the same one.
 func TestTheDocumentOnShowIsItsViewer(t *testing.T) {
-	mesh := New(Options{Files: []string{"a.stl"}, Render: "glyph", Render3D: "software"})
+	mesh := New(Options{Files: []string{"a.stl"}, Render: "glyph", Settings: document.Settings{Render3D: "software"}})
 	defer mesh.Close()
 	mesh.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	if mesh.viewer() != nil {

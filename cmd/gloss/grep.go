@@ -50,7 +50,7 @@ func grepFiles(opts options, stdout, stderr io.Writer) error {
 	pages:
 		for _, page := range pagesOf(loader, opts, path, &generation) {
 			generation++
-			q := exportRequest(opts.Options, path, generation)
+			q := exportRequest(opts, path, generation)
 			q.Page, q.TextOnly = page, true
 			r := loader.Load(q)
 			entry := made{Path: name, Kind: r.Kind, Page: r.Page, Pages: r.Pages}

@@ -11,7 +11,7 @@ import (
 // Detection belongs to the application's event loop, never to a renderer or
 // headless loader. Missing replies keep the interactive dark fallback.
 func (m *Model) themeRequest() tea.Cmd {
-	if m.isPreview || m.opts.Theme != "" && m.opts.Theme != "auto" {
+	if m.isPreview || m.settings.Theme != "" && m.settings.Theme != "auto" {
 		return nil
 	}
 	return tea.RequestBackgroundColor
@@ -24,9 +24,6 @@ func (m *Model) palette() theme.Palette { return theme.Get(m.theme) }
 func DocumentTheme(name string) document.Theme {
 	return document.Theme{Name: name, Dark: theme.Dark(name), Palette: theme.Typeset(name)}
 }
-
-// DocumentLocale is the user's language as the document loader takes it.
-func DocumentLocale(tag string) document.Locale { return document.Locale{Tag: tag} }
 
 func (m *Model) pictureBackground() color.Color {
 	if m.typeset != nil {

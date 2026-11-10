@@ -129,7 +129,7 @@ func itemCell(m *Model, it document.TypesetItem) image.Point {
 
 func TestTypesetRightClickPicture(t *testing.T) {
 	files := fstest.MapFS{"doc.md": {Data: []byte("Some words.\n\n![a](x.png)\n\nMore words.")}, "x.png": {Data: pngOf(t, 2000, 1000)}}
-	m := New(Options{Files: []string{"doc.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1, CopyImage: func([]byte) error { return nil }})
+	m := New(Options{Files: []string{"doc.md"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files, CopyImage: func([]byte) error { return nil }}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.terminal.Update(uv.CellSizeEvent{Width: 10, Height: 22})
@@ -239,7 +239,7 @@ func TestTypesetShiftTabWrapsToTheLast(t *testing.T) {
 
 // A typeset picture without a file of its own is named by its alt text.
 func TestTypesetPictureNamedByAlt(t *testing.T) {
-	m := typesetItemsModel(t, "![a red square](x.png)\n", 8, 4, Options{CopyImage: func([]byte) error { return nil }})
+	m := typesetItemsModel(t, "![a red square](x.png)\n", 8, 4, Options{Host: Host{CopyImage: func([]byte) error { return nil }}})
 	if len(m.typesetItems) == 0 || m.typesetItems[0].Alt != "a red square" {
 		t.Fatalf("items %+v", m.typesetItems)
 	}

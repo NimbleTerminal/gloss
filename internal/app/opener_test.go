@@ -3,6 +3,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -184,7 +185,7 @@ func TestOpenerListsTheFolderOfTheCurrentFile(t *testing.T) {
 	if strings.Contains(view, "coast.png") {
 		t.Fatalf("browser lists a subfolder's files:\n%s", view)
 	}
-	if m.index != 0 || m.zoom != 2 || len(m.opts.Files) != 1 {
+	if m.index != 0 || m.zoom != 2 || len(m.files) != 1 {
 		t.Fatal("browsing changed the document")
 	}
 }
@@ -211,8 +212,8 @@ func TestOpenerOpensTheChosenFile(t *testing.T) {
 	if m.opener != nil {
 		t.Fatal("the browser stayed open after a file was chosen")
 	}
-	if len(m.opts.Files) != 2 || m.opts.Files[1] != filepath.Join(dir, "beta.svg") || m.index != 1 || m.zoom != 0 || m.kind != "svg" {
-		t.Fatalf("files=%q index=%d zoom=%d kind=%q", m.opts.Files, m.index, m.zoom, m.kind)
+	if len(m.files) != 2 || m.files[1] != filepath.Join(dir, "beta.svg") || m.index != 1 || m.zoom != 0 || m.kind != "svg" {
+		t.Fatalf("files=%q index=%d zoom=%d kind=%q", m.files, m.index, m.zoom, m.kind)
 	}
 }
 
@@ -227,8 +228,8 @@ func TestOpenerWalksIntoFolders(t *testing.T) {
 	}
 	send(m, typed("coast")...)
 	send(m, enter)
-	if m.opener != nil || len(m.opts.Files) != 2 || m.opts.Files[1] != filepath.Join(dir, "trips", "coast.png") {
-		t.Fatalf("opener=%v files=%q", m.opener != nil, m.opts.Files)
+	if m.opener != nil || len(m.files) != 2 || m.files[1] != filepath.Join(dir, "trips", "coast.png") {
+		t.Fatalf("opener=%v files=%q", m.opener != nil, m.files)
 	}
 }
 
@@ -270,14 +271,14 @@ func TestOpenerGreysWhatItCannotShow(t *testing.T) {
 	}
 	send(m, typed(".dmg")...)
 	send(m, enter)
-	if m.opener == nil || len(m.opts.Files) != 1 || m.note != "" {
-		t.Fatalf("a greyed file was chosen: opener=%v files=%q note=%q", m.opener != nil, m.opts.Files, m.note)
+	if m.opener == nil || len(m.files) != 1 || m.note != "" {
+		t.Fatalf("a greyed file was chosen: opener=%v files=%q note=%q", m.opener != nil, m.files, m.note)
 	}
 }
 
 func TestOpenerGreysNothingWhenTheTypeIsForced(t *testing.T) {
 	dir := folder(t)
-	m := viewing(t, Options{Files: []string{filepath.Join(dir, "alpha.png")}, Type: "svg"}, "svg")
+	m := viewing(t, Options{Files: []string{filepath.Join(dir, "alpha.png")}, Settings: document.Settings{Type: "svg"}}, "svg")
 	send(m, tea.WindowSizeMsg{Width: 240, Height: 30}, press("o"))
 	if strings.Contains(line(t, m, "notes.dmg"), "38;5;243") {
 		t.Fatal("--type treats every file as that format")
@@ -322,8 +323,8 @@ func TestOpenerStaysOpenOnAFileItCannotShow(t *testing.T) {
 	send(m, typed("notes.dmg")...)
 	send(m, enter)
 	// A binary file is greyed: Enter on it does nothing.
-	if m.opener == nil || len(m.opts.Files) != 1 || m.index != 0 || m.zoom != 2 {
-		t.Fatalf("opener=%v files=%q", m.opener != nil, m.opts.Files)
+	if m.opener == nil || len(m.files) != 1 || m.index != 0 || m.zoom != 2 {
+		t.Fatalf("opener=%v files=%q", m.opener != nil, m.files)
 	}
 	if len(m.Skipped()) != 0 {
 		t.Fatalf("a browsing misstep is not worth reporting on exit: %q", m.Skipped())
@@ -334,7 +335,7 @@ func TestOpenerCancels(t *testing.T) {
 	m := browsing(t, folder(t))
 	send(m, typed(".svg")...)
 	send(m, escape)
-	if m.opener != nil || len(m.opts.Files) != 1 || m.index != 0 || m.zoom != 2 || m.loading {
+	if m.opener != nil || len(m.files) != 1 || m.index != 0 || m.zoom != 2 || m.loading {
 		t.Fatal("Esc did not leave the document as it was")
 	}
 	if view := m.View().Content; strings.Contains(view, "beta.svg") {
@@ -346,8 +347,8 @@ func TestOpenerTakesADropToo(t *testing.T) {
 	dir := folder(t)
 	m := browsing(t, dir)
 	send(m, tea.PasteMsg{Content: filepath.Join(dir, "beta.svg")})
-	if m.opener != nil || len(m.opts.Files) != 2 || m.index != 1 {
-		t.Fatalf("opener=%v files=%q index=%d", m.opener != nil, m.opts.Files, m.index)
+	if m.opener != nil || len(m.files) != 2 || m.index != 1 {
+		t.Fatalf("opener=%v files=%q index=%d", m.opener != nil, m.files, m.index)
 	}
 }
 
@@ -367,13 +368,13 @@ func TestOpenerFromAnEmptySession(t *testing.T) {
 	}
 	send(m, typed("alpha")...)
 	send(m, enter)
-	if m.opener != nil || len(m.opts.Files) != 1 || m.index != 0 || m.kind != "png" {
-		t.Fatalf("opener=%v files=%q kind=%q", m.opener != nil, m.opts.Files, m.kind)
+	if m.opener != nil || len(m.files) != 1 || m.index != 0 || m.kind != "png" {
+		t.Fatalf("opener=%v files=%q kind=%q", m.opener != nil, m.files, m.kind)
 	}
 }
 
 func TestOpenerNeedsAFilesystem(t *testing.T) {
-	m := viewing(t, Options{Files: append([]string(nil), examples.Names...), FilesFS: examples.Files}, "png")
+	m := viewing(t, Options{Files: append([]string(nil), examples.Names...), Host: Host{FilesFS: examples.Files}}, "png")
 	send(m, press("O"))
 	if m.opener != nil {
 		t.Fatal("the embedded gallery has no folders to browse")
@@ -415,7 +416,7 @@ func TestOpenerFitsTheTerminal(t *testing.T) {
 
 func TestBrowseOptionStartsInThatFolder(t *testing.T) {
 	dir := folder(t)
-	m := New(Options{Browse: filepath.Join(dir, "trips"), Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Browse: filepath.Join(dir, "trips"), Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	t.Cleanup(func() { m.Close() })
 	pump(m, m.Init(), 0)
 	send(m, tea.WindowSizeMsg{Width: 240, Height: 30})
@@ -433,7 +434,7 @@ func TestBrowseOptionStartsInThatFolder(t *testing.T) {
 
 func TestBrowseOptionOpensOverTheFirstFile(t *testing.T) {
 	dir := folder(t)
-	m := New(Options{Files: []string{filepath.Join(dir, "beta.svg")}, Browse: dir, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{filepath.Join(dir, "beta.svg")}, Browse: dir, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	t.Cleanup(func() { m.Close() })
 	pump(m, m.Init(), 0)
 	send(m, tea.WindowSizeMsg{Width: 240, Height: 30})
@@ -447,7 +448,7 @@ func TestBrowseOptionOpensOverTheFirstFile(t *testing.T) {
 }
 
 func TestBrowseOptionNeedsAFilesystem(t *testing.T) {
-	m := New(Options{Files: append([]string(nil), examples.Names...), FilesFS: examples.Files, Browse: "/", Render: "glyph", Page: 1})
+	m := New(Options{Files: append([]string(nil), examples.Names...), Browse: "/", Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: examples.Files}})
 	t.Cleanup(func() { m.Close() })
 	pump(m, m.Init(), 0)
 	if m.opener != nil {
@@ -595,8 +596,8 @@ func TestOpenerOffersTextFilesUnlessToldNotTo(t *testing.T) {
 	// A text file chosen opens as text.
 	send(m, typed("Makef")...)
 	send(m, enter)
-	if m.opener != nil || len(m.opts.Files) != 2 || m.kind != "text" {
-		t.Fatalf("opener=%v files=%q kind=%q", m.opener != nil, m.opts.Files, m.kind)
+	if m.opener != nil || len(m.files) != 2 || m.kind != "text" {
+		t.Fatalf("opener=%v files=%q kind=%q", m.opener != nil, m.files, m.kind)
 	}
 }
 
@@ -621,8 +622,8 @@ func TestSlashFindsFilesUnderTheFolder(t *testing.T) {
 	}
 	// Enter opens the one under the cursor; the browser closes.
 	send(m, tea.KeyPressMsg{Code: tea.KeyDown}, enter)
-	if m.opener != nil || len(m.opts.Files) != 2 || filepath.Base(m.opts.Files[1]) != "coast.png" {
-		t.Fatalf("opener=%v files=%q", m.opener != nil, m.opts.Files)
+	if m.opener != nil || len(m.files) != 2 || filepath.Base(m.files[1]) != "coast.png" {
+		t.Fatalf("opener=%v files=%q", m.opener != nil, m.files)
 	}
 	// The browser reopens at the file's folder: a search there with
 	// nothing found says so.
@@ -637,8 +638,8 @@ func TestSlashFindsFilesUnderTheFolder(t *testing.T) {
 	send(m, press("/"))
 	send(m, typed("images svg")...)
 	send(m, enter, tea.KeyPressMsg{Code: 'a', Mod: tea.ModCtrl})
-	if m.opener != nil || len(m.opts.Files) != 3 {
-		t.Fatalf("after Ctrl-A: opener=%v files=%q", m.opener != nil, m.opts.Files)
+	if m.opener != nil || len(m.files) != 3 {
+		t.Fatalf("after Ctrl-A: opener=%v files=%q", m.opener != nil, m.files)
 	}
 	m = browsing(t, dir)
 	send(m, press("/"), enter)
@@ -704,8 +705,8 @@ func TestBrowserTakesTheMouse(t *testing.T) {
 		}
 	}
 	send(m, tea.MouseClickMsg{X: 10, Y: y, Button: tea.MouseLeft})
-	if m.opener != nil || len(m.opts.Files) != 2 || filepath.Base(m.opts.Files[1]) != "beta.svg" {
-		t.Fatalf("opener=%v files=%q", m.opener != nil, m.opts.Files)
+	if m.opener != nil || len(m.files) != 2 || filepath.Base(m.files[1]) != "beta.svg" {
+		t.Fatalf("opener=%v files=%q", m.opener != nil, m.files)
 	}
 }
 
@@ -799,8 +800,8 @@ func TestKindsOfFileChosenAlsoNarrowWhatIsTyped(t *testing.T) {
 	send(m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
 	send(m, typed("beta")...)
 	send(m, enter)
-	if m.opener != nil || len(m.opts.Files) != 2 || filepath.Base(m.opts.Files[1]) != "beta.svg" {
-		t.Fatalf("opener=%v files=%q", m.opener != nil, m.opts.Files)
+	if m.opener != nil || len(m.files) != 2 || filepath.Base(m.files[1]) != "beta.svg" {
+		t.Fatalf("opener=%v files=%q", m.opener != nil, m.files)
 	}
 }
 
@@ -970,19 +971,19 @@ func TestFinderEnterRequiresSessionFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := browsing(t, dir)
-	m.opts.Accept, m.opts.Type = "image/*", "image"
-	before := append([]string(nil), m.opts.Files...)
+	m.opts.Accept, m.settings.Type = "image/*", "image"
+	before := append([]string(nil), m.files...)
 	send(m, press("/"))
 	send(m, typed("fake.png")...)
 	send(m, enter, enter)
-	if m.opener == nil || !reflect.DeepEqual(m.opts.Files, before) || !strings.Contains(m.note, "received html") {
-		t.Fatalf("opener=%v files=%v note=%q", m.opener != nil, m.opts.Files, m.note)
+	if m.opener == nil || !reflect.DeepEqual(m.files, before) || !strings.Contains(m.note, "received html") {
+		t.Fatalf("opener=%v files=%v note=%q", m.opener != nil, m.files, m.note)
 	}
 	// A rejected result leaves the finder usable for an accepted image.
 	send(m, escape, press("/"))
 	send(m, typed("coast.png")...)
 	send(m, enter, enter)
-	if m.opener != nil || len(m.opts.Files) != len(before)+1 || filepath.Base(m.opts.Files[len(before)]) != "coast.png" {
-		t.Fatalf("opener=%v files=%v", m.opener != nil, m.opts.Files)
+	if m.opener != nil || len(m.files) != len(before)+1 || filepath.Base(m.files[len(before)]) != "coast.png" {
+		t.Fatalf("opener=%v files=%v", m.opener != nil, m.files)
 	}
 }

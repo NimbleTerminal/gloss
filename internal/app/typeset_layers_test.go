@@ -38,7 +38,7 @@ func gifPage(t testing.TB) fstest.MapFS {
 func typesetGIFModel(t testing.TB, render string, cols, rows int) *Model {
 	t.Helper()
 
-	m := New(Options{Files: []string{"page.md"}, FilesFS: gifPage(t), MarkdownMode: "typeset", Render: render, DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: render, Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: gifPage(t)}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	drainStill(t, m, m.load(false))
@@ -127,7 +127,7 @@ func TestTypesetGlyphRenderingAnimatesWholePage(t *testing.T) {
 // is exactly that size, and the terminal enlarges it.
 func TestTypesetOverlayAtGIFResolution(t *testing.T) {
 
-	m := New(Options{Files: []string{"page.md"}, FilesFS: gifPage(t), MarkdownMode: "typeset", Render: "kitty", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "kitty", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: gifPage(t)}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.terminal.Update(uv.CellSizeEvent{Width: 20, Height: 40}) // 2400 pixels across: past the 960-point measure, so the page is drawn at 1.2×.
@@ -200,7 +200,7 @@ func TestTypesetLayersExportRetainsPresentedViewport(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out saved
-	m.opts.MaxEdge, m.opts.Save = 256, out.save(t)
+	m.settings.MaxEdge, m.opts.Save = 256, out.save(t)
 	m.typesetTop += 75
 	v := m.loader.Load(m.request(false))
 	if v.Err != nil {
@@ -241,7 +241,7 @@ func TestTypesetLayersCarryPositionsAndKeep(t *testing.T) {
 		t.Fatal("reload carried playback")
 	}
 	before := m.pictureView()
-	m.opts.KeepScreen = true
+	m.keepScreen = true
 	drainStill(t, m, m.quit())
 	if m.pictureView() != before {
 		t.Fatal("keep changed the presented viewport")
@@ -296,7 +296,7 @@ func TestTypesetLayersPlaybackFinishes(t *testing.T) {
 				t.Fatal(err)
 			}
 			files["a.gif"].Data = encoded.Bytes()
-			m := New(Options{Files: []string{"page.md"}, FilesFS: files, Typeset: true, Render: render, DPI: 150, Page: 1})
+			m := New(Options{Files: []string{"page.md"}, Render: render, Settings: document.Settings{Typeset: true, DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 			t.Cleanup(func() { m.Close() })
 			m.width, m.height = 80, 30
 			drainAnimation(t, m, m.load(false))

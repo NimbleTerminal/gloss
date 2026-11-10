@@ -34,20 +34,20 @@ type fontPreviewResult struct {
 type fontSaved struct{ err error }
 
 func (m *Model) setFont(name, mono string) tea.Cmd {
-	if document.FontKey(m.opts.Font, m.opts.Mono) == document.FontKey(name, mono) {
+	if document.FontKey(m.settings.Font, m.settings.Mono) == document.FontKey(name, mono) {
 		return nil
 	}
-	m.opts.Font, m.opts.Mono = name, mono
+	m.settings.Font, m.settings.Mono = name, mono
 	return m.queueTypesetReflow()
 }
 func (m *Model) openFontPicker() tea.Cmd {
 	id := nextOwnerID()
-	p := &fontPicker{owner: id, font: m.opts.Font, mono: m.opts.Mono}
+	p := &fontPicker{owner: id, font: m.settings.Font, mono: m.settings.Mono}
 	p.pic = ntpicture.New(ntpicture.Options{Session: m.terminal, HostGeometry: true,
 		Render: ntpicture.Config{KittyZ: -1, Background: m.palette().Background, KittyFormat: ntpicture.KittyFormatZlib},
 	})
 	for i, l := range document.FontLooks() {
-		if l.Name == m.opts.Font {
+		if l.Name == m.settings.Font {
 			p.cursor = i
 		}
 	}
@@ -81,7 +81,7 @@ func (m *Model) layoutFontPicker() tea.Cmd {
 	p.cancel = cancel
 	owner, revision := p.owner, p.revision
 	source := m.typeset.Source
-	palette, mono := theme.Typeset(m.theme), m.opts.Mono
+	palette, mono := theme.Typeset(m.theme), m.settings.Mono
 	cmds = append(cmds, func() tea.Msg {
 		defer cancel()
 		im, err := document.FontPreview(ctx, source, palette, mono, w*max(1, cw), h*max(1, ch))
@@ -125,8 +125,8 @@ func (m *Model) fontPickerKey(k string) tea.Cmd {
 	case "esc", "f":
 		return m.closeLayer()
 	case "Q":
-		m.keepOnMainScreen = !m.opts.KeepScreen
-		m.opts.KeepScreen = true
+		m.keepOnMainScreen = !m.keepScreen
+		m.keepScreen = true
 		return m.quit()
 	case "ctrl+c", "q":
 		return m.quit()
@@ -138,7 +138,7 @@ func (m *Model) fontPickerKey(k string) tea.Cmd {
 	case "down", "j":
 		p.cursor = min(3, p.cursor+1)
 	case "enter":
-		name, mono := m.opts.Font, m.opts.Mono
+		name, mono := m.settings.Font, m.settings.Mono
 		cleanup := m.clearFontPicker()
 		m.layer = layerNone
 		if save := m.opts.SaveFont; save != nil {
@@ -148,7 +148,7 @@ func (m *Model) fontPickerKey(k string) tea.Cmd {
 	default:
 		return nil
 	}
-	return tea.Batch(m.setFont(document.FontLooks()[p.cursor].Name, m.opts.Mono), m.showFontPreview())
+	return tea.Batch(m.setFont(document.FontLooks()[p.cursor].Name, m.settings.Mono), m.showFontPreview())
 }
 func (m *Model) fontPickerView() string {
 	p := m.fontPicker

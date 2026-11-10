@@ -39,7 +39,7 @@ func TestPreviewKittyPresentation(t *testing.T) {
 }
 
 func TestMenuSelectionCancelAndOpen(t *testing.T) {
-	m := New(Options{Files: []string{"a.pdf", "b.svg", "c.stl"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{"a.pdf", "b.svg", "c.stl"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.page, m.zoom = 4, 2
 	m.Update(press("m"))
@@ -60,7 +60,7 @@ func TestMenuSelectionCancelAndOpen(t *testing.T) {
 }
 
 func TestMenuPreviewIsolation(t *testing.T) {
-	m := New(Options{Files: []string{"a.pdf", "b.svg"}, Render: "glyph", Menu: true, Preview: true, Page: 1, DPI: 150})
+	m := New(Options{Files: []string{"a.pdf", "b.svg"}, Render: "glyph", Menu: true, Preview: true, Settings: document.Settings{Page: 1, DPI: 150}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	if m.preview == nil || m.preview.ownerID == m.ownerID {
@@ -89,7 +89,7 @@ func TestMenuScrollAndResize(t *testing.T) {
 	for i := range files {
 		files[i] = fmt.Sprintf("folder/file-%03d.svg", i)
 	}
-	m := New(Options{Files: files, Menu: true, Render: "glyph", Page: 1})
+	m := New(Options{Files: files, Menu: true, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	for _, sz := range []tea.WindowSizeMsg{{Width: 100, Height: 24}, {Width: 20, Height: 6}, {Width: 2, Height: 3}} {
 		m.Update(sz)
@@ -160,7 +160,7 @@ func TestPreviewDisposalDeletesAllGraphics(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			old.opts.Render3D = "software"
+			old.settings.Render3D = "software"
 			drainAnimation(t, m, old.showMesh(document.Result{Mesh: mesh}, nil))
 			if !old.meshKitty() || old.widget.PictureStatus().Presented == 0 {
 				t.Fatal("mesh was not presented in Kitty mode")
@@ -261,13 +261,13 @@ func TestPreviewDrawsMeshesAsTheViewerDoes(t *testing.T) {
 	// The GPU comes first in the preview too, and software is what
 	// nt3d falls back to; a renderer asked for by name is kept.
 	for _, mode := range []string{"auto", "software", "wireframe"} {
-		m := New(Options{Files: []string{"a.stl", "b.stl"}, Render: "glyph", Render3D: mode, Menu: true, Preview: true, Page: 1, DPI: 150})
+		m := New(Options{Files: []string{"a.stl", "b.stl"}, Render: "glyph", Menu: true, Preview: true, Settings: document.Settings{Render3D: mode, Page: 1, DPI: 150}})
 		m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
-		if m.preview == nil || m.preview.opts.Render3D != mode {
-			t.Fatalf("--3d %s: the preview draws with %q", mode, m.preview.opts.Render3D)
+		if m.preview == nil || m.preview.settings.Render3D != mode {
+			t.Fatalf("--3d %s: the preview draws with %q", mode, m.preview.settings.Render3D)
 		}
-		if m.preview.opts.DPI != 96 {
-			t.Fatalf("previews of PDFs stay at reduced DPI: %d", m.preview.opts.DPI)
+		if m.preview.settings.DPI != 96 {
+			t.Fatalf("previews of PDFs stay at reduced DPI: %d", m.preview.settings.DPI)
 		}
 		m.Close()
 	}
@@ -281,19 +281,19 @@ func TestListColumnFitsItsNames(t *testing.T) {
 		t.Fatalf("list %d wide, preview %d", lw, m.previewWidth())
 	}
 	// A long name widens it, up to the old bound.
-	m.opts.Files = append(m.opts.Files, samples+strings.Repeat("a-very-long-name-", 5)+".png")
+	m.files = append(m.files, samples+strings.Repeat("a-very-long-name-", 5)+".png")
 	if lw := m.listWidth(); lw != min(40, 120/2) {
 		t.Fatalf("list %d wide for a long name", lw)
 	}
 	// Never so narrow that a number and a name cannot show.
-	m.opts.Files = []string{"a.png"}
+	m.files = []string{"a.png"}
 	if lw := m.listWidth(); lw < 16 {
 		t.Fatalf("list %d wide", lw)
 	}
 }
 
 func TestPreviewIsOnlyThePicture(t *testing.T) {
-	m := viewing(t, Options{Files: []string{samples + "tetrahedron.stl", samples + "readme.md"}, Menu: true, Preview: true, Render3D: "software"}, "stl")
+	m := viewing(t, Options{Files: []string{samples + "tetrahedron.stl", samples + "readme.md"}, Menu: true, Preview: true, Settings: document.Settings{Render3D: "software"}}, "stl")
 	send(m, tea.WindowSizeMsg{Width: 120, Height: 30})
 	if m.preview == nil {
 		t.Fatal("no preview")
@@ -338,7 +338,7 @@ func TestListColumnsAreJustified(t *testing.T) {
 // A browser's dropped files are listed by their names, not under the folder
 // that holds them in memory.
 func TestMenuListsDroppedFilesByName(t *testing.T) {
-	m := New(Options{Files: []string{"dropped/plate.3mf", "notes/dropped/a.txt"}, Render: "glyph", Menu: true, Page: 1, DPI: 72})
+	m := New(Options{Files: []string{"dropped/plate.3mf", "notes/dropped/a.txt"}, Render: "glyph", Menu: true, Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 10})
 	view := ansi.Strip(m.menuView())
@@ -348,7 +348,7 @@ func TestMenuListsDroppedFilesByName(t *testing.T) {
 }
 
 func TestMenuMouseSelectsAndOpens(t *testing.T) {
-	m := New(Options{Files: []string{"a.pdf", "b.svg", "c.stl"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{"a.pdf", "b.svg", "c.stl"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 10})
 	m.Update(press("m"))

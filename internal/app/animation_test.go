@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/gif"
 	"io"
+	"nimbleterminal.dev/gloss/internal/document"
 	"reflect"
 	"strings"
 	"testing"
@@ -78,7 +79,7 @@ func animated(t *testing.T, render string, loop int) *Model {
 	if err := gif.EncodeAll(&b, &gif.GIF{Image: []*image.Paletted{first, second}, Delay: []int{65535, 2}, LoopCount: loop}); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{"motion.gif", "still.gif"}, FilesFS: fstest.MapFS{"motion.gif": {Data: b.Bytes()}, "still.gif": {Data: b.Bytes()}}, Render: render, Page: 1})
+	m := New(Options{Files: []string{"motion.gif", "still.gif"}, Render: render, Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{"motion.gif": {Data: b.Bytes()}, "still.gif": {Data: b.Bytes()}}}})
 	t.Cleanup(func() { m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 12})
 	m.generation = 1
@@ -147,7 +148,7 @@ func TestGIFFinitePlaybackRestartAndSeek(t *testing.T) {
 				t.Fatal(err)
 			}
 			stage := 0
-			model := &animationObserver{Model: New(Options{Files: []string{"once.gif"}, FilesFS: fstest.MapFS{"once.gif": {Data: b.Bytes()}}, Render: render, Page: 1})}
+			model := &animationObserver{Model: New(Options{Files: []string{"once.gif"}, Render: render, Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{"once.gif": {Data: b.Bytes()}}}})}
 			defer model.Close()
 
 			model.control = func(m *Model) (tea.Cmd, bool) {
@@ -213,7 +214,7 @@ func TestGIFActualEventLoop(t *testing.T) {
 		for _, file := range []string{"motion.gif", "motion.webp"} {
 			t.Run(render+"/"+file, func(t *testing.T) {
 
-				model := &animationObserver{Model: New(Options{Files: []string{file}, FilesFS: examples.Files, Render: render, Page: 1})}
+				model := &animationObserver{Model: New(Options{Files: []string{file}, Render: render, Settings: document.Settings{Page: 1}, Host: Host{FilesFS: examples.Files}})}
 				defer model.Close()
 				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 				defer cancel()
@@ -367,7 +368,7 @@ func TestGIFKeepPreservesPresentedFrame(t *testing.T) {
 	shown := m.playback.Status().Presented
 	view := m.pictureView()
 	pending := m.seekAnimation(2)
-	m.opts.KeepScreen = true
+	m.keepScreen = true
 	drainAnimation(t, m, m.quit())
 	drainAnimation(t, m, pending)
 	if m.pictureView() != view || m.playback.Status().Presented != shown {
@@ -400,7 +401,7 @@ func TestGIFKeepScreenSwitchRetransmits(t *testing.T) {
 	for _, mainScreen := range []bool{false, true} {
 		t.Run(fmt.Sprintf("main=%v", mainScreen), func(t *testing.T) {
 			m := animated(t, "kitty", 0)
-			m.opts.KeepScreen = mainScreen
+			m.keepScreen = mainScreen
 			c, view := m.playback, m.playback.View()
 			_, cmd := m.Update(press("Q"))
 			var raw strings.Builder

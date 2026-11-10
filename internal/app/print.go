@@ -18,7 +18,7 @@ const printCellWidth, printCellHeight = 10, 20
 
 // PrintView renders the initial content viewport without a Tea event loop,
 // terminal queries, graphics protocols, animations or interactive chrome.
-func PrintView(ctx context.Context, r document.Result, opts Options, width, height int) (string, error) {
+func PrintView(ctx context.Context, r document.Result, opts document.Settings, width, height int) (string, error) {
 	if width < 1 || width > 512 || height < 1 || height > 256 {
 		return "", fmt.Errorf("print viewport must be 1..512 columns by 1..256 rows")
 	}
@@ -130,7 +130,7 @@ func settlePrint(cmd tea.Cmd, update func(tea.Msg) tea.Cmd) error {
 	return nil
 }
 
-func printSheet(sheet *document.Sheet, opts Options, width, height int) string {
+func printSheet(sheet *document.Sheet, opts document.Settings, width, height int) string {
 	v := newSheetView(sheet)
 	v.setHidden(opts.Columns.Hidden(sheet))
 	return v.view(width, height)

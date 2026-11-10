@@ -25,8 +25,39 @@ import (
 	"nimbleterminal.dev/ntvideo"
 )
 
+// Options start a pager: the files it opens, how it runs, the Settings its
+// documents are read and drawn by, and the Host it runs in. New takes the
+// files and the settings as the model's own, since the user changes both;
+// the rest stays as it was given.
 type Options struct {
-	Version     string // Build version shown in help; empty uses dev.
+	document.Settings
+	Host
+	Version       string       // Build version shown in help; empty uses dev.
+	Camera        *nt3d.Camera // Optional initial/reset view for an embedded gallery.
+	StrictMode    bool         // Require OS-confined document loads.
+	VideoSandbox  bool         // Decode video in a sandboxed helper process (silent, software decoding).
+	Files         []string     // What to open first; the model keeps the list from then on.
+	Render        string
+	SystemLang    string // The language without a saved choice, which the picker's System stands for; "" is Lang.
+	SavedLang     string // The kept choice the picker opens on; "" is System.
+	LangFixed     bool   // --lang or GLOSS_LANG decided the language, over any saved choice.
+	ThemeChoices  []theme.Choice
+	Accept        document.AcceptFilter
+	Menu, Preview bool
+	Browse        string // Folder to open the file browser in at the start.
+	KeepScreen    bool   // Draw on the main screen; the last view stays after quitting.
+	Pick          bool   // The caller waits for files: Enter sends them, and ends the viewer.
+	Prompt        string // What the caller asks of the user, shown in a box throughout.
+	PromptTop     bool   // The box above the body, rather than below it.
+	// Background is the color behind a mesh; nil keeps the default.
+	Background *color.RGBA
+	terminal   *ntpicture.TerminalSession // Shared with previews on this terminal.
+}
+
+// Host is what the program embedding the pager lends it: ways out to the
+// system, the network and the user's saved choices. Each is nil where the
+// host has no such thing, and what would use it is then not offered.
+type Host struct {
 	OpenWith    openwith.Host
 	IsTemporary func(string) bool
 	// OpenLink asks the embedding host to open an explicitly clicked web URL.
@@ -39,69 +70,26 @@ type Options struct {
 	// viewer's own temporaries, and gives its path. The file is the host's to
 	// remove, never overwrites another, and is not the user's document. Nil
 	// where there is no such folder.
-	Scratch                func(name string, data []byte) (string, error)
-	Camera                 *nt3d.Camera    // Optional initial/reset view for an embedded gallery.
-	Views                  []document.View // Views of a mesh asked for: the first is where the viewer starts.
-	Times                  []time.Duration // Moments of a video asked for: an export draws them, the viewer starts at the first.
-	FrameCount             int             // Frames of a video to export, spread through it.
-	StrictMode             bool            // Require OS-confined document loads.
-	VideoSandbox           bool            // Decode video in a sandboxed helper process (silent, software decoding).
-	FilesFS                fs.FS           // Optional embedded files for the browser demo.
-	Files                  []string
-	Stdin                  string // The file standard input was read into, if one of Files is it.
-	Type, Render, Render3D string
-	MarkdownMode           string
-	Typeset                bool
-	LineNumbers            bool // Show file line numbers in text and typeset views of line-based documents.
-	ChopLines              bool // Cut long lines at the right edge instead of wrapping them, as less -S does.
-	Theme                  string
-	Lang                   string             // The user's language tag, as es-MX; "" is English, and leaves handoff pages to the browser.
-	SystemLang             string             // The language without a saved choice, which the picker's System stands for; "" is Lang.
-	SaveLang               func(string) error // Keeps the picker's choice; "" is System. Nil where nothing is saved.
-	SavedLang              string             // The kept choice the picker opens on; "" is System.
-	LangFixed              bool               // --lang or GLOSS_LANG decided the language, over any saved choice.
-	Font, Mono             string
-	SaveFont               func(string, string) error
-	ThemeChoices           []theme.Choice
-	SaveTheme              func(string) error
-	Accept                 document.AcceptFilter
-	Page, DPI              int
-	Menu, Preview          bool
-	Browse                 string // Folder to open the file browser in at the start.
-	KeepScreen             bool   // Draw on the main screen; the last view stays after quitting.
-	Pick                   bool   // The caller waits for files: Enter sends them, and ends the viewer.
-	Prompt                 string // What the caller asks of the user, shown in a box throughout.
-	PromptTop              bool   // The box above the body, rather than below it.
-	// Drops delivers files handed over from outside the terminal, as the
-	// page serving the viewer does with what is dropped on it.
-	Drops <-chan []string
-	// OnQuit tells an embedding host that the user deliberately finished.
-	OnQuit func()
+	Scratch func(name string, data []byte) (string, error)
+	// Save stores an export and returns the name it was given. Nil writes to
+	// the working directory; the browser demo offers a download instead.
+	Save func(name string, png []byte) (string, error)
 	// Fetch downloads a web address to a file and returns its path. Nil
 	// leaves the network alone, which is the default.
 	Fetch func(address string) (string, error)
 	// Maps is the online map provider the user named, for tiles under maps
 	// and place lookup. Nil, the default, keeps maps offline; it is nil in
 	// the browser, --serve and every headless mode.
-	Maps *MapProvider
-	// Columns picks the columns of every sheet to show; the rest are hidden.
-	Columns document.ColumnFilter
-	// Parts picks the parts of every 3MF to show; the rest are left out.
-	Parts document.PartFilter
-	// Up is the axis STL, OBJ and PLY files treat as up, "y" or "z"; empty
-	// takes each format's usual one.
-	Up string
-	// Color paints the faces of a mesh that its file left plain.
-	Color *color.RGBA
-	// Background is the color behind a mesh; nil keeps the default.
-	Background *color.RGBA
-	terminal   *ntpicture.TerminalSession // Shared with previews on this terminal.
-	// Save stores an export and returns the name it was given. Nil writes to
-	// the working directory; the browser demo offers a download instead.
-	Save              func(name string, png []byte) (string, error)
-	Output, OutputDir string
-	MaxEdge           int
-	MarkdownBase      string // Base directory for piped Markdown assets.
+	Maps      *MapProvider
+	SaveLang  func(string) error // Keeps the picker's choice; "" is System. Nil where nothing is saved.
+	SaveFont  func(string, string) error
+	SaveTheme func(string) error
+	// Drops delivers files handed over from outside the terminal, as the
+	// page serving the viewer does with what is dropped on it.
+	Drops <-chan []string
+	// OnQuit tells an embedding host that the user deliberately finished.
+	OnQuit  func()
+	FilesFS fs.FS // Optional embedded files for the browser demo.
 }
 
 // meshState is what the model keeps for a mesh on a 3D widget: the widget
@@ -235,7 +223,15 @@ type Model struct {
 	helpOffset int // Rows the help page is scrolled, where it is taller than the screen.
 	browserState
 
+	// opts is how the pager was started, and is not written to afterwards.
+	// What the user changes while it runs is kept beside it: the files open,
+	// the settings their documents are read by, and these three choices.
 	opts                     Options
+	files                    []string
+	settings                 document.Settings
+	previewOn                bool   // The list shows a preview pane beside it.
+	keepScreen               bool   // Draw on the main screen; the last view stays after quitting.
+	savedLang                string // The language choice kept; "" is System.
 	loader                   *document.Loader
 	terminal                 *ntpicture.TerminalSession
 	ownTerminal              bool
@@ -291,25 +287,29 @@ func New(opts Options) *Model {
 		opts.Version = "dev"
 	}
 	if opts.SystemLang == "" {
-		opts.SystemLang = opts.Lang
+		opts.SystemLang = opts.Settings.Lang
 	}
 	ownTerminal := opts.terminal == nil
 	if ownTerminal {
 		opts.terminal = newTerminalSession(opts.Render)
 	}
 	id := nextOwnerID()
-	m := &Model{opts: opts, terminal: opts.terminal, ownTerminal: ownTerminal, meshState: meshState{tint: opts.Color, bg: opts.Background}, loader: &document.Loader{Files: opts.FilesFS, RequireConfinement: opts.StrictMode}, ownerID: id, kitty: opts.Render != "glyph" && opts.terminal.Snapshot().Kitty == ntpicture.KittyCapabilitySupported, page: opts.Page, pages: 1, autoKitty: opts.Render != "glyph"}
-	if len(opts.Times) > 0 {
-		m.savedVideoAt = opts.Times[0] // The first video opened starts there.
+	// The model's own from here on: a read of them through opts would be of
+	// what was asked for at the start, so opts no longer holds them.
+	files, settings := opts.Files, opts.Settings
+	opts.Files, opts.Settings = nil, document.Settings{}
+	m := &Model{opts: opts, files: files, settings: settings, previewOn: opts.Preview, keepScreen: opts.KeepScreen, savedLang: opts.SavedLang, terminal: opts.terminal, ownTerminal: ownTerminal, meshState: meshState{tint: settings.Color, bg: opts.Background}, loader: &document.Loader{Files: opts.FilesFS, RequireConfinement: opts.StrictMode}, ownerID: id, kitty: opts.Render != "glyph" && opts.terminal.Snapshot().Kitty == ntpicture.KittyCapabilitySupported, page: settings.Page, pages: 1, autoKitty: opts.Render != "glyph"}
+	if len(settings.Times) > 0 {
+		m.savedVideoAt = settings.Times[0] // The first video opened starts there.
 	}
-	m.lineNumbers, m.chopLines = opts.LineNumbers, opts.ChopLines
+	m.lineNumbers, m.chopLines = settings.LineNumbers, settings.ChopLines
 	m.theme = "dark"
 	m.detectedTheme = "dark"
-	m.typesetFont = document.FontKey(opts.Font, opts.Mono)
-	if opts.Theme != "" && opts.Theme != "auto" {
-		m.theme = theme.Resolve(opts.Theme)
+	m.typesetFont = document.FontKey(settings.Font, settings.Mono)
+	if settings.Theme != "" && settings.Theme != "auto" {
+		m.theme = theme.Resolve(settings.Theme)
 	}
-	if (opts.Menu || opts.Preview) && len(opts.Files) > 0 {
+	if (opts.Menu || opts.Preview) && len(files) > 0 {
 		m.screen = screenList
 	}
 	m.lastCellW, m.lastCellH = m.cellPixelSize()
@@ -382,7 +382,7 @@ func (m *Model) quit() tea.Cmd {
 	m.clearSearch()
 	stopped := m.stopAnimation()
 	qrCleanup := tea.Batch(stopped, m.clearQR(), m.clearFontPicker())
-	if !m.opts.KeepScreen {
+	if !m.keepScreen {
 		return tea.Sequence(tea.Batch(qrCleanup, m.clearGraphics(), m.disposePreview()), settleMouse, tea.Quit)
 	}
 	m.quitting, m.help = true, false
@@ -400,13 +400,13 @@ func (m *Model) quit() tea.Cmd {
 	return tea.Sequence(tea.Batch(qrCleanup, markdownCleanup, m.keepAnimationPicture(), keepViewer), settleMouse, tea.Quit)
 }
 
-// IsStdin says whether path is the file standard input was read into.
-func (o Options) IsStdin(path string) bool { return o.Stdin != "" && path == o.Stdin }
-
 // request is what the loader is asked for the current file and page.
 func (m *Model) request(reload bool) document.Request {
-	q := document.Request{Path: m.opts.Files[m.index], Type: m.opts.Type, MarkdownMode: m.opts.MarkdownMode, Typeset: m.opts.Typeset, Theme: DocumentTheme(m.theme), Locale: DocumentLocale(m.opts.Lang), Font: m.opts.Font, Mono: m.opts.Mono, Page: m.page, DPI: m.opts.DPI, Generation: m.generation, Reload: reload, Preview: m.isPreview, Animate: !m.isPreview,
-		Stdin: m.opts.IsStdin(m.opts.Files[m.index]), Parts: m.opts.Parts, Up: m.opts.Up, Shown: m.partsShown, Color: m.tint, PaintAll: m.tintAll}
+	// The page, the paint and the gutter are as the user has them now, not
+	// as the settings started them.
+	q := m.settings.Request(m.files[m.index], DocumentTheme(m.theme))
+	q.Page, q.Generation, q.Reload, q.Preview, q.Animate = m.page, m.generation, reload, m.isPreview, !m.isPreview
+	q.Shown, q.Color, q.PaintAll = m.partsShown, m.tint, m.tintAll
 	m.diagramsDark = theme.Dark(m.theme)
 	q.TypesetWidth = m.typesetMeasure()
 	q.TypesetLineNumbers, q.TypesetChop = m.lineNumbers, m.chopLines
@@ -418,7 +418,7 @@ func (m *Model) request(reload bool) document.Request {
 			q.Playback = m.typesetLayers.Positions()
 		}
 	}
-	if m.opts.typesetEnabled() && !m.isPreview {
+	if m.settings.TypesetOn() && !m.isPreview {
 		view := m.typesetViewport()
 		if m.typeset == nil && m.page > 1 {
 			view.Top = (m.page - 1) * 1125
@@ -431,9 +431,6 @@ func (m *Model) request(reload bool) document.Request {
 		}
 		q.TypesetFocus, q.TypesetMarks = m.typesetFocus, m.typesetHover
 	}
-	if m.opts.IsStdin(q.Path) {
-		q.BaseDir = m.opts.MarkdownBase
-	}
 	return q
 }
 
@@ -441,10 +438,10 @@ func (m *Model) load(reload bool) tea.Cmd {
 	if reload {
 		m.clearSearch()
 	}
-	if len(m.opts.Files) == 0 {
+	if len(m.files) == 0 {
 		return nil
 	}
-	if m.opts.typesetEnabled() && m.width == 0 && !m.isPreview {
+	if m.settings.TypesetOn() && m.width == 0 && !m.isPreview {
 		m.typesetWaitSize, m.loading = true, true
 		return nil
 	}
@@ -495,7 +492,7 @@ func (m *Model) bodyHeight() int {
 
 func (m *Model) switchFile(delta int) tea.Cmd {
 	i := m.index + delta
-	if i < 0 || i >= len(m.opts.Files) {
+	if i < 0 || i >= len(m.files) {
 		return nil
 	}
 	return m.show(i)
@@ -750,7 +747,7 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 			name = "dark"
 		}
 		m.detectedTheme = name
-		if m.themePicker != nil || m.opts.Theme != "" && m.opts.Theme != "auto" {
+		if m.themePicker != nil || m.settings.Theme != "" && m.settings.Theme != "auto" {
 			return nil
 		}
 		return m.applyTheme(name)
@@ -987,7 +984,7 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 	m.kind, m.page, m.pages = v.Kind, v.Page, v.Pages
 	if v.Sheet != nil {
 		m.source, m.sheet = nil, newSheetView(v.Sheet)
-		m.sheet.setHidden(m.opts.Columns.Hidden(v.Sheet))
+		m.sheet.setHidden(m.settings.Columns.Hidden(v.Sheet))
 		if m.savedSheet != nil {
 			m.sheet.setHidden(m.savedSheet.hidden)
 			m.sheet.row, m.sheet.col, m.sheet.at = m.savedSheet.row, m.savedSheet.col, m.savedSheet.at
@@ -1056,7 +1053,7 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 // showMesh puts a loaded mesh on a new 3D widget, at the camera it starts from.
 func (m *Model) showMesh(v document.Result, cleanup tea.Cmd) tea.Cmd {
 	mode := nt3d.WebGPU
-	switch m.opts.Render3D {
+	switch m.settings.Render3D {
 	case "software":
 		mode = nt3d.Software
 	case "wireframe":
@@ -1083,8 +1080,8 @@ func (m *Model) showMesh(v document.Result, cleanup tea.Cmd) tea.Cmd {
 	home := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}
 	m.homeView = &home
 	switch {
-	case len(m.opts.Views) > 0:
-		m.homeView = &m.opts.Views[0]
+	case len(m.settings.Views) > 0:
+		m.homeView = &m.settings.Views[0]
 	case m.opts.Camera != nil:
 		m.homeView = nil
 	}

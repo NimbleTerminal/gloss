@@ -31,14 +31,14 @@ func TestThemePickerPreviewCancelAndSave(t *testing.T) {
 		t.Fatal("missing overlay")
 	}
 	drainAnimation(t, m, m.themePickerKey("esc"))
-	if m.theme != "dark" || m.opts.Theme != "auto" || m.layer != layerNone || saved != "" {
+	if m.theme != "dark" || m.settings.Theme != "auto" || m.layer != layerNone || saved != "" {
 		t.Fatal("cancel failed")
 	}
 	press("T")
 	m.themePicker.cursor = 0
 	drainAnimation(t, m, m.themePickerKey("down"))
 	drainAnimation(t, m, m.themePickerKey("enter"))
-	if saved != preview || m.opts.Theme != preview || m.themePicker != nil {
+	if saved != preview || m.settings.Theme != preview || m.themePicker != nil {
 		t.Fatal("confirm failed", saved)
 	}
 	// Explicit selection must ignore terminal background updates.
@@ -59,7 +59,7 @@ func TestThemePickerNarrowAndHostBoundary(t *testing.T) {
 		}
 	}
 	drainAnimation(t, m, m.themePickerKey("enter")) // No persistence callback in web hosts.
-	if m.opts.Theme != "nord" || m.theme != "nord" {
+	if m.settings.Theme != "nord" || m.theme != "nord" {
 		t.Fatal("host theme lost")
 	}
 }

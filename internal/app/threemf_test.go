@@ -53,7 +53,7 @@ func Test3MFStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := viewing(t, Options{Files: []string{"part.3mf"}, Render3D: "software"}, "")
+	m := viewing(t, Options{Files: []string{"part.3mf"}, Settings: document.Settings{Render3D: "software"}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "3mf", Page: 1, Pages: 1, Mesh: mesh})
 	if view := m.View().Content; m.widget == nil || !strings.Contains(view, "3MF · 1 triangle") {
 		t.Fatalf("a 3MF mesh:\n%s", view)
@@ -68,7 +68,7 @@ func Test3MFStatus(t *testing.T) {
 func Test3MFPreviewsByThumbnailAndOpensAsAMesh(t *testing.T) {
 	dir := t.TempDir()
 	model := write3MF(t, filepath.Join(dir, "part.3mf"))
-	m := New(Options{Files: []string{model}, Menu: true, Preview: true, Render: "glyph", Render3D: "software", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{model}, Menu: true, Preview: true, Render: "glyph", Settings: document.Settings{Render3D: "software", Page: 1, DPI: 72}})
 	t.Cleanup(func() { m.Close() })
 	send(m, tea.WindowSizeMsg{Width: 120, Height: 30})
 	pump(m, m.Init(), 0)
@@ -83,7 +83,7 @@ func Test3MFPreviewsByThumbnailAndOpensAsAMesh(t *testing.T) {
 
 func Test3MFExportsFromTheCamera(t *testing.T) {
 	var out saved
-	m := viewing(t, Options{Files: []string{write3MF(t, filepath.Join(t.TempDir(), "part.3mf"))}, MaxEdge: 64, Render3D: "software", Save: out.save(t)}, "")
+	m := viewing(t, Options{Files: []string{write3MF(t, filepath.Join(t.TempDir(), "part.3mf"))}, Settings: document.Settings{MaxEdge: 64, Render3D: "software"}, Host: Host{Save: out.save(t)}}, "")
 	pump(m, m.load(false), 0)
 	if m.widget == nil {
 		t.Fatalf("not loaded: %v", m.err)
@@ -116,7 +116,7 @@ func assembled(t *testing.T) (*Model, *[]bool) {
 		return document.ParseSTL([]byte("solid t\n" + strings.Repeat(face, n) + "endsolid t\n"))
 	}
 	mesh, _ := assemble(nil)
-	m := viewing(t, Options{Files: []string{"assembly.3mf"}, Render3D: "software"}, "")
+	m := viewing(t, Options{Files: []string{"assembly.3mf"}, Settings: document.Settings{Render3D: "software"}}, "")
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	send(m, document.Result{Generation: m.generation, Kind: "3mf", Page: 1, Pages: 1, Mesh: mesh,
 		Parts: []document.Part{{Name: "Base", Triangles: 1}, {Name: "Lid", Triangles: 1}, {Name: "Hinge", Triangles: 1}}, Assemble: assemble})
@@ -168,7 +168,7 @@ func TestPartsOf3MFCanBeHiddenAndFocused(t *testing.T) {
 
 func TestPartsOptionAppliesToAMeshOnLoad(t *testing.T) {
 	filter, _ := document.ParseParts("hinge", "")
-	m := viewing(t, Options{Files: []string{"assembly.3mf"}, Parts: filter, Render3D: "software"}, "")
+	m := viewing(t, Options{Files: []string{"assembly.3mf"}, Settings: document.Settings{Parts: filter, Render3D: "software"}}, "")
 	q := m.request(false)
 	if len(q.Parts.Names) != 1 || q.Parts.Names[0] != "hinge" {
 		t.Fatalf("request: %+v", q.Parts)
@@ -235,7 +235,7 @@ func TestMeshStartsFittedToTheFrame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := viewing(t, Options{Files: []string{"tall.stl"}, Render3D: "software"}, "")
+	m := viewing(t, Options{Files: []string{"tall.stl"}, Settings: document.Settings{Render3D: "software"}}, "")
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	send(m, document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	d := nt3d.DefaultCamera()
@@ -258,7 +258,7 @@ func TestFitFollowsTheFrameUntilTheCameraMoves(t *testing.T) {
 	// the fit is made again for the frame that comes, and the home with
 	// it. Once the camera has been moved, a resize leaves it alone.
 	mesh, _ := document.ParseSTL([]byte(facet))
-	m := viewing(t, Options{Files: []string{"part.stl"}, Render3D: "software"}, "")
+	m := viewing(t, Options{Files: []string{"part.stl"}, Settings: document.Settings{Render3D: "software"}}, "")
 	send(m, document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	send(m, tea.WindowSizeMsg{Width: 160, Height: 30})
 	d := nt3d.DefaultCamera()

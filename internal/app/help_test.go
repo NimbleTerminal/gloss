@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 
 func helpRows(t *testing.T, w, h int, keys ...string) []string {
 	t.Helper()
-	m := New(Options{Files: []string{"a.png"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"a.png"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	m.Update(press("?"))
@@ -77,7 +78,7 @@ func TestHelpStacksAndScrolls(t *testing.T) {
 	if scrolled[0] == rows[0] || !strings.Contains(strings.Join(scrolled, "\n"), "GIFs") {
 		t.Fatalf("down did not scroll the help: %q", scrolled)
 	}
-	m := New(Options{Files: []string{"a.png"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"a.png"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 50, Height: 24})
 	m.Update(press("?"))

@@ -111,7 +111,7 @@ func TestMapProviderTilesAndPlaces(t *testing.T) {
 		}
 		return geocode.Result{Lat: 48.85, Lng: 2.35, Name: "Paris\x1b[31m, France"}, nil
 	})
-	m := mapViewing(t, Options{Maps: &MapProvider{Tiles: testTiles{}, Geocoder: finder}})
+	m := mapViewing(t, Options{Host: Host{Maps: &MapProvider{Tiles: testTiles{}, Geocoder: finder}}})
 	if _, ok := m.mapView.TileSource().(testTiles); !ok {
 		t.Fatal("the named provider's tiles are not under the file")
 	}
@@ -164,7 +164,7 @@ func TestMapWithoutProvider(t *testing.T) {
 }
 
 func TestArchiveKeepsItsTilesUnderAProvider(t *testing.T) {
-	opts := Options{Files: []string{samples + "islands.pmtiles"}, Maps: &MapProvider{Tiles: testTiles{}}}
+	opts := Options{Files: []string{samples + "islands.pmtiles"}, Host: Host{Maps: &MapProvider{Tiles: testTiles{}}}}
 	m := viewing(t, opts, "")
 	var l document.Loader
 	m.Update(l.Load(document.Request{Path: opts.Files[0], Generation: 1}))

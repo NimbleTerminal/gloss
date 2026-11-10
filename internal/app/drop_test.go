@@ -43,19 +43,19 @@ func deliver(m *Model, msg tea.Msg) bool {
 
 func TestPastedPathOpensAfterProbe(t *testing.T) {
 	picture := writePNG(t, filepath.Join(t.TempDir(), "my photo.png"))
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.kind, m.zoom, m.panX = "svg", 2, .25
 	_, cmd := m.Update(tea.PasteMsg{Content: "not a file\n" + strings.ReplaceAll(picture, " ", `\ `) + "\n"})
 	if cmd == nil {
 		t.Fatal("paste of a path was ignored")
 	}
-	if len(m.opts.Files) != 1 || m.index != 0 || m.zoom != 2 || m.panX != .25 || m.loading {
+	if len(m.files) != 1 || m.index != 0 || m.zoom != 2 || m.panX != .25 || m.loading {
 		t.Fatal("the current view changed before the new file was selected")
 	}
 	m.Update(cmd())
-	if len(m.opts.Files) != 2 || m.opts.Files[1] != picture {
-		t.Fatalf("files=%q", m.opts.Files)
+	if len(m.files) != 2 || m.files[1] != picture {
+		t.Fatalf("files=%q", m.files)
 	}
 	if m.index != 1 || m.zoom != 0 || m.panX != 0 || !m.loading || m.listing() {
 		t.Fatalf("new file not opened: index=%d zoom=%d loading=%v menu=%v", m.index, m.zoom, m.loading, m.listing())
@@ -74,14 +74,14 @@ func TestPastedPathOpensAfterProbe(t *testing.T) {
 }
 
 func TestPasteThatIsNotAPathIsIgnored(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	for _, text := range []string{"hello", "please open the picture for me", "", "https://example.com/a.png"} {
 		if deliver(m, tea.PasteMsg{Content: text}) {
 			t.Fatalf("paste %q was treated as a drop", text)
 		}
 	}
-	if len(m.opts.Files) != 1 || m.listing() || m.loading {
+	if len(m.files) != 1 || m.listing() || m.loading {
 		t.Fatal("ignored paste changed the session")
 	}
 }
@@ -103,13 +103,13 @@ func TestDropWithNothingUsableKeepsTheView(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	m.kind, m.zoom = "svg", 3
 	if !deliver(m, tea.PasteMsg{Content: filepath.Join(dir, "notes.bin") + "\n" + huge + "\n" + filepath.Join(dir, "missing.png")}) {
 		t.Fatal("paths were not probed")
 	}
-	if len(m.opts.Files) != 1 || m.index != 0 || m.zoom != 3 || m.listing() || m.loading || m.opener != nil {
+	if len(m.files) != 1 || m.index != 0 || m.zoom != 3 || m.listing() || m.loading || m.opener != nil {
 		t.Fatal("unusable drop changed the view")
 	}
 	skipped := strings.Join(m.Skipped(), "\n")
@@ -123,15 +123,15 @@ func TestDropWithNothingUsableKeepsTheView(t *testing.T) {
 }
 
 func TestDropSeveralOpensMenuOnFirstNewFile(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.kind, m.page, m.zoom, m.help = "svg", 1, 2, true
 	if !deliver(m, DropMsg{Paths: []string{t.TempDir(), samples + "shapes.svg", samples + "readme.md", samples + "landscape.png"}}) {
 		t.Fatal("drop was ignored")
 	}
-	if len(m.opts.Files) != 3 {
-		t.Fatalf("files=%q", m.opts.Files)
+	if len(m.files) != 3 {
+		t.Fatalf("files=%q", m.files)
 	}
 	if !m.listing() || m.help || m.selection != 1 || m.index != 0 || m.zoom != 2 {
 		t.Fatalf("menu=%v help=%v selection=%d index=%d zoom=%d", m.listing(), m.help, m.selection, m.index, m.zoom)
@@ -149,7 +149,7 @@ func TestDropSeveralOpensMenuOnFirstNewFile(t *testing.T) {
 }
 
 func TestDropDoesNotDuplicateListedFiles(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	again, err := filepath.Abs(samples + "readme.md")
 	if err != nil {
@@ -158,13 +158,13 @@ func TestDropDoesNotDuplicateListedFiles(t *testing.T) {
 	if !deliver(m, tea.PasteMsg{Content: again + "\n" + again}) {
 		t.Fatal("drop was ignored")
 	}
-	if len(m.opts.Files) != 2 || m.index != 1 || m.listing() {
-		t.Fatalf("files=%q index=%d menu=%v", m.opts.Files, m.index, m.listing())
+	if len(m.files) != 2 || m.index != 1 || m.listing() {
+		t.Fatalf("files=%q index=%d menu=%v", m.files, m.index, m.listing())
 	}
 }
 
 func TestDropWhileBrowsingTheMenu(t *testing.T) {
-	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Menu: true, Page: 1})
+	m := New(Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}, Render: "glyph", Menu: true, Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	m.Init()
@@ -178,7 +178,7 @@ func TestDropWhileBrowsingTheMenu(t *testing.T) {
 
 func TestEmbeddedSessionTakesDropsButNotPastedPaths(t *testing.T) {
 	files := &document.Overlay{Base: examples.Files}
-	m := New(Options{Files: append([]string(nil), examples.Names...), FilesFS: files, Render: "glyph", Menu: true, Page: 1})
+	m := New(Options{Files: append([]string(nil), examples.Names...), Render: "glyph", Menu: true, Settings: document.Settings{Page: 1}, Host: Host{FilesFS: files}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	if deliver(m, tea.PasteMsg{Content: writePNG(t, filepath.Join(t.TempDir(), "host.png"))}) {
@@ -192,8 +192,8 @@ func TestEmbeddedSessionTakesDropsButNotPastedPaths(t *testing.T) {
 	if !deliver(m, DropMsg{Paths: []string{junk, first, second}}) {
 		t.Fatal("drop was ignored")
 	}
-	if n := len(examples.Names); len(m.opts.Files) != n+2 || m.selection != n || !m.listing() {
-		t.Fatalf("files=%q selection=%d", m.opts.Files, m.selection)
+	if n := len(examples.Names); len(m.files) != n+2 || m.selection != n || !m.listing() {
+		t.Fatalf("files=%q selection=%d", m.files, m.selection)
 	}
 	// Listed by name: their folder in memory is not one the visitor knows.
 	if view := m.View().Content; !strings.Contains(view, "first.png") || !strings.Contains(view, "second.png") || strings.Contains(view, "dropped/first") {
@@ -205,7 +205,7 @@ func TestEmbeddedSessionTakesDropsButNotPastedPaths(t *testing.T) {
 }
 
 func TestDropLeavesTheCameraAlone(t *testing.T) {
-	m := New(Options{Files: []string{samples + "gloss.stl"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{samples + "gloss.stl"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
 	m.kind = "stl"
@@ -227,7 +227,7 @@ func TestDropLeavesTheCameraAlone(t *testing.T) {
 }
 
 func TestEmptySessionIsADropTarget(t *testing.T) {
-	m := New(Options{Render: "glyph", Page: 1, DPI: 72, Menu: true, Preview: true})
+	m := New(Options{Render: "glyph", Menu: true, Preview: true, Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Init()
 	for _, size := range []tea.WindowSizeMsg{{Width: 100, Height: 30}, {Width: 12, Height: 4}, {Width: 1, Height: 1}} {
@@ -303,7 +303,7 @@ func TestEmptySessionIsADropTarget(t *testing.T) {
 		t.Fatalf("help is unavailable before the first file, or does not say where the options are:\n%s", view)
 	}
 	m.Update(press("?"))
-	if !deliver(m, tea.PasteMsg{Content: filepath.Join(t.TempDir(), "missing.png")}) || len(m.opts.Files) != 0 || m.loading {
+	if !deliver(m, tea.PasteMsg{Content: filepath.Join(t.TempDir(), "missing.png")}) || len(m.files) != 0 || m.loading {
 		t.Fatal("an unusable drop must leave the target waiting")
 	}
 	if view := m.View().Content; !strings.Contains(view, "Drop files here to open") || !strings.Contains(view, "skipped 1") {
@@ -313,8 +313,8 @@ func TestEmptySessionIsADropTarget(t *testing.T) {
 	if !deliver(m, tea.PasteMsg{Content: picture}) {
 		t.Fatal("drop was ignored")
 	}
-	if len(m.opts.Files) != 1 || m.index != 0 || !m.loading || m.listing() {
-		t.Fatalf("files=%q index=%d loading=%v menu=%v", m.opts.Files, m.index, m.loading, m.listing())
+	if len(m.files) != 1 || m.index != 0 || !m.loading || m.listing() {
+		t.Fatalf("files=%q index=%d loading=%v menu=%v", m.files, m.index, m.loading, m.listing())
 	}
 	if view := m.View().Content; !strings.Contains(view, "first.png") || strings.Contains(view, "Drop files here") {
 		t.Fatalf("first file not shown:\n%s", view)
@@ -322,15 +322,15 @@ func TestEmptySessionIsADropTarget(t *testing.T) {
 }
 
 func TestEmptySessionOpensMenuForSeveralFiles(t *testing.T) {
-	m := New(Options{Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.Init()
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if !deliver(m, tea.PasteMsg{Content: samples + "shapes.svg " + samples + "readme.md"}) {
 		t.Fatal("drop was ignored")
 	}
-	if !m.listing() || m.selection != 0 || len(m.opts.Files) != 2 {
-		t.Fatalf("menu=%v selection=%d files=%q", m.listing(), m.selection, m.opts.Files)
+	if !m.listing() || m.selection != 0 || len(m.files) != 2 {
+		t.Fatalf("menu=%v selection=%d files=%q", m.listing(), m.selection, m.files)
 	}
 	m.menuKey("enter")
 	if m.listing() || m.index != 0 || !m.loading {
@@ -351,23 +351,23 @@ func TestDroppedFolderOpensTheBrowserThere(t *testing.T) {
 	// A folder beside a file is skipped, as it is on the command line.
 	m = viewing(t, Options{}, "")
 	send(m, tea.PasteMsg{Content: filepath.Join(dir, "alpha.png") + "\n" + dir + "\n"})
-	if m.opener != nil || len(m.opts.Files) != 1 || len(m.Skipped()) != 1 || !strings.Contains(m.Skipped()[0], "is a directory") {
-		t.Fatalf("files=%q skipped=%q", m.opts.Files, m.Skipped())
+	if m.opener != nil || len(m.files) != 1 || len(m.Skipped()) != 1 || !strings.Contains(m.Skipped()[0], "is a directory") {
+		t.Fatalf("files=%q skipped=%q", m.files, m.Skipped())
 	}
 }
 
 func TestDroppedURLRequiresFetch(t *testing.T) {
 	path := writePNG(t, filepath.Join(t.TempDir(), "remote.png"))
 	calls := 0
-	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{samples + "shapes.svg"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	paste := tea.PasteMsg{Content: "https://example.test/remote.png"}
 	if deliver(m, paste) || !strings.Contains(m.note, "--fetch") {
 		t.Fatal("URL fetched without permission")
 	}
 	m.opts.Fetch = func(address string) (string, error) { calls++; return path, nil }
-	if !deliver(m, paste) || calls != 1 || len(m.opts.Files) != 2 {
-		t.Fatalf("calls=%d files=%v", calls, m.opts.Files)
+	if !deliver(m, paste) || calls != 1 || len(m.files) != 2 {
+		t.Fatalf("calls=%d files=%v", calls, m.files)
 	}
 }
 
@@ -376,10 +376,10 @@ func TestDropRequiresSessionFormat(t *testing.T) {
 	if err := os.WriteFile(path, []byte("<!doctype html><html>login</html>"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Accept: "image/*", Type: "image", Render: "glyph", Page: 1})
+	m := New(Options{Accept: "image/*", Render: "glyph", Settings: document.Settings{Type: "image", Page: 1}})
 	defer m.Close()
 	deliver(m, DropMsg{Paths: []string{path}})
-	if len(m.opts.Files) != 0 || len(m.Skipped()) != 1 || !strings.Contains(m.Skipped()[0], "received html") {
-		t.Fatalf("files=%v skipped=%v", m.opts.Files, m.Skipped())
+	if len(m.files) != 0 || len(m.Skipped()) != 1 || !strings.Contains(m.Skipped()[0], "received html") {
+		t.Fatalf("files=%v skipped=%v", m.files, m.Skipped())
 	}
 }

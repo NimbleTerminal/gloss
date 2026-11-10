@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"nimbleterminal.dev/gloss/internal/document"
 	"os"
 	"path/filepath"
 	"strings"
@@ -226,7 +227,7 @@ func TestFetchFolderIsSafeForConcurrentUse(t *testing.T) {
 
 func TestDescribeReportsDownloads(t *testing.T) {
 	address := "https://example.invalid/missing.pdf"
-	opts := options{Options: app.Options{Files: []string{address, "../../examples/shapes.svg"}, Page: 1, DPI: 72}, JSON: true}
+	opts := options{Options: app.Options{Files: []string{address, "../../examples/shapes.svg"}, Settings: document.Settings{Page: 1, DPI: 72}}, JSON: true}
 	opts.Failed = map[string]string{address: "example.invalid: HTTP 404"}
 	opts.Origins = map[string]string{"../../examples/shapes.svg": "https://example.invalid/shapes.svg"}
 	var stdout, stderr bytes.Buffer

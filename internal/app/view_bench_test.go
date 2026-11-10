@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -16,7 +17,7 @@ func kittyTypesetModel(tb testing.TB, cols, rows int) *Model {
 	tb.Helper()
 
 	files := fstest.MapFS{"page.md": &fstest.MapFile{Data: []byte("# A typeset page\n\n" + strings.Repeat("Café and a paragraph.\n\n", 100))}}
-	m := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "kitty", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "kitty", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	tb.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	drainAnimation(tb, m, m.load(false))
@@ -29,7 +30,7 @@ func kittyTypesetModel(tb testing.TB, cols, rows int) *Model {
 func kittyMeshModel(tb testing.TB, cols, rows int) *Model {
 	tb.Helper()
 
-	m := New(Options{Files: []string{"gloss.stl"}, FilesFS: examples.Files, Render: "kitty", Render3D: "software", Page: 1})
+	m := New(Options{Files: []string{"gloss.stl"}, Render: "kitty", Settings: document.Settings{Render3D: "software", Page: 1}, Host: Host{FilesFS: examples.Files}})
 	tb.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	drainAnimation(tb, m, m.load(false))

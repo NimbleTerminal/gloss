@@ -39,7 +39,7 @@ func (m *Model) probeInto(paths []string, r dropResult) tea.Cmd {
 	if len(paths) == 0 {
 		return nil
 	}
-	files, forced, accept := m.opts.FilesFS, m.opts.Type, m.opts.Accept
+	files, forced, accept := m.opts.FilesFS, m.settings.Type, m.opts.Accept
 	strict := m.opts.StrictMode
 	return func() tea.Msg {
 		var folders []string
@@ -80,7 +80,7 @@ func (m *Model) fileIndex(path string) int {
 			return errA == nil && errB == nil && a == b
 		}
 	}
-	for i, file := range m.opts.Files {
+	for i, file := range m.files {
 		if same(file, path) {
 			return i
 		}
@@ -97,8 +97,8 @@ func (m *Model) addDropped(r dropResult) tea.Cmd {
 		}
 		i := m.fileIndex(path)
 		if i < 0 {
-			m.opts.Files = append(m.opts.Files, path)
-			i = len(m.opts.Files) - 1
+			m.files = append(m.files, path)
+			i = len(m.files) - 1
 			if added == 0 {
 				first = i
 			}
@@ -201,17 +201,17 @@ func (m *Model) Picked() []string { return m.picked }
 // picking says what Enter would send, or "" when it would send nothing.
 func (m *Model) picking() string {
 	switch {
-	case !m.opts.Pick || len(m.opts.Files) == 0:
+	case !m.opts.Pick || len(m.files) == 0:
 		return ""
 	case len(m.added) > 1:
 		return i18n.Tn("app.pick.files", "{{.Count}} file", "{{.Count}} files", len(m.added))
 	case len(m.added) == 1:
 		return safe(filepath.Base(m.added[0]))
 	}
-	if m.tableFile(m.opts.Files[m.index]) || m.localLinkFile(m.opts.Files[m.index]) {
+	if m.tableFile(m.files[m.index]) || m.localLinkFile(m.files[m.index]) {
 		return ""
 	}
-	return safe(filepath.Base(m.opts.Files[m.index]))
+	return safe(filepath.Base(m.files[m.index]))
 }
 
 // pick sends what the user handed over. Files the caller offered are
@@ -221,7 +221,7 @@ func (m *Model) pick() tea.Cmd {
 		return nil
 	}
 	if m.picked = append([]string(nil), m.added...); len(m.picked) == 0 {
-		path := m.opts.Files[m.index]
+		path := m.files[m.index]
 		if full, err := filepath.Abs(path); err == nil && m.opts.FilesFS == nil {
 			path = full
 		}

@@ -23,7 +23,7 @@ func qrTable(t *testing.T, render ...string) *Model {
 	if len(render) > 0 {
 		graphics = render[0]
 	}
-	m := New(Options{Files: []string{"book.xlsx"}, Render: graphics, Page: 1, DPI: 72})
+	m := New(Options{Files: []string{"book.xlsx"}, Render: graphics, Settings: document.Settings{Page: 1, DPI: 72}})
 	t.Cleanup(func() { m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.generation = 1

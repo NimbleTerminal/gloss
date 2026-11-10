@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -43,8 +44,8 @@ func TestPickSendsWhatTheUserAdded(t *testing.T) {
 	send(m, press("o"))
 	send(m, typed("trips/coast")...)
 	send(m, enter)
-	if m.opener != nil || len(m.opts.Files) != 3 || m.Picked() != nil {
-		t.Fatalf("choosing in the browser adds the file; it does not send it: %q", m.opts.Files)
+	if m.opener != nil || len(m.files) != 3 || m.Picked() != nil {
+		t.Fatalf("choosing in the browser adds the file; it does not send it: %q", m.files)
 	}
 	_, cmd := m.Update(enter)
 	want := []string{filepath.Join(dir, "alpha.png"), filepath.Join(dir, "beta.svg"), filepath.Join(dir, "trips", "coast.png")}
@@ -104,22 +105,22 @@ func TestDropsArriveFromOutside(t *testing.T) {
 	// A page serving the viewer hands over what is dropped on it.
 	dir := folder(t)
 	drops := make(chan []string, 2)
-	m := New(Options{Drops: drops, Pick: true, Render: "glyph", Page: 1, DPI: 72})
+	m := New(Options{Pick: true, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}, Host: Host{Drops: drops}})
 	t.Cleanup(func() { m.Close() })
 	send(m, tea.WindowSizeMsg{Width: 240, Height: 30})
 	// Two drops wait; having heard one, the viewer must go on listening.
 	drops <- []string{filepath.Join(dir, "alpha.png")}
 	drops <- []string{filepath.Join(dir, "beta.svg"), filepath.Join(dir, "notes.dmg")}
 	pump(m, m.Init(), 0)
-	if len(m.opts.Files) != 2 || len(m.Skipped()) != 1 {
-		t.Fatalf("files=%q skipped=%q", m.opts.Files, m.Skipped())
+	if len(m.files) != 2 || len(m.Skipped()) != 1 {
+		t.Fatalf("files=%q skipped=%q", m.files, m.Skipped())
 	}
 	m.Update(enter)
 	if got := m.Picked(); len(got) != 2 {
 		t.Fatalf("picked %q", got)
 	}
 	// The preview pane is a viewer too, but the drops are not meant for it.
-	browsing := New(Options{Files: []string{filepath.Join(dir, "alpha.png")}, Drops: drops, Pick: true, Menu: true, Preview: true, Render: "glyph", Page: 1})
+	browsing := New(Options{Files: []string{filepath.Join(dir, "alpha.png")}, Pick: true, Menu: true, Preview: true, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{Drops: drops}})
 	t.Cleanup(func() { browsing.Close() })
 	send(browsing, tea.WindowSizeMsg{Width: 240, Height: 30})
 	if browsing.preview == nil || browsing.preview.opts.Drops != nil || browsing.preview.opts.Pick {
@@ -131,8 +132,8 @@ func TestEscapeReturnsToTheListWithPreviews(t *testing.T) {
 	m := viewing(t, Options{Files: []string{samples + "shapes.svg", samples + "readme.md"}}, "svg")
 	send(m, tea.WindowSizeMsg{Width: 120, Height: 30})
 	send(m, escape)
-	if !m.listing() || !m.opts.Preview || m.selection != 0 {
-		t.Fatalf("menu=%v preview=%v selection=%d", m.listing(), m.opts.Preview, m.selection)
+	if !m.listing() || !m.previewOn || m.selection != 0 {
+		t.Fatalf("menu=%v preview=%v selection=%d", m.listing(), m.previewOn, m.selection)
 	}
 	// Esc in the list leaves it, back to the document; the info box and
 	// the help take Esc first.

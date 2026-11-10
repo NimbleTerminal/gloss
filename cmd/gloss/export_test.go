@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"image/png"
+	"nimbleterminal.dev/gloss/internal/document"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,7 @@ import (
 
 func TestExportCLI(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg"}, Output: "-", MaxEdge: 512, Page: 1, DPI: 150}}
+	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg"}, Settings: document.Settings{MaxEdge: 512, Page: 1, DPI: 150}}, Output: "-"}
 	if err := exportFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
@@ -66,10 +67,10 @@ func TestExportHonoursTheRendererAskedFor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := exportRequest(opts.Options, "model.stl", 1); got.MaxEdge != 1536 || got.Path != "model.stl" {
+		if got := exportRequest(opts, "model.stl", 1); got.MaxEdge != 1536 || got.Path != "model.stl" {
 			t.Fatalf("%+v", got)
 		}
-		if got := onCPU(opts.Options); got != cpu {
+		if got := opts.OnCPU(); got != cpu {
 			t.Errorf("--3d %s: on the CPU = %v, want %v", mode, got, cpu)
 		}
 	}
@@ -79,7 +80,7 @@ func TestExportHonoursTheRendererAskedFor(t *testing.T) {
 // resolved here before the loader sees it.
 func TestExportResolvesTheTheme(t *testing.T) {
 	for name, want := range map[string]string{"auto": "light", "": "light", "dark": "dark", "light": "light"} {
-		q := exportRequest(app.Options{Theme: name}, "page.md", 1)
+		q := exportRequest(options{Options: app.Options{Settings: document.Settings{Theme: name}}}, "page.md", 1)
 		if q.Theme.Name != want || q.Theme.Dark != (want == "dark") || q.Theme.Palette.Background.A != 255 {
 			t.Errorf("theme %q: got %+v, want %s", name, q.Theme, want)
 		}

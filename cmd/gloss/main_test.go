@@ -167,7 +167,7 @@ func TestPartFlags(t *testing.T) {
 		t.Fatalf("bad --partn: %v", err)
 	}
 	// Exports and descriptions carry the choice too.
-	if q := exportRequest(opts.Options, "a.3mf", 1); len(q.Parts.Names) != 2 {
+	if q := exportRequest(opts, "a.3mf", 1); len(q.Parts.Names) != 2 {
 		t.Fatalf("export request: %+v", q.Parts)
 	}
 }
@@ -177,7 +177,7 @@ func TestColorFlag(t *testing.T) {
 	if err != nil || opts.Color == nil || opts.Color.R != 255 || opts.Color.G != 140 {
 		t.Fatalf("%+v %v", opts.Color, err)
 	}
-	if q := exportRequest(opts.Options, "a.stl", 1); q.Color == nil {
+	if q := exportRequest(opts, "a.stl", 1); q.Color == nil {
 		t.Fatal("the export does not carry the color")
 	}
 	if opts, _, err := parse([]string{"a.stl"}, &bytes.Buffer{}); err != nil || opts.Color != nil {

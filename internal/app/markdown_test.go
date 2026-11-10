@@ -105,7 +105,7 @@ func TestLineNumbersNumberFencedFileLines(t *testing.T) {
 	}
 	for _, path := range []string{"main.go", "data.json", "records.json", "notes.md"} {
 		t.Run(path, func(t *testing.T) {
-			m := New(Options{Files: []string{path}, FilesFS: files, Render: "glyph", Page: 1})
+			m := New(Options{Files: []string{path}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: files}})
 			defer m.Close()
 			m.width, m.height = 80, 40
 			drainAnimation(t, m, m.load(false))

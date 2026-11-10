@@ -3,6 +3,7 @@ package handoff
 import (
 	"net/http"
 	"net/http/httptest"
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 
@@ -33,7 +34,7 @@ func page(t *testing.T, s *Server, acceptLanguage string) string {
 func pages(t *testing.T, lang string) map[string]*Server {
 	return map[string]*Server{
 		"serve":    {token: "test-token", lang: lang},
-		"pick-web": webPicking(t, app.Options{Lang: lang}),
+		"pick-web": webPicking(t, app.Options{Settings: document.Settings{Lang: lang}}),
 	}
 }
 
@@ -118,7 +119,7 @@ func TestViewerFollowsThePage(t *testing.T) {
 	}
 	s = &Server{token: "test-token", lang: "zh-CN"}
 	page(t, s, "es")
-	if opts := s.viewerOptions(app.Options{Lang: "zh-CN"}); opts.Lang != "zh-CN" {
+	if opts := s.viewerOptions(app.Options{Settings: document.Settings{Lang: "zh-CN"}}); opts.Lang != "zh-CN" {
 		t.Errorf("--lang zh-CN viewer Lang %q", opts.Lang)
 	}
 }

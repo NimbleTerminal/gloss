@@ -560,7 +560,7 @@ pages) takes a `*i18n.Localizer` from `i18n.For(tag)`.
 `i18n.FromEnv`); an unparseable value in the environment is skipped, while a bad
 `--lang` is a usage error. The saved choice is the language picker's (`F2`,
 `internal/app/lang_picker.go`): it previews by `i18n.SetLanguage` and
-`opts.Lang`, Enter loads the document again so `document.Locale` follows, and
+`settings.Lang`, Enter loads the document again so `document.Locale` follows, and
 the native host's `Options.SaveLang` writes `lang` in `theme.Dir()` (removed for
 System, the language without it: `Options.SystemLang`). The picker opens on
 `Options.SavedLang`, the choice in force, and saves only a changed choice; with

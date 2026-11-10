@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -31,7 +32,7 @@ func wantStatus(t *testing.T, v tea.View, state tea.ProgramState, message string
 // and quitting leaves idle behind.
 func TestViewerStatus(t *testing.T) {
 	files := fstest.MapFS{"notes.txt": {Data: []byte("notes\n")}, "broken.json": {Data: []byte("{")}}
-	m := New(Options{Files: []string{"notes.txt", "broken.json"}, FilesFS: files, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"notes.txt", "broken.json"}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 10
 	load := m.load(false)

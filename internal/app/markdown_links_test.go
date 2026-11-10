@@ -170,7 +170,7 @@ func TestLinkedMarkdownImageClick(t *testing.T) {
 
 func TestTypesetLinkHitGeometry(t *testing.T) {
 	const address = "https://example.org/"
-	m := New(Options{Files: []string{"doc.md"}, Typeset: true, Render: "glyph"})
+	m := New(Options{Files: []string{"doc.md"}, Render: "glyph", Settings: document.Settings{Typeset: true}})
 	defer m.Close()
 	m.width, m.height = 40, 12
 	m.kind = "markdown"
@@ -201,7 +201,7 @@ func TestTypesetLinkHitGeometry(t *testing.T) {
 
 func TestTypesetLinkHover(t *testing.T) {
 	const address = "https://example.org/"
-	m := New(Options{Files: []string{"doc.md"}, Typeset: true, Render: "glyph"})
+	m := New(Options{Files: []string{"doc.md"}, Render: "glyph", Settings: document.Settings{Typeset: true}})
 	defer m.Close()
 	m.width, m.height = 40, 12
 	m.kind = "markdown"
@@ -296,7 +296,7 @@ func TestMarkdownLinkPromptOffsetAndHostBoundary(t *testing.T) {
 // back, dropping what the pointer still reports, so no report is left for
 // the shell to show at its prompt.
 func TestQuittingSettlesTheMouse(t *testing.T) {
-	m := New(Options{Files: []string{"doc.md"}, Typeset: true, Render: "glyph"})
+	m := New(Options{Files: []string{"doc.md"}, Render: "glyph", Settings: document.Settings{Typeset: true}})
 	defer m.Close()
 	m.width, m.height = 40, 12
 	m.kind = "markdown"
@@ -345,11 +345,10 @@ func TestFileLinkOpensInGlossAndEnforcesSecurityBoundaries(t *testing.T) {
 
 	m := New(Options{
 		Files: []string{docPath},
-		Pick:  true,
-		OpenLink: func(s string) error {
+		Pick:  true, Host: Host{OpenLink: func(s string) error {
 			t.Fatalf("file:// URL was delegated to OS OpenLink: %q", s)
 			return nil
-		},
+		}},
 	})
 	defer m.Close()
 	m.width, m.height = 80, 12
@@ -397,8 +396,8 @@ func TestFileLinkOpensInGlossAndEnforcesSecurityBoundaries(t *testing.T) {
 	_, cmd := m.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
 	drainAnimation(t, m, cmd)
 
-	if m.index != 1 || filepath.Base(m.opts.Files[m.index]) != "sample.go" {
-		t.Fatalf("did not switch to sample.go: index=%d files=%v note=%q", m.index, m.opts.Files, m.note)
+	if m.index != 1 || filepath.Base(m.files[m.index]) != "sample.go" {
+		t.Fatalf("did not switch to sample.go: index=%d files=%v note=%q", m.index, m.files, m.note)
 	}
 	if m.markdown == nil || m.markdown.lines[m.markdown.offset].line != 25 {
 		t.Fatalf("did not jump to line 25: offset=%d line=%d", m.markdown.offset, m.markdown.lines[m.markdown.offset].line)
@@ -413,8 +412,8 @@ func TestFileLinkOpensInGlossAndEnforcesSecurityBoundaries(t *testing.T) {
 	// Pressing Esc closes sample.go without deleting it from disk and returns to report.md.
 	_, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	drainAnimation(t, m, cmd)
-	if m.index != 0 || len(m.opts.Files) != 1 {
-		t.Fatalf("Esc did not return to report.md: index=%d files=%v", m.index, m.opts.Files)
+	if m.index != 0 || len(m.files) != 1 {
+		t.Fatalf("Esc did not return to report.md: index=%d files=%v", m.index, m.files)
 	}
 	if _, err := os.Stat(codePath); err != nil {
 		t.Fatalf("sample.go was removed from disk on Esc: %v", err)

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestMainScreenIsAnOption(t *testing.T) {
 
 func TestQuittingLeavesTheLastViewOnTheMainScreen(t *testing.T) {
 	m := loaded(t, "photo.png")
-	m.opts.KeepScreen = true
+	m.keepScreen = true
 	if view := m.View().Content; !glyphs(view) || !strings.Contains(view, "q quit") {
 		t.Fatalf("before quitting:\n%s", view)
 	}
@@ -60,7 +61,7 @@ func TestQuittingClearsTheAlternateScreenAsBefore(t *testing.T) {
 
 func TestQuittingFromTheBrowserLeavesTheDocument(t *testing.T) {
 	m := browsing(t, folder(t))
-	m.opts.KeepScreen = true
+	m.keepScreen = true
 	m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if view := m.View().Content; m.opener != nil || strings.Contains(view, "Filter:") || !strings.Contains(view, "alpha.png") {
 		t.Fatalf("last view:\n%s", view)
@@ -70,7 +71,7 @@ func TestQuittingFromTheBrowserLeavesTheDocument(t *testing.T) {
 func TestPagerAndPreviewHaveDistinctMessageOwners(t *testing.T) {
 	seen := map[int]bool{}
 	for range 8 {
-		m := New(Options{Files: []string{"a.png", "b.png"}, Menu: true, Preview: true, Render: "glyph", Page: 1})
+		m := New(Options{Files: []string{"a.png", "b.png"}, Menu: true, Preview: true, Render: "glyph", Settings: document.Settings{Page: 1}})
 		m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 		if m.preview == nil {
 			t.Fatal("no preview")
@@ -102,7 +103,7 @@ func TestShiftQKeepsTheViewWhateverWasLaunched(t *testing.T) {
 	}
 	// With -X, Q and q are the same: the view stays.
 	kept := loaded(t, "photo.png")
-	kept.opts.KeepScreen = true
+	kept.keepScreen = true
 	kept.Update(press("Q"))
 	if view := kept.View(); view.AltScreen || !glyphs(view.Content) {
 		t.Fatalf("with -X:\n%s", view.Content)

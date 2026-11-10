@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -32,7 +33,7 @@ func TestFootnoteClickRoundTrip(t *testing.T) {
 	source := "First[^a].\n\nSecond[^a].\n\n" + strings.Repeat("Filler paragraph.\n\n", 30) + "[^a]: The note body.\n"
 	for _, typeset := range []bool{false, true} {
 		for _, width := range []int{45, 80} {
-			m := New(Options{Files: []string{"notes.md"}, FilesFS: fstest.MapFS{"notes.md": {Data: []byte(source)}}, Typeset: typeset, Render: "glyph", Page: 1, DPI: 150})
+			m := New(Options{Files: []string{"notes.md"}, Render: "glyph", Settings: document.Settings{Typeset: typeset, Page: 1, DPI: 150}, Host: Host{FilesFS: fstest.MapFS{"notes.md": {Data: []byte(source)}}}})
 			t.Cleanup(func() { m.Close() })
 			m.width, m.height = width, 20
 			drainAnimation(t, m, m.load(false))

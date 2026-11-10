@@ -132,7 +132,7 @@ func (m *Model) findKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 			return f.search(), true
 		}
 		if path := f.current(); path != "" {
-			forced, accept := m.opts.Type, m.opts.Accept
+			forced, accept := m.settings.Type, m.opts.Accept
 			strict := m.opts.StrictMode
 			return func() tea.Msg {
 				_, err := document.Probe(path, forced, strict)

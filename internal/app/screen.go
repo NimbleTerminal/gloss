@@ -59,7 +59,7 @@ func (m *Model) closeLayer() tea.Cmd {
 		p := m.themePicker
 		m.themePicker = nil
 		if p != nil {
-			m.opts.Theme = p.option
+			m.settings.Theme = p.option
 			return m.applyTheme(p.original)
 		}
 	case layerLang:

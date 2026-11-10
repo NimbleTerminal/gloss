@@ -18,7 +18,7 @@ type previewResult struct {
 }
 
 func (m *Model) previewWidth() int {
-	if m.screen != screenList || !m.opts.Preview || m.width < 64 || m.bodyHeight() < 7 {
+	if m.screen != screenList || !m.previewOn || m.width < 64 || m.bodyHeight() < 7 {
 		return 0
 	}
 	return m.width - m.listWidth() - 1
@@ -28,11 +28,11 @@ func (m *Model) previewWidth() int {
 // longest, with its number and marks, and no wider than the old bound.
 func (m *Model) listWidth() int {
 	longest := 0
-	for _, f := range m.opts.Files {
+	for _, f := range m.files {
 		longest = max(longest, ansi.StringWidth(safe(filepath.Base(f))))
 	}
 	// A cursor, a mark, a number and two spaces, then the name.
-	return max(16, min(min(40, m.width/2), longest+len(strconv.Itoa(len(m.opts.Files)))+5))
+	return max(16, min(min(40, m.width/2), longest+len(strconv.Itoa(len(m.files)))+5))
 }
 
 func (m *Model) resizePreview() tea.Cmd {
@@ -56,15 +56,17 @@ func (m *Model) updatePreview() tea.Cmd {
 	}
 	if m.preview == nil {
 		opts := m.opts
+		opts.Files, opts.Settings = m.files, m.settings
 		opts.Menu, opts.Preview, opts.Page, opts.Browse = false, false, 1, ""
+		opts.KeepScreen, opts.SavedLang = m.keepScreen, m.savedLang
 		opts.Pick, opts.Drops, opts.Fetch, opts.Prompt = false, nil, nil, ""
+		opts.OpenWith, opts.SaveLang = nil, nil
 		opts.Color, opts.Background = m.tint, m.bg // Previews are painted as the viewer is.
 		// Keep previews inexpensive and independent of the active camera.
 		opts.DPI = min(opts.DPI, 96)
 		m.preview = New(opts)
 		m.preview.theme = m.theme
 		m.preview.isPreview, m.preview.index = true, m.selection
-		m.preview.opts.OpenWith, m.preview.opts.SaveLang = nil, nil
 		_, resize := m.preview.Update(tea.WindowSizeMsg{Width: max(1, m.previewWidth()), Height: m.bodyHeight()})
 		return tea.Sequence(cleanup, tea.Batch(resize, m.preview.Init()))
 	}
@@ -117,7 +119,7 @@ func (m *Model) closeMenu(open bool) tea.Cmd {
 // menuStart is the first file the list shows: the selection stays centered.
 func (m *Model) menuStart() int {
 	h := m.bodyHeight()
-	return max(0, min(m.selection-h/2, len(m.opts.Files)-h))
+	return max(0, min(m.selection-h/2, len(m.files)-h))
 }
 
 // listMouse takes the mouse on the list, as the grid does: a click selects a
@@ -147,7 +149,7 @@ func (m *Model) listMouse(msg tea.MouseMsg) tea.Cmd {
 			return nil
 		}
 		i := m.menuStart() + mouse.Y
-		if i >= len(m.opts.Files) {
+		if i >= len(m.files) {
 			return nil
 		}
 		if i == m.selection {
@@ -157,7 +159,7 @@ func (m *Model) listMouse(msg tea.MouseMsg) tea.Cmd {
 	default:
 		return nil
 	}
-	m.selection = max(0, min(len(m.opts.Files)-1, m.selection))
+	m.selection = max(0, min(len(m.files)-1, m.selection))
 	return m.updatePreview()
 }
 
@@ -216,8 +218,8 @@ func (m *Model) menuKey(k string) tea.Cmd {
 		}
 		return m.openGrid()
 	case "v":
-		m.opts.Preview = !m.opts.Preview
-		if !m.opts.Preview && m.preview != nil {
+		m.previewOn = !m.previewOn
+		if !m.previewOn && m.preview != nil {
 			return m.disposePreview()
 		}
 		return m.updatePreview()
@@ -232,11 +234,11 @@ func (m *Model) menuKey(k string) tea.Cmd {
 	case "home", "g":
 		m.selection = 0
 	case "end", "G":
-		m.selection = len(m.opts.Files) - 1
+		m.selection = len(m.files) - 1
 	default:
 		return nil
 	}
-	m.selection = max(0, min(len(m.opts.Files)-1, m.selection))
+	m.selection = max(0, min(len(m.files)-1, m.selection))
 	return m.updatePreview()
 }
 
@@ -250,9 +252,9 @@ func (m *Model) menuView() string {
 		w -= pw + 1
 	}
 	start := m.menuStart()
-	digits := len(strconv.Itoa(len(m.opts.Files))) // Numbers stand right-aligned, names in one column.
+	digits := len(strconv.Itoa(len(m.files))) // Numbers stand right-aligned, names in one column.
 	lines := make([]string, 0, h)
-	for i := start; i < len(m.opts.Files) && len(lines) < h; i++ {
+	for i := start; i < len(m.files) && len(lines) < h; i++ {
 		cursor, current := " ", " "
 		if i == m.selection {
 			cursor = ">"
@@ -262,9 +264,9 @@ func (m *Model) menuView() string {
 		}
 		// Files dropped in a browser live in its "dropped" folder, which
 		// is no folder the visitor knows.
-		name := safe(strings.TrimPrefix(m.opts.Files[i], "dropped/"))
+		name := safe(strings.TrimPrefix(m.files[i], "dropped/"))
 		if pw > 0 {
-			name = safe(filepath.Base(m.opts.Files[i])) // The preview says the rest.
+			name = safe(filepath.Base(m.files[i])) // The preview says the rest.
 		}
 		line := ansi.Truncate(fmt.Sprintf("%s%s %*d  %s", cursor, current, digits, i+1, name), w, "…")
 		style := lipgloss.NewStyle().Width(w)

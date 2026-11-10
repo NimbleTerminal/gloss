@@ -70,7 +70,7 @@ func TestCropPanningAndNonzeroOrigin(t *testing.T) {
 }
 
 func TestNavigationAndStaleResults(t *testing.T) {
-	m := New(Options{Files: []string{"a.pdf", "b.svg"}, Page: 1, DPI: 72, Render: "glyph"})
+	m := New(Options{Files: []string{"a.pdf", "b.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.kind, m.pages, m.generation = "pdf", 3, 1
 	m.Update(press("n"))
@@ -97,7 +97,7 @@ func TestNavigationAndStaleResults(t *testing.T) {
 }
 
 func TestViewFitsAndSanitizes(t *testing.T) {
-	m := New(Options{Files: []string{"evil\x1b]2;title\a.png"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"evil\x1b]2;title\a.png"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	for _, size := range []tea.WindowSizeMsg{{Width: 80, Height: 24}, {Width: 10, Height: 4}, {Width: 1, Height: 1}} {
 		m.Update(size)
@@ -119,7 +119,7 @@ func TestViewFitsAndSanitizes(t *testing.T) {
 }
 
 func TestHelpFitsAStandardTerminal(t *testing.T) {
-	m := New(Options{Version: "v1.2.3", Files: []string{"a.png"}, Render: "glyph", Page: 1})
+	m := New(Options{Version: "v1.2.3", Files: []string{"a.png"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m.Update(press("?"))
@@ -154,7 +154,7 @@ func TestRTogglesMeshRotationAtOnce(t *testing.T) {
 
 // The help ends on the address of the documentation, as a hyperlink.
 func TestHelpLinksToTheDocs(t *testing.T) {
-	m := New(Options{Files: []string{"a.png"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"a.png"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	defer m.Close()
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m.Update(press("?"))
@@ -174,7 +174,7 @@ func TestHelpLinksToTheDocs(t *testing.T) {
 // A PDF's worker serves all its pages, so turning a page leaves the loads'
 // context alone; leaving the document, or closing, ends it.
 func TestPDFLoadsEndWithTheDocument(t *testing.T) {
-	m := New(Options{Files: []string{"a.pdf", "b.svg"}, Page: 1, DPI: 72, Render: "glyph"})
+	m := New(Options{Files: []string{"a.pdf", "b.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.load(false)
 	opened := m.documentCtx

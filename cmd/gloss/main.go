@@ -47,30 +47,34 @@ type options struct {
 	themeExplicit bool
 	fontExplicit  bool
 	app.Options
-	Serve, NoOpen bool
-	PickWeb       bool // Experimental upload-only page, without a terminal viewer.
-	Listen        string
-	AdvertiseHost string
-	Timeout       time.Duration
-	Info, JSON    bool
-	Apps          bool
-	FetchAllowed  bool
-	UserAgent     string            // What downloads send as their User-Agent; see userAgent.
-	Origins       map[string]string // The address each downloaded argument came from, by file.
-	Failed        map[string]string // Why an address among the arguments could not be downloaded, when --info goes on without it.
-	Globs         []string
-	Text          bool           // Take the text out, rather than draw.
-	Grep          *regexp.Regexp // Search the text layer of PDF pages for this, and report the matches.
-	Pages         pageRange      // What --page asked for; Page holds it when it is one.
-	Resume        string         // Token of a detached pick whose answer is wanted.
-	Status        string         // Token of a detached pick whose state is wanted, now.
-	Cancel        string         // Token of a detached session to end, files and all.
-	Detached      string         // Set on the server a detached start runs: its token.
-	VisionProfile string         // A convenience alias for a max edge; --max-edge is the stable flag.
-	EdgeReason    string         // Why the alias chose its edge, for the manifest.
-	SkillKind     string         // What gloss skill install installs: agent or rex; empty when it does not.
-	SkillInstall  string         // Where gloss skill install writes.
-	SkillDetect   bool           // gloss skill install with no folder: write for the agents found here, or where Rex reads.
+	// Where an export goes, and how many frames of a video it draws: no
+	// viewer takes these.
+	Output, OutputDir string
+	FrameCount        int
+	Serve, NoOpen     bool
+	PickWeb           bool // Experimental upload-only page, without a terminal viewer.
+	Listen            string
+	AdvertiseHost     string
+	Timeout           time.Duration
+	Info, JSON        bool
+	Apps              bool
+	FetchAllowed      bool
+	UserAgent         string            // What downloads send as their User-Agent; see userAgent.
+	Origins           map[string]string // The address each downloaded argument came from, by file.
+	Failed            map[string]string // Why an address among the arguments could not be downloaded, when --info goes on without it.
+	Globs             []string
+	Text              bool           // Take the text out, rather than draw.
+	Grep              *regexp.Regexp // Search the text layer of PDF pages for this, and report the matches.
+	Pages             pageRange      // What --page asked for; Page holds it when it is one.
+	Resume            string         // Token of a detached pick whose answer is wanted.
+	Status            string         // Token of a detached pick whose state is wanted, now.
+	Cancel            string         // Token of a detached session to end, files and all.
+	Detached          string         // Set on the server a detached start runs: its token.
+	VisionProfile     string         // A convenience alias for a max edge; --max-edge is the stable flag.
+	EdgeReason        string         // Why the alias chose its edge, for the manifest.
+	SkillKind         string         // What gloss skill install installs: agent or rex; empty when it does not.
+	SkillInstall      string         // Where gloss skill install writes.
+	SkillDetect       bool           // gloss skill install with no folder: write for the agents found here, or where Rex reads.
 
 	QR string // Text to show as a QR code, in place of files.
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"nimbleterminal.dev/gloss/internal/document"
 	"slices"
 	"strings"
 	"testing"
@@ -114,15 +115,15 @@ func TestSchemaDescribesWhatGlossWrites(t *testing.T) {
 	}
 	files := []string{"../../examples/field-guide.pdf", "../../examples/shapes.svg", "../../examples/sales.xlsx", "../../examples/nope.pdf"}
 	text := func(o options, a, b *bytes.Buffer) error { return textFiles(o, a, b) }
-	check("results", run(options{Options: app.Options{Files: files, Page: 1, DPI: 72, MaxEdge: 64}, Text: true, JSON: true}, text))
+	check("results", run(options{Options: app.Options{Files: files, Settings: document.Settings{Page: 1, DPI: 72, MaxEdge: 64}}, Text: true, JSON: true}, text))
 	figure := figurePDF(t, "BT /F1 12 Tf 10 10 Td (Fig. 1) Tj ET q /Im1 Do Q", "q /Im1 Do Q")
-	check("results", run(options{Options: app.Options{Files: []string{figure}, DPI: 72}, Text: true, JSON: true, Pages: pageRange{all: true}}, text))
+	check("results", run(options{Options: app.Options{Files: []string{figure}, Settings: document.Settings{DPI: 72}}, Text: true, JSON: true, Pages: pageRange{all: true}}, text))
 	dir := t.TempDir()
-	check("results", run(options{Options: app.Options{Files: files, Page: 1, DPI: 72, MaxEdge: 64, OutputDir: dir}, JSON: true, VisionProfile: "claude-standard", EdgeReason: "x"},
+	check("results", run(options{Options: app.Options{Files: files, Settings: document.Settings{Page: 1, DPI: 72, MaxEdge: 64}}, JSON: true, VisionProfile: "claude-standard", EdgeReason: "x", OutputDir: dir},
 		func(o options, a, b *bytes.Buffer) error { return exportFiles(o, a, b) }))
-	check("results", run(options{Options: app.Options{Files: append(files, figure), DPI: 72}, JSON: true, Grep: grepPattern("(?i)page"), Pages: pageRange{all: true}},
+	check("results", run(options{Options: app.Options{Files: append(files, figure), Settings: document.Settings{DPI: 72}}, JSON: true, Grep: grepPattern("(?i)page"), Pages: pageRange{all: true}},
 		func(o options, a, b *bytes.Buffer) error { return grepFiles(o, a, b) }))
-	check("info", run(options{Options: app.Options{Files: files, Page: 1, DPI: 72}, Info: true, JSON: true},
+	check("info", run(options{Options: app.Options{Files: files, Settings: document.Settings{Page: 1, DPI: 72}}, Info: true, JSON: true},
 		func(o options, a, b *bytes.Buffer) error { return describe(o, a, b) }))
 
 	// The handoff's answers are encoded from the very types the schema reflects.

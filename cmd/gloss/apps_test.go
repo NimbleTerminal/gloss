@@ -127,7 +127,7 @@ func TestAppsText(t *testing.T) {
 }
 
 func TestOpenWithHostBoundary(t *testing.T) {
-	for _, o := range []options{{Serve: true}, {PickWeb: true}, {Info: true}, {Text: true}, {Options: app.Options{Output: "out.png"}}} {
+	for _, o := range []options{{Serve: true}, {PickWeb: true}, {Info: true}, {Text: true}, {Options: app.Options{}, Output: "out.png"}} {
 		calls := 0
 		err := configureOpenWith(&o, func() (openwith.Host, error) { calls++; return nil, nil })
 		if err != nil || calls != 0 || o.OpenWith != nil {

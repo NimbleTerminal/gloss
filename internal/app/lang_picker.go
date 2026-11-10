@@ -46,10 +46,10 @@ func langChoices() []langChoice {
 
 // setLang makes tag gloss's language and the viewer's.
 func (m *Model) setLang(tag string) {
-	m.opts.Lang = tag
+	m.settings.Lang = tag
 	i18n.SetLanguage(tag)
 	if m.preview != nil {
-		m.preview.opts.Lang = tag
+		m.preview.settings.Lang = tag
 	}
 }
 
@@ -64,9 +64,9 @@ func (m *Model) langTag(c langChoice) string {
 func (m *Model) openLangPicker() tea.Cmd {
 	// The cursor starts on the kept choice, not on the language shown: a
 	// saved Spanish under LANG=es_ES is still a choice, and Enter keeps it.
-	p := &langPicker{choices: langChoices(), original: m.opts.Lang, saved: m.opts.SavedLang}
-	if m.opts.SavedLang != "" {
-		current := i18n.Match(m.opts.SavedLang)
+	p := &langPicker{choices: langChoices(), original: m.settings.Lang, saved: m.savedLang}
+	if m.savedLang != "" {
+		current := i18n.Match(m.savedLang)
 		for i, c := range p.choices {
 			if c.Tag == current {
 				p.cursor = i
@@ -102,13 +102,13 @@ func (m *Model) langPickerKey(k string) tea.Cmd {
 		m.langPicker = nil
 		m.layer = layerNone
 		var cmd tea.Cmd
-		if i18n.Match(m.opts.Lang) != i18n.Match(p.original) {
+		if i18n.Match(m.settings.Lang) != i18n.Match(p.original) {
 			cmd = m.reloadForLang()
 		}
 		if choice.Tag == p.saved || p.saved != "" && choice.Tag != "" && i18n.Match(p.saved) == choice.Tag {
 			return cmd // The choice kept is the one already saved.
 		}
-		m.opts.SavedLang = choice.Tag
+		m.savedLang = choice.Tag
 		save := m.opts.SaveLang
 		if save == nil {
 			return cmd

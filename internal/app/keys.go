@@ -55,8 +55,8 @@ func (m *Model) key(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	case "Q":
 		// Quit leaving the view where it can be scrolled back to,
 		// whatever the launch asked: the choice is best made now.
-		m.keepOnMainScreen = !m.opts.KeepScreen
-		m.opts.KeepScreen = true
+		m.keepOnMainScreen = !m.keepScreen
+		m.keepScreen = true
 		return m.quit(), true
 	case "?":
 		m.help, m.helpOffset = !m.help, 0
@@ -129,7 +129,7 @@ func (m *Model) browserKey(msg tea.KeyPressMsg) tea.Cmd {
 // then the document's own kind, then what every document answers to. A
 // key none of them takes is left to a mesh, which has keys of its own.
 func (m *Model) documentKey(k string) (tea.Cmd, bool) {
-	empty := len(m.opts.Files) == 0
+	empty := len(m.files) == 0
 	if empty {
 		if k == "i" || (k == "esc" && m.layer == layerInfo) {
 			return m.toggleInfo(), true
@@ -190,7 +190,7 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		}
 		if !m.isPreview {
 			// Back to the list, with previews, from wherever the viewer is.
-			m.opts.Preview = true
+			m.previewOn = true
 			return m.openMenu(m.index), true
 		}
 		return nil, true

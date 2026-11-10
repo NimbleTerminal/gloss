@@ -3,6 +3,7 @@ package app
 import (
 	"image"
 	"image/png"
+	"nimbleterminal.dev/gloss/internal/document"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestThumbnailsShowTheListAsAGrid(t *testing.T) {
-	m := viewing(t, Options{Files: []string{samples + "shapes.svg", samples + "readme.md", samples + "landscape.png", samples + "tetrahedron.stl", samples + "field-notes.html"}, Render3D: "software"}, "svg")
+	m := viewing(t, Options{Files: []string{samples + "shapes.svg", samples + "readme.md", samples + "landscape.png", samples + "tetrahedron.stl", samples + "field-notes.html"}, Settings: document.Settings{Render3D: "software"}}, "svg")
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30}, press("m"))
 	if !m.listing() || m.thumbs {
 		t.Fatalf("menu=%v thumbs=%v", m.listing(), m.thumbs)
@@ -31,12 +32,12 @@ func TestThumbnailsShowTheListAsAGrid(t *testing.T) {
 	for i := 0; i < 10 && m.grid.pending(); i++ {
 		path := m.grid.loading
 		if path == "" {
-			path = m.grid.next(m.opts.Files)
+			path = m.grid.next(m.files)
 		}
 		m.grid.loading = ""
 		m.Update(m.loadThumb(path)())
 	}
-	for _, path := range m.opts.Files {
+	for _, path := range m.files {
 		tile, ok := m.grid.tiles[path]
 		if !ok || tile.Loading {
 			t.Fatalf("%s has no thumbnail yet: %+v", path, tile)
@@ -59,7 +60,7 @@ func TestThumbnailsShowTheListAsAGrid(t *testing.T) {
 		t.Fatalf("after l: %d", m.selection)
 	}
 	send(m, press("j"))
-	if m.selection != min(len(m.opts.Files)-1, 1+m.grid.cols) {
+	if m.selection != min(len(m.files)-1, 1+m.grid.cols) {
 		t.Fatalf("after j: %d (cols %d)", m.selection, m.grid.cols)
 	}
 	send(m, press("h"), press("k"), press("l"), press("l"), enter)
@@ -84,7 +85,7 @@ func TestStrictThumbnails(t *testing.T) {
 	m := New(Options{StrictMode: true, Files: []string{samples + "landscape.png", samples + "shapes.svg", samples + "field-guide.pdf"}, Render: "glyph"})
 	t.Cleanup(func() { _ = m.Close() })
 	m.openGrid()
-	for _, path := range m.opts.Files {
+	for _, path := range m.files {
 		result := m.loadThumb(path)().(thumbResult)
 		if result.tile.Failed || result.tile.Image == nil {
 			t.Fatalf("%s: %+v", path, result.tile)

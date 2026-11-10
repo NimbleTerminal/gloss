@@ -65,13 +65,13 @@ type searchResult struct {
 }
 
 func (m *Model) searchable() bool {
-	return !m.isPreview && !m.loading && m.err == nil && len(m.opts.Files) > 0 &&
+	return !m.isPreview && !m.loading && m.err == nil && len(m.files) > 0 &&
 		(m.markdown != nil || m.typeset != nil || m.sheet != nil || m.kind == "pdf")
 }
 
 func (m *Model) editSearch() {
 	if m.search == nil {
-		m.search = &textSearch{path: m.opts.Files[m.index], at: -1}
+		m.search = &textSearch{path: m.files[m.index], at: -1}
 	}
 	s := m.search
 	s.editing, s.draft = true, []rune(s.query)
@@ -171,7 +171,7 @@ func (m *Model) syncSearch() tea.Cmd {
 	if s == nil {
 		return nil
 	}
-	if m.screen != screenDocument || len(m.opts.Files) == 0 || m.opts.Files[m.index] != s.path || m.quitting {
+	if m.screen != screenDocument || len(m.files) == 0 || m.files[m.index] != s.path || m.quitting {
 		m.clearSearch()
 		return nil
 	}

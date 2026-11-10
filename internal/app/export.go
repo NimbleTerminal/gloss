@@ -34,7 +34,7 @@ func (m *Model) exportRequest() document.Request {
 	if m.typeset != nil {
 		q.TypesetWidth = m.typesetWidth
 	}
-	q.Preview, q.Animate, q.MaxEdge = false, false, m.opts.MaxEdge
+	q.Preview, q.Animate, q.MaxEdge = false, false, m.settings.MaxEdge
 	if m.video != nil {
 		// The frame on screen, not the first; at the end, the one before it,
 		// since ffmpeg finds no frame at or after the end.
@@ -79,7 +79,7 @@ func (m *Model) export() tea.Cmd {
 	if save == nil {
 		save = func(name string, data []byte) (string, error) { return saveFile(".", name, data) }
 	}
-	view := document.Result{CPU: m.exportOnCPU()}
+	view := document.Result{CPU: m.settings.OnCPU()}
 	if m.widget != nil {
 		camera := m.widget.Camera()
 		view.Camera = &camera
@@ -118,9 +118,6 @@ func (m *Model) export() tea.Cmd {
 		return exportResult{name: name, size: img.Bounds().Size(), err: err}
 	}
 }
-
-// exportOnCPU reports whether a renderer other than the GPU was asked for.
-func (m *Model) exportOnCPU() bool { return m.opts.Render3D != "auto" && m.opts.Render3D != "" }
 
 func exportName(path, kind string, page int, stdin bool) string {
 	base := filepath.Base(path)

@@ -24,7 +24,7 @@ func TestFontPickerPreviewCancelConfirm(t *testing.T) {
 	id := m.fontPicker.owner
 	_, cmd = m.Update(press("down"))
 	drainAnimation(t, m, cmd)
-	if m.opts.Font != "editorial" || m.typesetFont != document.FontKey("editorial", "") || saved != "" {
+	if m.settings.Font != "editorial" || m.typesetFont != document.FontKey("editorial", "") || saved != "" {
 		t.Fatal("live preview failed")
 	}
 	_, cmd = m.Update(press("+"))
@@ -34,7 +34,7 @@ func TestFontPickerPreviewCancelConfirm(t *testing.T) {
 	}
 	_, cmd = m.Update(press("esc"))
 	drainAnimation(t, m, cmd)
-	if document.FontKey(m.opts.Font, m.opts.Mono) != "readable/" || m.fontPicker != nil || saved != "" {
+	if document.FontKey(m.settings.Font, m.settings.Mono) != "readable/" || m.fontPicker != nil || saved != "" {
 		t.Fatal("cancel did not restore")
 	}
 	_, cmd = m.Update(fontPreviewResult{owner: id, revision: 1})

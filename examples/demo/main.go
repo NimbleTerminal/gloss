@@ -31,7 +31,8 @@ func options(sample string) (app.Options, bool) {
 	// Meshes are drawn with WebGPU where the browser has it; nt3d
 	// falls back to software, and then wireframe, where it does not. Each
 	// starts fitted to its frame.
-	return app.Options{Version: version, Save: saveExport, Files: files, Render: "auto", Render3D: "auto", Page: 1, DPI: 96, Menu: sample == "", Preview: sample == ""}, true
+	return app.Options{Version: version, Files: files, Render: "auto", Menu: sample == "", Preview: sample == "",
+		Settings: document.Settings{Render3D: "auto", Page: 1, DPI: 96}, Host: app.Host{Save: saveExport}}, true
 }
 
 // appOptions opens the app: nothing embedded, a drop target for the

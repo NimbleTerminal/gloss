@@ -33,9 +33,9 @@ func (m *Model) openThemePicker() tea.Cmd {
 	if !seen[m.theme] {
 		choices = append(choices, theme.Choice{Name: theme.Name(m.theme), Ref: m.theme})
 	}
-	p := &themePicker{choices: choices, original: m.theme, option: m.opts.Theme}
+	p := &themePicker{choices: choices, original: m.theme, option: m.settings.Theme}
 	for i, c := range choices {
-		if c.Ref == m.opts.Theme {
+		if c.Ref == m.settings.Theme {
 			p.cursor = i
 		}
 	}
@@ -59,7 +59,7 @@ func (m *Model) themePickerKey(k string) tea.Cmd {
 		p.cursor = min(len(p.choices)-1, p.cursor+1)
 	case "enter":
 		ref := p.choices[p.cursor].Ref
-		m.opts.Theme = ref
+		m.settings.Theme = ref
 		m.themePicker = nil
 		m.layer = layerNone
 		cmd := m.settleDiagrams()

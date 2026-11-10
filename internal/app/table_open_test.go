@@ -53,7 +53,7 @@ func TestOpenTableInGloss(t *testing.T) {
 	if m.sheet == nil || !m.isFetched() {
 		t.Fatalf("not a fetched sheet: sheet %v err %v", m.sheet, m.err)
 	}
-	csvFile := m.opts.Files[m.index]
+	csvFile := m.files[m.index]
 	if _, err := os.Stat(csvFile); err != nil {
 		t.Fatal(err)
 	}
@@ -119,11 +119,10 @@ func TestOpenTableFromTypesetPage(t *testing.T) {
 	if err := os.WriteFile(doc, []byte(longTable()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{doc}, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1,
-		Scratch: func(name string, data []byte) (string, error) {
-			path := filepath.Join(dir, name)
-			return path, os.WriteFile(path, data, 0o600)
-		}})
+	m := New(Options{Files: []string{doc}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{Scratch: func(name string, data []byte) (string, error) {
+		path := filepath.Join(dir, name)
+		return path, os.WriteFile(path, data, 0o600)
+	}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 30
 	drainAnimation(t, m, m.load(false))

@@ -16,7 +16,7 @@ import (
 
 func TestTypesetViewer(t *testing.T) {
 	files := fstest.MapFS{"page.md": &fstest.MapFile{Data: []byte("# A typeset page\n\n" + strings.Repeat("Café and a paragraph.\n\n", 100))}}
-	m := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 30
 	drainAnimation(t, m, m.load(false))
@@ -56,7 +56,7 @@ func TestTypesetViewer(t *testing.T) {
 }
 
 func TestTypesetWaitsForInitialSize(t *testing.T) {
-	m := New(Options{Files: []string{"x.md"}, FilesFS: fstest.MapFS{"x.md": &fstest.MapFile{Data: []byte("# First page")}}, MarkdownMode: "typeset", Render: "glyph", DPI: 72, Page: 1})
+	m := New(Options{Files: []string{"x.md"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 72, Page: 1}, Host: Host{FilesFS: fstest.MapFS{"x.md": &fstest.MapFile{Data: []byte("# First page")}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	if cmd := m.load(false); cmd != nil || !m.typesetWaitSize || m.generation != 0 {
 		t.Fatal("typeset before viewport size was known")
@@ -69,7 +69,7 @@ func TestTypesetWaitsForInitialSize(t *testing.T) {
 }
 
 func TestTypesetToggle(t *testing.T) {
-	m := New(Options{Files: []string{"page.md"}, FilesFS: fstest.MapFS{"page.md": &fstest.MapFile{Data: []byte("# Café\n\nA paragraph.")}}, Render: "glyph", DPI: 72, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "glyph", Settings: document.Settings{DPI: 72, Page: 1}, Host: Host{FilesFS: fstest.MapFS{"page.md": &fstest.MapFile{Data: []byte("# Café\n\nA paragraph.")}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -108,7 +108,7 @@ func TestTypesetToggle(t *testing.T) {
 func TestHTMLPageView(t *testing.T) {
 	page := `<html><body><h1 style="color:#c00000">Report</h1><p>See <a href="https://example.com/more">more</a>.</p>` +
 		strings.Repeat("<p>A line of the report that goes on long enough to wrap.</p>", 120) + `</body></html>`
-	m := New(Options{Files: []string{"page.html"}, FilesFS: fstest.MapFS{"page.html": &fstest.MapFile{Data: []byte(page)}}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"page.html"}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{"page.html": &fstest.MapFile{Data: []byte(page)}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -165,7 +165,7 @@ func TestHTMLPageFragments(t *testing.T) {
 	page := `<html><body><p>Go to <a href="#end">the end</a> or <a href="https://example.com/">away</a>.</p>` +
 		strings.Repeat("<p>A line of the report that goes on long enough to wrap.</p>", 120) +
 		`<h2 id="end">The end</h2><p>Back to <a href="#nowhere">nowhere</a>.</p></body></html>`
-	m := New(Options{Files: []string{"page.html"}, FilesFS: fstest.MapFS{"page.html": &fstest.MapFile{Data: []byte(page)}}, Render: "glyph", MarkdownMode: "typeset", Page: 1})
+	m := New(Options{Files: []string{"page.html"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", Page: 1}, Host: Host{FilesFS: fstest.MapFS{"page.html": &fstest.MapFile{Data: []byte(page)}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -212,7 +212,7 @@ func TestHTMLPageFragments(t *testing.T) {
 }
 
 func TestTypesetToggleFailureCanReturnToText(t *testing.T) {
-	m := New(Options{Files: []string{"page.md"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height, m.kind = 80, 24, "markdown"
 	cmd, _ := m.documentKey("t")
@@ -220,13 +220,13 @@ func TestTypesetToggleFailureCanReturnToText(t *testing.T) {
 	_ = cmd
 	drainAnimation(t, m, m.loaded(document.Result{Generation: m.generation, Err: fmt.Errorf("typeset budget exceeded")}))
 	cmd, handled := m.documentKey("t")
-	if !handled || cmd == nil || m.opts.MarkdownMode != "text" {
+	if !handled || cmd == nil || m.settings.MarkdownMode != "text" {
 		t.Fatal("cannot leave typeset after an error")
 	}
 }
 
 func TestTypesetCoalescesAndRejectsObsoleteDraw(t *testing.T) {
-	m := New(Options{Files: []string{"x.md"}, FilesFS: fstest.MapFS{"x.md": &fstest.MapFile{Data: []byte(strings.Repeat("A paragraph.\n\n", 100))}}, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"x.md"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: fstest.MapFS{"x.md": &fstest.MapFile{Data: []byte(strings.Repeat("A paragraph.\n\n", 100))}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -267,7 +267,7 @@ func TestTextTypesetToggle(t *testing.T) {
 			if path == "data.json" {
 				text = "{\"value\": 42}"
 			}
-			m := New(Options{Files: []string{path}, FilesFS: fstest.MapFS{path: {Data: []byte(text)}}, Render: "glyph", Page: 1})
+			m := New(Options{Files: []string{path}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{path: {Data: []byte(text)}}}})
 			defer m.Close()
 			m.width, m.height = 80, 24
 			drainAnimation(t, m, m.load(false))
@@ -311,7 +311,7 @@ func TestTextTypesetToggle(t *testing.T) {
 func TestTypesetRastersToKittyCellArea(t *testing.T) {
 
 	files := fstest.MapFS{"page.md": &fstest.MapFile{Data: []byte("# A typeset page\n\n" + strings.Repeat("Café and a paragraph.\n\n", 100))}}
-	m := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "kitty", DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: "kitty", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
 	drainAnimation(t, m, m.load(false))
@@ -332,7 +332,7 @@ func TestTypesetRastersToKittyCellArea(t *testing.T) {
 	if want = image.Pt(m.width*cw, m.bodyHeight()*ch); m.source.Bounds().Size() != want {
 		t.Fatalf("after resize raster %v, want %v", m.source.Bounds().Size(), want)
 	}
-	glyph := New(Options{Files: []string{"page.md"}, FilesFS: files, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1})
+	glyph := New(Options{Files: []string{"page.md"}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = glyph.Close() })
 	glyph.width, glyph.height = 80, 30
 	drainAnimation(t, glyph, glyph.load(false))
@@ -348,7 +348,7 @@ func TestTypesetFineZoom(t *testing.T) {
 			if strings.HasSuffix(name, ".html") {
 				source = "<html><body>" + strings.Repeat("<p>A paragraph for zooming.</p>", 100) + "</body></html>"
 			}
-			m := New(Options{Files: []string{name}, FilesFS: fstest.MapFS{name: {Data: []byte(source)}}, Typeset: true, Render: "glyph", DPI: 150, Page: 1})
+			m := New(Options{Files: []string{name}, Render: "glyph", Settings: document.Settings{Typeset: true, DPI: 150, Page: 1}, Host: Host{FilesFS: fstest.MapFS{name: {Data: []byte(source)}}}})
 			t.Cleanup(func() { _ = m.Close() })
 			m.width, m.height = 80, 30
 			drainAnimation(t, m, m.load(false))
@@ -415,7 +415,7 @@ func TestTypesetRedrawKeepsWhatWasAskedOfTheDocument(t *testing.T) {
 	if err := os.WriteFile(path, []byte(strings.Repeat("A paragraph.\n\n", 100)), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{path}, MarkdownMode: "typeset", Render: "glyph", DPI: 150, Page: 1, OpenWith: &fakeOpenHost{}})
+	m := New(Options{Files: []string{path}, Render: "glyph", Settings: document.Settings{MarkdownMode: "typeset", DPI: 150, Page: 1}, Host: Host{OpenWith: &fakeOpenHost{}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -437,7 +437,7 @@ func TestTypesetRedrawKeepsWhatWasAskedOfTheDocument(t *testing.T) {
 
 // Another load of the document does end what was asked of the one before.
 func TestLoadEndsWhatWasAskedOfTheDocument(t *testing.T) {
-	m := New(Options{Files: []string{"x.md"}, FilesFS: fstest.MapFS{"x.md": &fstest.MapFile{Data: []byte("text\n")}}, Render: "glyph", Page: 1, OpenWith: &fakeOpenHost{}})
+	m := New(Options{Files: []string{"x.md"}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{"x.md": &fstest.MapFile{Data: []byte("text\n")}}, OpenWith: &fakeOpenHost{}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))

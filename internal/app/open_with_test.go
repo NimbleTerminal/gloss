@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"fmt"
 	"github.com/charmbracelet/x/ansi"
+	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/openwith"
 	"nimbleterminal.dev/ntopenwith"
 	"os"
@@ -59,7 +60,7 @@ func noteFile(t *testing.T, m *Model, h openwith.Host) string {
 	if err := os.WriteFile(file, []byte("hello"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m.opts.Files = []string{file}
+	m.files = []string{file}
 	m.opts.OpenWith = h
 	m.kind = "markdown"
 	return file
@@ -161,7 +162,7 @@ func TestEditBinaryNeverTerminal(t *testing.T) {
 	if err := os.WriteFile(file, []byte("\x89PNG"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m.opts.Files = []string{file}
+	m.files = []string{file}
 	m.opts.OpenWith = h
 	m.kind = "png"
 	_, cmd := m.Update(press("E"))
@@ -187,7 +188,7 @@ func TestTerminalAppRunsAttached(t *testing.T) {
 	if err := os.WriteFile(file, []byte("hello"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{file}, Render: "glyph", Theme: "dark", Page: 1, OpenWith: h})
+	m := New(Options{Files: []string{file}, Render: "glyph", Settings: document.Settings{Theme: "dark", Page: 1}, Host: Host{OpenWith: h}})
 	t.Cleanup(func() { m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -256,7 +257,7 @@ func TestOpenWithPickerAndLaunch(t *testing.T) {
 	if err := os.WriteFile(file, []byte("hello"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m.opts.Files = []string{file}
+	m.files = []string{file}
 	m.opts.OpenWith = h
 	m.kind = "markdown"
 	_, cmd := m.Update(press("W"))
@@ -302,7 +303,7 @@ func TestOpenWithSelectionAndCancellation(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		m.opts.Files = []string{a, b}
+		m.files = []string{a, b}
 		m.opts.OpenWith = h
 		m.screen = screen
 		m.index = 0
@@ -449,7 +450,7 @@ func TestOpenWithPreservesOriginalKindAndTemporaryProvenance(t *testing.T) {
 	if err := os.WriteFile(file, []byte("<p>Hello</p>"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m.opts.Files = []string{file}
+	m.files = []string{file}
 	m.kind = "html"
 	send(m, press("w"))
 	if h.launched[0].Kind != "html" || h.launched[0].Temporary {

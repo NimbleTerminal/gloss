@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ import (
 
 func lineModel(t *testing.T, path, text string) *Model {
 	t.Helper()
-	m := New(Options{Files: []string{path}, FilesFS: fstest.MapFS{path: {Data: []byte(text)}}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{path}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{path: {Data: []byte(text)}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 120, 6
 	drainAnimation(t, m, m.load(false))
@@ -124,7 +125,7 @@ func TestLineNumbersNeedLineRows(t *testing.T) {
 
 // --line-numbers starts with the gutter on.
 func TestLineNumbersOption(t *testing.T) {
-	m := New(Options{Files: []string{"a.txt"}, FilesFS: fstest.MapFS{"a.txt": {Data: []byte("one\ntwo\n")}}, Render: "glyph", Page: 1, LineNumbers: true})
+	m := New(Options{Files: []string{"a.txt"}, Render: "glyph", Settings: document.Settings{Page: 1, LineNumbers: true}, Host: Host{FilesFS: fstest.MapFS{"a.txt": {Data: []byte("one\ntwo\n")}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 40, 6
 	drainAnimation(t, m, m.load(false))
@@ -141,7 +142,7 @@ func TestTypesetLineNumberKeys(t *testing.T) {
 		lines = append(lines, "line "+strconv.Itoa(i))
 	}
 	files := fstest.MapFS{"long.txt": {Data: []byte(strings.Join(lines, "\n") + "\n")}, "page.md": {Data: []byte("# Title\n\nProse.\n")}}
-	m := New(Options{Files: []string{"long.txt", "page.md"}, FilesFS: files, Render: "glyph", Typeset: true, DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"long.txt", "page.md"}, Render: "glyph", Settings: document.Settings{Typeset: true, DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 160, 20
 	drainAnimation(t, m, m.load(false))

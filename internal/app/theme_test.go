@@ -2,6 +2,7 @@ package app
 
 import (
 	"image/color"
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -16,7 +17,7 @@ func themedModel(t *testing.T, mode string, typeset bool, render ...string) *Mod
 		graphics = render[0]
 	}
 	t.Helper()
-	m := New(Options{Files: []string{"page.md"}, FilesFS: fstest.MapFS{"page.md": {Data: []byte("# Heading\n\n" + strings.Repeat("Text and **bold**.\n\n", 50))}}, Render: graphics, Theme: mode, Typeset: typeset, Page: 1})
+	m := New(Options{Files: []string{"page.md"}, Render: graphics, Settings: document.Settings{Theme: mode, Typeset: typeset, Page: 1}, Host: Host{FilesFS: fstest.MapFS{"page.md": {Data: []byte("# Heading\n\n" + strings.Repeat("Text and **bold**.\n\n", 50))}}}})
 	t.Cleanup(func() { m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -158,7 +159,7 @@ func TestThemeRedrawsMermaidFile(t *testing.T) {
 
 func TestThemeRedrawsMermaidInPreview(t *testing.T) {
 	files := fstest.MapFS{"flow.mmd": {Data: []byte("flowchart LR\n  A --> B\n")}, "flow.md": {Data: []byte("# Flow\n\n```mermaid\nflowchart LR\n  A --> B\n```\n")}, "notes.txt": {Data: []byte("notes\n")}}
-	m := New(Options{Files: []string{"flow.mmd", "flow.md", "notes.txt"}, FilesFS: files, Menu: true, Preview: true, Render: "glyph", Page: 1, Theme: ""})
+	m := New(Options{Files: []string{"flow.mmd", "flow.md", "notes.txt"}, Menu: true, Preview: true, Render: "glyph", Settings: document.Settings{Page: 1, Theme: ""}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	_, cmd := m.Update(tea.WindowSizeMsg{Width: 100, Height: 24})
 	drainAnimation(t, m, cmd)

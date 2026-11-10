@@ -23,7 +23,7 @@ import (
 func TestExportPrintsThePathsWritten(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg"}, Output: filepath.Join(dir, "shapes.png"), MaxEdge: 256, Page: 1, DPI: 72}}
+	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg"}, Settings: document.Settings{MaxEdge: 256, Page: 1, DPI: 72}}, Output: filepath.Join(dir, "shapes.png")}
 	if err := exportFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestExportBatchGoesOnPastAFailure(t *testing.T) {
 	bad := filepath.Join(dir, "bad.png")
 	os.WriteFile(bad, []byte("not a png"), 0600)
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{bad, "../../examples/shapes.svg"}, OutputDir: filepath.Join(dir, "out"), MaxEdge: 256, Page: 1, DPI: 72}}
+	opts := options{Options: app.Options{Files: []string{bad, "../../examples/shapes.svg"}, Settings: document.Settings{MaxEdge: 256, Page: 1, DPI: 72}}, OutputDir: filepath.Join(dir, "out")}
 	err := exportFiles(opts, &stdout, &stderr)
 	if err == nil {
 		t.Fatal("no error for the bad file")
@@ -62,7 +62,7 @@ func TestExportBatchGoesOnPastAFailure(t *testing.T) {
 func TestExportManifest(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg", "missing.svg"}, OutputDir: dir, MaxEdge: 256, Page: 1, DPI: 72}, JSON: true}
+	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg", "missing.svg"}, Settings: document.Settings{MaxEdge: 256, Page: 1, DPI: 72}}, JSON: true, OutputDir: dir}
 	if err := exportFiles(opts, &stdout, &stderr); err == nil {
 		t.Fatal("no error for the missing file")
 	}
@@ -83,7 +83,7 @@ func TestExportManifest(t *testing.T) {
 func TestExportLaysOutHTML(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{"../../examples/field-notes.html"}, OutputDir: dir, MaxEdge: 1024, Page: 1, DPI: 72}, JSON: true}
+	opts := options{Options: app.Options{Files: []string{"../../examples/field-notes.html"}, Settings: document.Settings{MaxEdge: 1024, Page: 1, DPI: 72}}, JSON: true, OutputDir: dir}
 	if err := exportFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatalf("%v: %s", err, stderr.String())
 	}
@@ -101,7 +101,7 @@ func TestExportLaysOutHTML(t *testing.T) {
 func TestExportKeepsHTMLSections(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{"../../examples/sections.html"}, OutputDir: dir, MaxEdge: 2048, Page: 1, DPI: 72}, JSON: true}
+	opts := options{Options: app.Options{Files: []string{"../../examples/sections.html"}, Settings: document.Settings{MaxEdge: 2048, Page: 1, DPI: 72}}, JSON: true, OutputDir: dir}
 	if err := exportFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatalf("%v: %s", err, stderr.String())
 	}
@@ -132,7 +132,7 @@ func TestExportKeepsHTMLSections(t *testing.T) {
 		}
 	}
 	stdout.Reset()
-	if err := textFiles(options{Options: app.Options{Files: []string{"../../examples/sections.html"}, Page: 1, DPI: 72}, Text: true}, &stdout, &stderr); err != nil {
+	if err := textFiles(options{Options: app.Options{Files: []string{"../../examples/sections.html"}, Settings: document.Settings{Page: 1, DPI: 72}}, Text: true}, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	if got := stdout.String(); !strings.HasPrefix(got, "# Harbour log, in sections") || !strings.Contains(got, "[Wednesday](#wednesday)") || strings.Contains(got, "<section") {
@@ -144,7 +144,7 @@ func TestTextTakesTheTextOut(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	text := func(file string, more ...string) string {
 		stdout.Reset()
-		opts := options{Options: app.Options{Files: append([]string{file}, more...), Page: 1, DPI: 72}, Text: true}
+		opts := options{Options: app.Options{Files: append([]string{file}, more...), Settings: document.Settings{Page: 1, DPI: 72}}, Text: true}
 		if err := textFiles(opts, &stdout, &stderr); err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
@@ -178,7 +178,7 @@ func TestTextTakesTheTextOut(t *testing.T) {
 	}
 	// A picture has no text: say so, and say what to do instead.
 	stdout.Reset()
-	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg"}, Page: 1, DPI: 72}, Text: true}
+	opts := options{Options: app.Options{Files: []string{"../../examples/shapes.svg"}, Settings: document.Settings{Page: 1, DPI: 72}}, Text: true}
 	if err := textFiles(opts, &stdout, &stderr); err == nil || !strings.Contains(err.Error(), "--output") {
 		t.Fatalf("svg: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestPageRanges(t *testing.T) {
 	// Every page of a PDF, and every sheet of a workbook.
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	opts = options{Options: app.Options{Files: []string{"../../examples/field-guide.pdf"}, OutputDir: dir, MaxEdge: 256, Page: 1, DPI: 36}, Pages: pageRange{all: true}}
+	opts = options{Options: app.Options{Files: []string{"../../examples/field-guide.pdf"}, Settings: document.Settings{MaxEdge: 256, Page: 1, DPI: 36}}, Pages: pageRange{all: true}, OutputDir: dir}
 	if err := exportFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestPageRanges(t *testing.T) {
 		t.Fatalf("pages: %q", stdout.String())
 	}
 	stdout.Reset()
-	opts = options{Options: app.Options{Files: []string{"../../examples/sales.xlsx"}, OutputDir: dir, Page: 1, DPI: 72}, Text: true, Pages: pageRange{all: true}}
+	opts = options{Options: app.Options{Files: []string{"../../examples/sales.xlsx"}, Settings: document.Settings{Page: 1, DPI: 72}}, Text: true, Pages: pageRange{all: true}, OutputDir: dir}
 	if err := textFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestPageRanges(t *testing.T) {
 		t.Fatalf("sheets: %q", stdout.String())
 	}
 	stdout.Reset()
-	opts = options{Options: app.Options{Files: []string{"../../examples/notes.grist"}, OutputDir: dir, Page: 1, DPI: 72}, Text: true, Pages: pageRange{all: true}}
+	opts = options{Options: app.Options{Files: []string{"../../examples/notes.grist"}, Settings: document.Settings{Page: 1, DPI: 72}}, Text: true, Pages: pageRange{all: true}, OutputDir: dir}
 	if err := textFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestTextOfPDFPagesGoesToFilesLikeSheets(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
 	pages, _ := parsePages("all")
-	opts := options{Options: app.Options{Files: []string{"../../examples/field-guide.pdf"}, OutputDir: dir, Page: 1}, Text: true, Pages: pages}
+	opts := options{Options: app.Options{Files: []string{"../../examples/field-guide.pdf"}, Settings: document.Settings{Page: 1}}, Text: true, Pages: pages, OutputDir: dir}
 	if err := textFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestTextOfAScannedPageSaysSoInTheManifest(t *testing.T) {
 	// discard the success.
 	os.WriteFile(scan, blankPDF(), 0600)
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{scan, "../../examples/field-guide.pdf"}, Page: 1}, Text: true, JSON: true}
+	opts := options{Options: app.Options{Files: []string{scan, "../../examples/field-guide.pdf"}, Settings: document.Settings{Page: 1}}, Text: true, JSON: true}
 	if err := textFiles(opts, &stdout, &stderr); err == nil {
 		t.Fatal("a page without text was a success")
 	}
@@ -368,7 +368,7 @@ func TestExportAndTextRefuseWhatIsNotThere(t *testing.T) {
 			t.Fatal(err)
 		}
 		page, _ := pages.single()
-		opts := options{Options: app.Options{Files: []string{"../../examples/" + c.file}, Page: page, DPI: 72, MaxEdge: 64, Output: filepath.Join(dir, c.file+".png")}, Text: c.text, Pages: pages}
+		opts := options{Options: app.Options{Files: []string{"../../examples/" + c.file}, Settings: document.Settings{Page: page, DPI: 72, MaxEdge: 64}}, Text: c.text, Pages: pages, Output: filepath.Join(dir, c.file+".png")}
 		if c.text {
 			opts.Output = ""
 		}
@@ -391,7 +391,7 @@ func TestExportAndTextRefuseWhatIsNotThere(t *testing.T) {
 	}
 	pages, _ := parsePages("1,2-9")
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{"../../examples/field-guide.pdf"}, Page: 1, DPI: 72}, Text: true, JSON: true, Pages: pages}
+	opts := options{Options: app.Options{Files: []string{"../../examples/field-guide.pdf"}, Settings: document.Settings{Page: 1, DPI: 72}}, Text: true, JSON: true, Pages: pages}
 	if err := textFiles(opts, &stdout, &stderr); err == nil {
 		t.Fatal("a range past the end succeeded")
 	}
@@ -406,7 +406,7 @@ func TestExportAndTextRefuseWhatIsNotThere(t *testing.T) {
 func TestTextWritesPackagedPicturesBesideIt(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	opts := options{Options: app.Options{Files: []string{"../../examples/analysis.ipynb"}, Page: 1, DPI: 72, OutputDir: dir}, Text: true}
+	opts := options{Options: app.Options{Files: []string{"../../examples/analysis.ipynb"}, Settings: document.Settings{Page: 1, DPI: 72}}, Text: true, OutputDir: dir}
 	if err := textFiles(opts, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}

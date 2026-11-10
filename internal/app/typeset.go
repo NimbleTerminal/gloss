@@ -70,8 +70,8 @@ func (m *Model) stopTypeset() {
 	}
 }
 func (m *Model) toggleTypeset() tea.Cmd {
-	m.opts.Typeset = !m.opts.typesetEnabled()
-	m.opts.MarkdownMode = "text"
+	m.settings.Typeset = !m.settings.TypesetOn()
+	m.settings.MarkdownMode = "text"
 	m.clearSearch()
 	m.typesetRevision++
 	m.typesetActive = 0
@@ -93,7 +93,7 @@ func (m *Model) typesetCell() (int, int) {
 }
 
 func (m *Model) typesetMeasure() int {
-	if !m.opts.typesetEnabled() || m.isPreview || m.width < 1 {
+	if !m.settings.TypesetOn() || m.isPreview || m.width < 1 {
 		return 0
 	}
 	cw, _ := m.cellPixelSize()
@@ -124,7 +124,7 @@ func (m *Model) typesetMatches() bool {
 	return m.typesetViewMatches() && selectionsEqual(m.typesetSelect, m.typesetSelectShown) && rectsEqual(m.typesetFocus, m.typesetFocusShown) && slices.Equal(m.typesetHover, m.typesetHoverShown)
 }
 func (m *Model) typesetViewMatches() bool {
-	return m.typesetFont == document.FontKey(m.opts.Font, m.opts.Mono) && m.viewportAsked(m.typesetShown, m.typesetWidth, m.typesetTheme)
+	return m.typesetFont == document.FontKey(m.settings.Font, m.settings.Mono) && m.viewportAsked(m.typesetShown, m.typesetWidth, m.typesetTheme)
 }
 
 // viewportAsked says a rendered part of the page, at a measure and in a
@@ -177,7 +177,7 @@ func (m *Model) typesetReflowed(msg typesetReflowResult) tea.Cmd {
 		m.typesetActive = 0
 	}
 	stale := v.Generation != m.generation || msg.revision != m.typesetRevision
-	if m.typeset == nil || (stale && (v.Err != nil || v.FontKey != document.FontKey(m.opts.Font, m.opts.Mono) || !m.viewportAsked(v.TypesetView, v.TypesetWidth, v.Theme))) {
+	if m.typeset == nil || (stale && (v.Err != nil || v.FontKey != document.FontKey(m.settings.Font, m.settings.Mono) || !m.viewportAsked(v.TypesetView, v.TypesetWidth, v.Theme))) {
 		return m.queueTypesetReflow()
 	}
 	if v.Err != nil {
@@ -296,8 +296,6 @@ func (m *Model) typesetKey(k string) (tea.Cmd, bool) {
 	}
 	return m.queueTypesetReflow(), true
 }
-
-func (o Options) typesetEnabled() bool { return o.Typeset || o.MarkdownMode == "typeset" }
 
 // typesetName is what the graphical view of the document is called: an
 // HTML page is shown as its own CSS lays it out, everything else typeset.

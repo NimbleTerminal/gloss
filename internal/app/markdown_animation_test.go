@@ -135,8 +135,8 @@ func TestInlineReloadAndLeavingInvalidatePlayback(t *testing.T) {
 	m := animated(t, "glyph", 0)
 	files := m.loader.Files.(fstest.MapFS)
 	files["doc.md"] = &fstest.MapFile{Data: []byte("![motion](motion.gif)\n")}
-	m.opts.Files = append(m.opts.Files, "doc.md")
-	m.index = len(m.opts.Files) - 1
+	m.files = append(m.files, "doc.md")
+	m.index = len(m.files) - 1
 	cmd := m.loaded(m.loader.Load(m.request(false)))
 	m.markdown.animators[0].Pause(true)
 	drainAnimation(t, m, tea.Batch(cmd, m.markdown.syncPictures(true)))
@@ -244,7 +244,7 @@ func TestInlineActualEventLoop(t *testing.T) {
 					t.Fatal(err)
 				}
 				files := fstest.MapFS{"doc.md": {Data: []byte(fmt.Sprintf("![animated](%s)\n", file))}, file: {Data: data}}
-				observer := &animationObserver{Model: New(Options{Files: []string{"doc.md"}, FilesFS: files, Render: render})}
+				observer := &animationObserver{Model: New(Options{Files: []string{"doc.md"}, Render: render, Host: Host{FilesFS: files}})}
 				defer observer.Close()
 				observer.control = func(m *Model) (tea.Cmd, bool) {
 					if m.markdown != nil {
@@ -271,9 +271,11 @@ func TestInlinePreviewKeepsFirstFrame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{"doc.md"}, FilesFS: fstest.MapFS{
-		"doc.md": {Data: []byte("![animation](motion.gif)\n")}, "motion.gif": {Data: data},
-	}, Render: "kitty"})
+	m := New(Options{Files: []string{"doc.md"},
+
+		Render: "kitty", Host: Host{FilesFS: fstest.MapFS{
+			"doc.md": {Data: []byte("![animation](motion.gif)\n")}, "motion.gif": {Data: data},
+		}}})
 	defer m.Close()
 	m.isPreview = true
 	m.Update(tea.WindowSizeMsg{Width: 40, Height: 12})

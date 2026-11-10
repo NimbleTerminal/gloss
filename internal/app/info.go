@@ -76,7 +76,7 @@ func (m *Model) terminalFields() []document.Field {
 	meshes := map[string]string{
 		"software":  i18n.T("app.info.software", "software (asked for)"),
 		"wireframe": i18n.T("app.info.wireframe", "wireframe (asked for)"),
-	}[m.opts.Render3D]
+	}[m.settings.Render3D]
 	if meshes == "" {
 		meshes = i18n.T("app.info.webgpu", "WebGPU, or software without it")
 	}
@@ -94,7 +94,7 @@ func (m *Model) terminalFields() []document.Field {
 		multiplexer = "tmux"
 	}
 	screen := i18n.T("app.info.alternate", "alternate")
-	if m.opts.KeepScreen {
+	if m.keepScreen {
 		screen = i18n.T("app.info.mainScreen", "main, kept after quitting")
 	}
 	return document.Section("Terminal",

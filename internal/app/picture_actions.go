@@ -50,7 +50,7 @@ type shownSaved struct {
 // work here is left out.
 func (m *Model) pictureEntries(p pictureItem) []menuEntry {
 	var entries []menuEntry
-	temporary := p.path == "" || m.opts.IsStdin(p.path) || (m.opts.IsTemporary != nil && m.opts.IsTemporary(p.path))
+	temporary := p.path == "" || m.settings.IsStdin(p.path) || (m.opts.IsTemporary != nil && m.opts.IsTemporary(p.path))
 	if m.opts.OpenWith != nil {
 		// A video opens as the frame on screen, a PNG, as a picture with
 		// no file of its own does.
@@ -205,16 +205,16 @@ func (m *Model) shownSaved(v shownSaved) tea.Cmd {
 // viewPicture is the whole-view item for the file on screen: a picture, a
 // page, an animation or a video. A mesh, a table or text is not one.
 func (m *Model) viewPicture() (pictureItem, bool) {
-	if m.loading || m.err != nil || m.kind == "" || len(m.opts.Files) == 0 {
+	if m.loading || m.err != nil || m.kind == "" || len(m.files) == 0 {
 		return pictureItem{}, false
 	}
 	if m.markdown != nil || m.typeset != nil || m.sheet != nil || m.widget != nil {
 		return pictureItem{}, false
 	}
-	file := m.opts.Files[m.index]
+	file := m.files[m.index]
 	p := pictureItem{name: filepath.Base(file), path: file}
 	switch {
-	case m.opts.IsStdin(file):
+	case m.settings.IsStdin(file):
 		p.name = "stdin"
 	case m.kind == "pdf":
 		p.name, p.path = exportName(file, m.kind, m.page, false), ""

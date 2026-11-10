@@ -45,8 +45,8 @@ func TestLangPickerPreviewAndCancel(t *testing.T) {
 	}
 	drainAnimation(t, m, m.langPickerKey("down")) // English
 	drainAnimation(t, m, m.langPickerKey("j"))    // Español
-	if i18n.Language() != "es" || m.opts.Lang != "es" {
-		t.Fatalf("preview: language %q, opts %q", i18n.Language(), m.opts.Lang)
+	if i18n.Language() != "es" || m.settings.Lang != "es" {
+		t.Fatalf("preview: language %q, opts %q", i18n.Language(), m.settings.Lang)
 	}
 	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "Idiomas") {
 		t.Fatalf("picker not redrawn in Spanish:\n%s", view)
@@ -55,8 +55,8 @@ func TestLangPickerPreviewAndCancel(t *testing.T) {
 		t.Fatal("help not in Spanish during the preview")
 	}
 	drainAnimation(t, m, m.langPickerKey("esc"))
-	if i18n.Language() != "en" || m.opts.Lang != "" || m.layer != layerNone || m.langPicker != nil {
-		t.Fatalf("Esc kept %q / %q, layer %v", i18n.Language(), m.opts.Lang, m.layer)
+	if i18n.Language() != "en" || m.settings.Lang != "" || m.layer != layerNone || m.langPicker != nil {
+		t.Fatalf("Esc kept %q / %q, layer %v", i18n.Language(), m.settings.Lang, m.layer)
 	}
 	if len(*saved) != 0 {
 		t.Fatalf("Esc saved %v", *saved)
@@ -80,8 +80,8 @@ func TestLangPickerKeepSavesAndReloads(t *testing.T) {
 	}
 	generation := m.generation
 	drainAnimation(t, m, m.langPickerKey("enter"))
-	if i18n.Language() != "zh-Hans" || m.opts.Lang != "zh-Hans" || m.layer != layerNone {
-		t.Fatalf("Enter kept %q / %q", i18n.Language(), m.opts.Lang)
+	if i18n.Language() != "zh-Hans" || m.settings.Lang != "zh-Hans" || m.layer != layerNone {
+		t.Fatalf("Enter kept %q / %q", i18n.Language(), m.settings.Lang)
 	}
 	if fmt.Sprint(*saved) != "[zh-Hans]" {
 		t.Fatalf("saved %v", *saved)
@@ -102,8 +102,8 @@ func TestLangPickerKeepSavesAndReloads(t *testing.T) {
 	}
 	drainAnimation(t, m, m.langPickerKey("home"))
 	drainAnimation(t, m, m.langPickerKey("enter"))
-	if fmt.Sprint(*saved) != "[zh-Hans ]" || i18n.Language() != "en" || m.opts.Lang != "" {
-		t.Fatalf("System: saved %q, language %q / %q", *saved, i18n.Language(), m.opts.Lang)
+	if fmt.Sprint(*saved) != "[zh-Hans ]" || i18n.Language() != "en" || m.settings.Lang != "" {
+		t.Fatalf("System: saved %q, language %q / %q", *saved, i18n.Language(), m.settings.Lang)
 	}
 	// Enter on the choice already kept loads and saves nothing again.
 	pressF2(t, m)
@@ -121,7 +121,7 @@ func TestLangPickerKeepSavesAndReloads(t *testing.T) {
 // it, untouched, must not forget it.
 func TestLangPickerKeepsASavedChoice(t *testing.T) {
 	m, saved := langModel(t)
-	m.opts.Lang, m.opts.SystemLang, m.opts.SavedLang = "es", "es-ES", "es"
+	m.settings.Lang, m.opts.SystemLang, m.savedLang = "es", "es-ES", "es"
 	i18n.SetLanguage("es")
 	pressF2(t, m)
 	if p := m.langPicker; p.choices[p.cursor].Tag != "es" {
@@ -133,15 +133,15 @@ func TestLangPickerKeepsASavedChoice(t *testing.T) {
 			t.Fatalf("untouched Enter forgot the saved choice: %q", *saved)
 		}
 	}
-	if m.opts.SavedLang != "es" || i18n.Language() != "es" {
-		t.Fatalf("saved %q, language %q", m.opts.SavedLang, i18n.Language())
+	if m.savedLang != "es" || i18n.Language() != "es" {
+		t.Fatalf("saved %q, language %q", m.savedLang, i18n.Language())
 	}
 	// Choosing System, then, forgets it, and reopening starts there.
 	pressF2(t, m)
 	drainAnimation(t, m, m.langPickerKey("home"))
 	drainAnimation(t, m, m.langPickerKey("enter"))
-	if len(*saved) == 0 || (*saved)[len(*saved)-1] != "" || m.opts.SavedLang != "" {
-		t.Fatalf("System: saved %q, SavedLang %q", *saved, m.opts.SavedLang)
+	if len(*saved) == 0 || (*saved)[len(*saved)-1] != "" || m.savedLang != "" {
+		t.Fatalf("System: saved %q, SavedLang %q", *saved, m.savedLang)
 	}
 	pressF2(t, m)
 	if p := m.langPicker; p.choices[p.cursor].Tag != "" {
@@ -150,7 +150,7 @@ func TestLangPickerKeepsASavedChoice(t *testing.T) {
 	// English chosen over System is a choice of its own.
 	drainAnimation(t, m, m.langPickerKey("down"))
 	drainAnimation(t, m, m.langPickerKey("enter"))
-	if (*saved)[len(*saved)-1] != "en" || m.opts.SavedLang != "en" {
+	if (*saved)[len(*saved)-1] != "en" || m.savedLang != "en" {
 		t.Fatalf("English: saved %q", *saved)
 	}
 }
@@ -225,7 +225,7 @@ func TestLangPickerNotesAnOverride(t *testing.T) {
 func TestLangPickerSystemFollowsTheEnvironment(t *testing.T) {
 	m, saved := langModel(t)
 	// Started with a saved Spanish over a Chinese environment.
-	m.opts.Lang, m.opts.SystemLang, m.opts.SavedLang = "es", "zh-CN", "es"
+	m.settings.Lang, m.opts.SystemLang, m.savedLang = "es", "zh-CN", "es"
 	i18n.SetLanguage("es")
 	pressF2(t, m)
 	p := m.langPicker
@@ -233,8 +233,8 @@ func TestLangPickerSystemFollowsTheEnvironment(t *testing.T) {
 		t.Fatalf("cursor on %q, want es", p.choices[p.cursor].Tag)
 	}
 	drainAnimation(t, m, m.langPickerKey("home"))
-	if i18n.Language() != "zh-Hans" || m.opts.Lang != "zh-CN" {
-		t.Fatalf("System previews %q / %q", i18n.Language(), m.opts.Lang)
+	if i18n.Language() != "zh-Hans" || m.settings.Lang != "zh-CN" {
+		t.Fatalf("System previews %q / %q", i18n.Language(), m.settings.Lang)
 	}
 	drainAnimation(t, m, m.langPickerKey("enter"))
 	if len(*saved) != 1 || (*saved)[0] != "" {

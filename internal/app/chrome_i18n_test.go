@@ -39,7 +39,7 @@ func TestLandingPageSpeaksTheLanguage(t *testing.T) {
 	} {
 		t.Run(c.tag, func(t *testing.T) {
 			speaking(t, c.tag)
-			m := New(Options{Render: "glyph", Page: 1, DPI: 72})
+			m := New(Options{Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 			t.Cleanup(func() { m.Close() })
 			m.Init()
 			m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})

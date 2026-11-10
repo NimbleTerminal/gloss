@@ -39,7 +39,7 @@ func TestTerminalEditorReloadAndPosition(t *testing.T) {
 	if err := os.WriteFile(path, []byte(before), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{path}, Render: "glyph", Theme: "dark", Page: 1, OpenWith: &editorTestHost{}})
+	m := New(Options{Files: []string{path}, Render: "glyph", Settings: document.Settings{Theme: "dark", Page: 1}, Host: Host{OpenWith: &editorTestHost{}}})
 	t.Cleanup(func() { m.Close() })
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))
@@ -127,7 +127,7 @@ func TestTerminalEditorProcessRoundTrip(t *testing.T) {
 			}
 			child := exec.Command(executable, "-test.run=^TestTerminalEditorChild$", "--", path)
 			child.Env = append(os.Environ(), "GLOSS_TEST_EDITOR_CHILD=1", fmt.Sprintf("GLOSS_TEST_EDITOR_FAIL=%t", fail))
-			m := New(Options{Files: []string{path}, Render: "glyph", Theme: "dark", Page: 1, OpenWith: &editorProcessHost{command: child}})
+			m := New(Options{Files: []string{path}, Render: "glyph", Settings: document.Settings{Theme: "dark", Page: 1}, Host: Host{OpenWith: &editorProcessHost{command: child}}})
 			defer m.Close()
 			m.width, m.height = 80, 24
 			drainAnimation(t, m, m.load(false))
@@ -168,7 +168,7 @@ func TestTerminalEditorTypesetViewport(t *testing.T) {
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Options{Files: []string{path}, Render: "glyph", Theme: "dark", Page: 1, Typeset: true, OpenWith: &editorTestHost{}})
+	m := New(Options{Files: []string{path}, Render: "glyph", Settings: document.Settings{Theme: "dark", Page: 1, Typeset: true}, Host: Host{OpenWith: &editorTestHost{}}})
 	defer m.Close()
 	m.width, m.height = 80, 24
 	drainAnimation(t, m, m.load(false))

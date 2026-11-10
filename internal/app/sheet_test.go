@@ -135,13 +135,13 @@ func TestSheetOpensTheAddressUnderTheCursor(t *testing.T) {
 	sheet := &document.Sheet{Name: "links", Columns: 2, Rows: [][]string{{"name", "picture"}, {"fern", "https://example.com/fern.png"}, {"moss", "plain"}}}
 	dir := t.TempDir()
 	var fetched []string
-	m := viewing(t, Options{Files: []string{"links.csv"}, Fetch: func(address string) (string, error) {
+	m := viewing(t, Options{Files: []string{"links.csv"}, Host: Host{Fetch: func(address string) (string, error) {
 		fetched = append(fetched, address)
 		if strings.HasSuffix(address, "fern.png") {
 			return writePNG(t, filepath.Join(dir, "fern.png")), nil
 		}
 		return "", fmt.Errorf("HTTP 404")
-	}}, "")
+	}}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "csv", Page: 1, Pages: 1, Sheet: sheet})
 	send(m, press("j"), press("l"))
 	// A cell with an address wears a mark; the others do not.
@@ -163,10 +163,10 @@ func TestSheetOpensTheAddressUnderTheCursor(t *testing.T) {
 		t.Fatalf("status: %s", status)
 	}
 	send(m, enter)
-	if len(fetched) != 1 || len(m.opts.Files) != 2 || m.index != 1 || m.kind != "png" {
-		t.Fatalf("fetched=%q files=%q index=%d kind=%q", fetched, m.opts.Files, m.index, m.kind)
+	if len(fetched) != 1 || len(m.files) != 2 || m.index != 1 || m.kind != "png" {
+		t.Fatalf("fetched=%q files=%q index=%d kind=%q", fetched, m.files, m.index, m.kind)
 	}
-	if got := m.Fetched(); len(got) != 1 || got[0] != m.opts.Files[1] {
+	if got := m.Fetched(); len(got) != 1 || got[0] != m.files[1] {
 		t.Fatalf("fetched files: %q", got)
 	}
 	// Back on the sheet, a cell with no address does nothing, and a
@@ -179,7 +179,7 @@ func TestSheetOpensTheAddressUnderTheCursor(t *testing.T) {
 	}
 	sheet.Rows[2][1] = "https://example.com/gone.png"
 	send(m, enter)
-	if len(fetched) != 2 || !strings.Contains(m.note, "HTTP 404") || len(m.opts.Files) != 2 {
+	if len(fetched) != 2 || !strings.Contains(m.note, "HTTP 404") || len(m.files) != 2 {
 		t.Fatalf("fetched=%q note=%q", fetched, m.note)
 	}
 }
@@ -191,7 +191,7 @@ func TestSheetAddressesNeedFetchingToBeAllowed(t *testing.T) {
 	if status := plain(m)[len(plain(m))-2]; !strings.Contains(status, "→ https://example.com/fern.png") {
 		t.Fatalf("status: %s", status)
 	}
-	if _, cmd := m.Update(enter); cmd != nil || !strings.Contains(m.note, "--fetch") || len(m.opts.Files) != 1 {
+	if _, cmd := m.Update(enter); cmd != nil || !strings.Contains(m.note, "--fetch") || len(m.files) != 1 {
 		t.Fatalf("note=%q", m.note)
 	}
 }
@@ -275,21 +275,21 @@ func TestCSVIsShownAsASheetOfItsOwn(t *testing.T) {
 func TestEscapeClosesAFetchedFileAndReturnsToItsCell(t *testing.T) {
 	sheet := &document.Sheet{Name: "links", Columns: 2, Rows: [][]string{{"name", "picture"}, {"fern", "https://example.com/fern.png"}, {"moss", "plain"}}}
 	dir := t.TempDir()
-	m := viewing(t, Options{Files: []string{"links.csv"}, Fetch: func(address string) (string, error) {
+	m := viewing(t, Options{Files: []string{"links.csv"}, Host: Host{Fetch: func(address string) (string, error) {
 		return writePNG(t, filepath.Join(dir, "fern.png")), nil
-	}}, "")
+	}}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "csv", Page: 1, Pages: 1, Sheet: sheet})
 	send(m, press("j"), press("l"), enter)
-	if len(m.opts.Files) != 2 || m.index != 1 {
-		t.Fatalf("files=%q index=%d", m.opts.Files, m.index)
+	if len(m.files) != 2 || m.index != 1 {
+		t.Fatalf("files=%q index=%d", m.files, m.index)
 	}
-	fetched := m.opts.Files[1]
+	fetched := m.files[1]
 	if hints := plain(m)[len(plain(m))-1]; !strings.HasPrefix(hints, " Esc close") {
 		t.Fatalf("hints: %s", hints)
 	}
 	send(m, tea.KeyPressMsg{Code: tea.KeyEscape})
-	if len(m.opts.Files) != 1 || m.index != 0 || len(m.Fetched()) != 0 {
-		t.Fatalf("files=%q index=%d fetched=%q", m.opts.Files, m.index, m.Fetched())
+	if len(m.files) != 1 || m.index != 0 || len(m.Fetched()) != 0 {
+		t.Fatalf("files=%q index=%d fetched=%q", m.files, m.index, m.Fetched())
 	}
 	if _, err := os.Stat(fetched); !os.IsNotExist(err) {
 		t.Fatal("the closed file was kept")
@@ -300,8 +300,8 @@ func TestEscapeClosesAFetchedFileAndReturnsToItsCell(t *testing.T) {
 	}
 	// Escape on a file that was not fetched closes nothing: it goes to the list.
 	send(m, tea.KeyPressMsg{Code: tea.KeyEscape})
-	if len(m.opts.Files) != 1 || !m.listing() {
-		t.Fatalf("files=%q menu=%v", m.opts.Files, m.listing())
+	if len(m.files) != 1 || !m.listing() {
+		t.Fatalf("files=%q menu=%v", m.files, m.listing())
 	}
 }
 
@@ -362,7 +362,7 @@ func TestColumnsOptionHidesColumnsOnLoad(t *testing.T) {
 	sheet := table(3, 3)
 	sheet.Rows[0] = []string{"Name", "Age", "City"}
 	filter, _ := document.ParseColumns("city", "1")
-	m := viewing(t, Options{Files: []string{"book.xlsx"}, Columns: filter}, "")
+	m := viewing(t, Options{Files: []string{"book.xlsx"}, Settings: document.Settings{Columns: filter}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "xlsx", Page: 1, Pages: 1, Sheet: sheet})
 	if header := strings.Join(strings.Fields(plain(m)[0]), " "); header != "A C" {
 		t.Fatalf("header %q", header)
@@ -375,10 +375,10 @@ func TestColumnsOptionHidesColumnsOnLoad(t *testing.T) {
 func TestSheetClicks(t *testing.T) {
 	sheet := &document.Sheet{Name: "links", Columns: 2, Rows: [][]string{{"name", "picture"}, {"fern", "https://example.com/fern.png"}, {"moss", "plain"}}}
 	var fetched []string
-	m := viewing(t, Options{Files: []string{"links.csv"}, Fetch: func(address string) (string, error) {
+	m := viewing(t, Options{Files: []string{"links.csv"}, Host: Host{Fetch: func(address string) (string, error) {
 		fetched = append(fetched, address)
 		return "", fmt.Errorf("HTTP 404")
-	}}, "")
+	}}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "csv", Page: 1, Pages: 1, Sheet: sheet})
 	if mode := m.View().MouseMode; mode != tea.MouseModeCellMotion {
 		t.Fatalf("mouse mode %v", mode)

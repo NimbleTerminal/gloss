@@ -29,7 +29,7 @@ type fetchedDoc struct {
 	path       string
 	table      bool          // A Markdown table's CSV: the viewer's own, never handed over or picked.
 	local      bool          // A local file opened from a file:// link: never removed on close or exit, never auto-picked.
-	keepInList bool          // Already in m.opts.Files before the link opened it; Esc keeps it in the list.
+	keepInList bool          // Already in m.files before the link opened it; Esc keeps it in the list.
 	from       int           // The document's place in the file list.
 	sheet      *sheetView    // The sheet as it was, cursor included.
 	markdown   *markdownView // The Markdown text view as it was: source or rendered, scrolled.
@@ -66,7 +66,7 @@ func (m *Model) openFileLink(address string) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	forced, accept, strict, generation := m.opts.Type, m.opts.Accept, m.opts.StrictMode, m.epoch
+	forced, accept, strict, generation := m.settings.Type, m.opts.Accept, m.opts.StrictMode, m.epoch
 	return func() tea.Msg {
 		full, err := filepath.Abs(path)
 		if err == nil {
@@ -91,7 +91,7 @@ func (m *Model) fileLinkOpened(r fileLinkResult) tea.Cmd {
 	path := r.path
 	idx := m.fileIndex(path)
 	if idx >= 0 {
-		path = m.opts.Files[idx]
+		path = m.files[idx]
 	}
 	f := fetchedDoc{path: path, local: true, keepInList: idx >= 0, from: m.index, sheet: m.sheet, typesetTop: m.typesetTop, focus: m.focusedItem() + 1}
 	if v := m.markdown; v != nil {
@@ -199,7 +199,7 @@ func (m *Model) linkSavedNote(r linkSaved) {
 
 // isFetched says whether the file on screen came from a cell.
 func (m *Model) isFetched() bool {
-	return m.screen == screenDocument && m.index < len(m.opts.Files) && slices.ContainsFunc(m.fetched, func(f fetchedDoc) bool { return f.path == m.opts.Files[m.index] })
+	return m.screen == screenDocument && m.index < len(m.files) && slices.ContainsFunc(m.fetched, func(f fetchedDoc) bool { return f.path == m.files[m.index] })
 }
 
 // closeFetched drops the fetched file on screen, from the list and from
@@ -210,7 +210,7 @@ func (m *Model) closeFetched() (tea.Cmd, bool) {
 	}
 	i := -1
 	for j := len(m.fetched) - 1; j >= 0; j-- {
-		if m.fetched[j].path == m.opts.Files[m.index] {
+		if m.fetched[j].path == m.files[m.index] {
 			i = j
 			break
 		}
@@ -222,7 +222,7 @@ func (m *Model) closeFetched() (tea.Cmd, bool) {
 		os.Remove(f.path)
 	}
 	if !f.keepInList {
-		m.opts.Files = slices.Delete(m.opts.Files, m.index, m.index+1)
+		m.files = slices.Delete(m.files, m.index, m.index+1)
 		for j := range m.fetched {
 			if m.fetched[j].from > m.index {
 				m.fetched[j].from--
@@ -231,7 +231,7 @@ func (m *Model) closeFetched() (tea.Cmd, bool) {
 	}
 	m.savedSheet = f.sheet
 	m.note = i18n.Tf("app.note.closed", "closed %s", safe(filepath.Base(f.path)))
-	return m.showRestoring(max(0, min(f.from, len(m.opts.Files)-1)), func() {
+	return m.showRestoring(max(0, min(f.from, len(m.files)-1)), func() {
 		m.savedMarkdown, m.savedFocus, m.typesetTop = f.markdown, f.focus, f.typesetTop
 	}), true
 }

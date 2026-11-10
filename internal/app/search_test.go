@@ -17,7 +17,7 @@ import (
 
 func searchDocument(t *testing.T, text string) *Model {
 	t.Helper()
-	m := New(Options{Files: []string{"text.md"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"text.md"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height, m.kind = 40, 8, "markdown"
 	m.markdown = newMarkdownView(&document.Markdown{Source: []byte(text)}, newTerminalSession("glyph"))
@@ -222,7 +222,7 @@ func TestSearchByteLimitAndUnsupportedMedia(t *testing.T) {
 }
 
 func TestPDFSearchNavigatesToTextPage(t *testing.T) {
-	m := New(Options{Files: []string{"../../examples/field-guide.pdf"}, Render: "glyph", Page: 1})
+	m := New(Options{Files: []string{"../../examples/field-guide.pdf"}, Render: "glyph", Settings: document.Settings{Page: 1}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.kind, m.pages, m.width, m.height = "pdf", 2, 80, 24
 	m.editSearch()
@@ -268,7 +268,7 @@ func TestPDFSearchReportsSkippedAndUnreadablePages(t *testing.T) {
 		{pdf.String(), "1 page without text skipped"},
 		{"%PDF-1.4\nbroken", "partial results: page 1:"},
 	} {
-		m := New(Options{Files: []string{"test.pdf"}, FilesFS: fstest.MapFS{"test.pdf": &fstest.MapFile{Data: []byte(tc.data)}}, Render: "glyph", Page: 1})
+		m := New(Options{Files: []string{"test.pdf"}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{"test.pdf": &fstest.MapFile{Data: []byte(tc.data)}}}})
 		m.kind, m.pages = "pdf", 1
 		m.editSearch()
 		m.search.query, m.search.pattern = "needle", regexp.MustCompile("needle")
@@ -363,7 +363,7 @@ func TestStrictSearchContinuesAfterScan(t *testing.T) {
 		fmt.Fprintf(&pdf, "%010d 00000 n \n", offset)
 	}
 	fmt.Fprintf(&pdf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, start)
-	m := New(Options{StrictMode: true, Files: []string{"scan.pdf"}, FilesFS: fstest.MapFS{"scan.pdf": &fstest.MapFile{Data: []byte(pdf.String())}}, Render: "glyph", Page: 1})
+	m := New(Options{StrictMode: true, Files: []string{"scan.pdf"}, Render: "glyph", Settings: document.Settings{Page: 1}, Host: Host{FilesFS: fstest.MapFS{"scan.pdf": &fstest.MapFile{Data: []byte(pdf.String())}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.kind, m.pages = "pdf", 2
 	m.editSearch()

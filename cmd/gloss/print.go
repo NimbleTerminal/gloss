@@ -31,12 +31,12 @@ func printFiles(opts options, stdout io.Writer, width, height int) error {
 	loader := &document.Loader{RequireConfinement: opts.StrictMode}
 	defer loader.Close()
 	for i, path := range opts.Files {
-		q := exportRequest(opts.Options, path, i+1)
+		q := exportRequest(opts, path, i+1)
 		r := loader.Load(q) // Animate is false: every picture stays on frame one.
 		if r.Err != nil {
 			return fmt.Errorf("%s: %w", path, r.Err)
 		}
-		view, err := app.PrintView(context.Background(), r, opts.Options, width, height)
+		view, err := app.PrintView(context.Background(), r, opts.Settings, width, height)
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}

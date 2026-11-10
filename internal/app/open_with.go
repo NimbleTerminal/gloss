@@ -179,7 +179,7 @@ func (m *Model) requestOpenWith(path, kind string, directory, chooser bool, verb
 	}
 	host, op, generation := m.opts.OpenWith, p.operation, p.generation
 	strict := m.opts.StrictMode
-	temporary := m.opts.IsStdin(path) || (m.opts.IsTemporary != nil && m.opts.IsTemporary(path))
+	temporary := m.settings.IsStdin(path) || (m.opts.IsTemporary != nil && m.opts.IsTemporary(path))
 	return func() tea.Msg {
 		target, err := openWithTarget(path, kind, directory, strict)
 		target.Temporary = temporary
@@ -207,8 +207,8 @@ func (m *Model) openWithCurrent(chooser bool, verb openwith.Verb) tea.Cmd {
 		kind = ""
 	}
 	path := ""
-	if index >= 0 && index < len(m.opts.Files) {
-		path = m.opts.Files[index]
+	if index >= 0 && index < len(m.files) {
+		path = m.files[index]
 	}
 	return m.requestOpenWith(path, kind, false, chooser, verb)
 }

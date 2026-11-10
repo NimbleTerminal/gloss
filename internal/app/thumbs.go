@@ -82,7 +82,7 @@ func (m *Model) layoutGrid() tea.Cmd {
 		cw, ch = 8, 16
 	}
 	g.tileW, g.tileH = (w/g.cols)*cw, tileRows*ch
-	files := m.opts.Files
+	files := m.files
 	m.selection = max(0, min(len(files)-1, m.selection))
 	row := m.selection / g.cols
 	g.top = max(0, min(g.top, (len(files)-1)/g.cols-g.rows+1))
@@ -125,7 +125,7 @@ func (m *Model) loadThumb(path string) tea.Cmd {
 	g := m.grid
 	g.loading = path
 	g.generation++
-	loader, generation, forced, locale := g.loader, g.generation, m.opts.Type, DocumentLocale(m.opts.Lang)
+	loader, generation, forced, locale := g.loader, g.generation, m.settings.Type, document.Locale{Tag: m.settings.Lang}
 	return func() tea.Msg {
 		// An HTML page is its first slice, as its CSS lays it out; one too
 		// large for that names its kind, as other text does.
@@ -199,7 +199,7 @@ func (m *Model) thumbnailMade(r thumbResult) tea.Cmd {
 // gridKey moves about the grid, and reports whether the key was its own.
 func (m *Model) gridKey(k string) (tea.Cmd, bool) {
 	g := m.grid
-	n := len(m.opts.Files)
+	n := len(m.files)
 	switch k {
 	case "l", "right", "tab":
 		m.selection++
@@ -235,7 +235,7 @@ func (m *Model) gridMouse(msg tea.MouseMsg) tea.Cmd {
 		} else if v.Button == tea.MouseWheelDown {
 			g.top++
 		}
-		rows := (len(m.opts.Files) + g.cols - 1) / g.cols
+		rows := (len(m.files) + g.cols - 1) / g.cols
 		g.top = max(0, min(g.top, rows-g.rows))
 		// The selection follows the screen.
 		m.selection = max(g.top*g.cols, min(m.selection, (g.top+g.rows)*g.cols-1))
@@ -246,7 +246,7 @@ func (m *Model) gridMouse(msg tea.MouseMsg) tea.Cmd {
 		}
 		cells := max(1, m.width/g.cols)
 		i := (g.top+mouse.Y/tileRows)*g.cols + min(g.cols-1, mouse.X/cells)
-		if i < 0 || i >= len(m.opts.Files) {
+		if i < 0 || i >= len(m.files) {
 			return nil
 		}
 		if i == m.selection {

@@ -17,17 +17,14 @@ import (
 	svg "nimbleterminal.dev/ntsvg"
 )
 
-func exportRequest(opts app.Options, path string, generation int) document.Request {
-	q := document.Request{Path: path, Type: opts.Type, MarkdownMode: opts.MarkdownMode, Typeset: opts.Typeset, TypesetLineNumbers: opts.LineNumbers, TypesetChop: opts.ChopLines, Theme: app.DocumentTheme(theme.Resolve(opts.Theme)), Locale: app.DocumentLocale(opts.Lang), Font: opts.Font, Mono: opts.Mono, Page: opts.Page, DPI: opts.DPI, MaxEdge: opts.MaxEdge, Generation: uint64(generation), Parts: opts.Parts, Up: opts.Up, Color: opts.Color, Stdin: opts.IsStdin(path), Strict: true, Times: opts.Times, FrameCount: opts.FrameCount}
-	if q.Stdin {
-		q.BaseDir = opts.MarkdownBase
-	}
+// exportRequest asks for path exactly as the settings say, at export size: a
+// page or part that is not there is an error, not the nearest one.
+func exportRequest(opts options, path string, generation int) document.Request {
+	q := opts.Settings.Request(path, app.DocumentTheme(theme.Resolve(opts.Theme)))
+	q.Generation, q.Strict = uint64(generation), true
+	q.MaxEdge, q.Times, q.FrameCount = opts.MaxEdge, opts.Times, opts.FrameCount
 	return q
 }
-
-// onCPU reports whether meshes are to be drawn without the GPU: --3d names
-// a renderer, and any but auto is one of the CPU's.
-func onCPU(opts app.Options) bool { return opts.Render3D != "auto" && opts.Render3D != "" }
 
 // A made file, or a text, as the manifest lists it: one line of JSON per
 // page of each input, with what went wrong where something did.
@@ -114,10 +111,10 @@ func exportFiles(opts options, stdout, stderr io.Writer) error {
 	for i, path := range opts.Files {
 		for _, page := range pagesOf(loader, opts, path, &generation) {
 			generation++
-			q := exportRequest(opts.Options, path, generation)
+			q := exportRequest(opts, path, generation)
 			q.Page, q.Layout = page, true
 			loaded := loader.Load(q)
-			loaded.CPU, loaded.Views = onCPU(opts.Options), opts.Views
+			loaded.CPU, loaded.Views = opts.OnCPU(), opts.Views
 			// Into a folder, a video's frames are a file each, not a sheet.
 			results := []document.Result{loaded}
 			if opts.OutputDir != "" && len(loaded.Frames) > 1 {
@@ -199,7 +196,7 @@ func textFiles(opts options, stdout, stderr io.Writer) error {
 	for i, path := range opts.Files {
 		for _, page := range pagesOf(loader, opts, path, &generation) {
 			generation++
-			q := exportRequest(opts.Options, path, generation)
+			q := exportRequest(opts, path, generation)
 			q.Page, q.TextOnly, q.MarkdownMode = page, true, ""
 			q.Typeset = false
 			r := loader.Load(q)
@@ -280,7 +277,7 @@ func pagesOf(loader *document.Loader, opts options, path string, generation *int
 		return []int{max(1, opts.Page)} // Nothing asked: the page as set.
 	}
 	*generation++
-	q := exportRequest(opts.Options, path, *generation)
+	q := exportRequest(opts, path, *generation)
 	q.Page, q.TextOnly = 1, opts.Text
 	q.Layout = opts.Output != "" || opts.OutputDir != "" // A picture's slices.
 	if opts.Text {

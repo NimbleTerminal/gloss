@@ -1,6 +1,7 @@
 package app
 
 import (
+	"nimbleterminal.dev/gloss/internal/document"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -65,7 +66,7 @@ func TestChopKeysAndSearch(t *testing.T) {
 
 // --chop-long-lines starts chopped.
 func TestChopOption(t *testing.T) {
-	m := New(Options{Files: []string{"a.txt"}, FilesFS: fstest.MapFS{"a.txt": {Data: []byte(strings.Repeat("word ", 40) + "\n")}}, Render: "glyph", Page: 1, ChopLines: true})
+	m := New(Options{Files: []string{"a.txt"}, Render: "glyph", Settings: document.Settings{Page: 1, ChopLines: true}, Host: Host{FilesFS: fstest.MapFS{"a.txt": {Data: []byte(strings.Repeat("word ", 40) + "\n")}}}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 40, 6
 	drainAnimation(t, m, m.load(false))
@@ -85,7 +86,7 @@ func TestChopOption(t *testing.T) {
 func TestTypesetChopKey(t *testing.T) {
 	long := "short\n" + strings.Repeat("a long line of words that will wrap at the measure ", 8) + "\nend\n"
 	files := fstest.MapFS{"long.txt": {Data: []byte(long)}, "page.md": {Data: []byte("# Title\n\nProse.\n")}}
-	m := New(Options{Files: []string{"long.txt", "page.md"}, FilesFS: files, Render: "glyph", Typeset: true, DPI: 150, Page: 1})
+	m := New(Options{Files: []string{"long.txt", "page.md"}, Render: "glyph", Settings: document.Settings{Typeset: true, DPI: 150, Page: 1}, Host: Host{FilesFS: files}})
 	t.Cleanup(func() { _ = m.Close() })
 	m.width, m.height = 160, 20
 	drainAnimation(t, m, m.load(false))
