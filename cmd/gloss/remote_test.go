@@ -242,3 +242,35 @@ func TestReloadOnSignalStops(t *testing.T) {
 		t.Fatal("stop hung")
 	}
 }
+
+// What the viewer answers is another program's text: it reaches the
+// terminal without its control characters.
+func TestRemotePrintsTheViewersWordsPlainly(t *testing.T) {
+	path := shortSocket(t)
+	server, err := remote.Listen(path, func(req remote.Request) remote.Response {
+		if req.Action == "quit" {
+			return remote.Response{Error: "no\x1b]2;owned\a such\x1b[2J thing"}
+		}
+		return remote.Response{OK: true, File: "/tmp/a\x1b[31m.pdf", Skipped: []string{"b\x1b]52;c;eA==\a.png"}}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	if err := sendRemote(options{Remote: path}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	err = sendRemote(options{Remote: path, Quit: true}, &stdout, &stderr)
+	if err == nil {
+		t.Fatal("a refusal was not an error")
+	}
+	for name, text := range map[string]string{"stdout": stdout.String(), "stderr": stderr.String(), "the error": err.Error()} {
+		if strings.ContainsAny(text, "\x1b\a") {
+			t.Errorf("%s carries control characters: %q", name, text)
+		}
+	}
+	if !strings.Contains(stdout.String(), ".pdf") || !strings.Contains(stderr.String(), "skipped") || !strings.Contains(err.Error(), "such") {
+		t.Errorf("the words were lost: %q %q %v", stdout.String(), stderr.String(), err)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -156,5 +157,36 @@ func TestSendWaitsNoLongerThanAsked(t *testing.T) {
 	_, err = Send(path, Request{Action: "reload"}, 50*time.Millisecond)
 	if err == nil || time.Since(start) > 2*time.Second {
 		t.Fatalf("err=%v after %v", err, time.Since(start))
+	}
+}
+
+// A socket others may use, or one another user owns, is not asked anything:
+// in a shared temporary folder it need not be this user's viewer.
+func TestSendRefusesASocketThatIsNotPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("socket ownership is checked on Unix")
+	}
+	path := socket(t)
+	asked := 0
+	server, err := Listen(path, func(Request) Response { asked++; return Response{OK: true} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	if resp, err := Send(path, Request{Action: "status"}, time.Second); err != nil || !resp.OK {
+		t.Fatalf("a private socket: %+v %v", resp, err)
+	}
+	if err := os.Chmod(path, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Send(path, Request{Action: "status"}, time.Second)
+	if !errors.Is(err, ErrNotPrivate) || asked != 1 {
+		t.Fatalf("a socket open to others: %v, asked %d times", err, asked)
+	}
+	// What is not a socket is no viewer.
+	plain := filepath.Join(filepath.Dir(path), "plain")
+	os.WriteFile(plain, nil, 0o600)
+	if _, err := Send(plain, Request{Action: "status"}, time.Second); !errors.Is(err, ErrNoViewer) {
+		t.Fatalf("a plain file: %v", err)
 	}
 }

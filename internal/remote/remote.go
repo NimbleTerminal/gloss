@@ -44,6 +44,10 @@ type Response struct {
 // that --socket, or it has quit.
 var ErrNoViewer = errors.New("no gloss viewer is listening")
 
+// ErrNotPrivate says the socket is not this user's alone: another user owns
+// it, or others may use it. It is not asked anything.
+var ErrNotPrivate = errors.New("the socket is not yours alone, so it is not asked")
+
 // Handler answers one request. It runs on its own goroutine, one per
 // connection, and may take as long as the viewer takes.
 type Handler func(Request) Response
@@ -211,6 +215,16 @@ func (s *Server) Close() error {
 func Send(path string, req Request, wait time.Duration) (Response, error) {
 	if wait <= 0 {
 		wait = time.Minute
+	}
+	// In a shared temporary folder anyone can leave a socket by a viewer's
+	// name: only this user's own, closed to others, is told what to open
+	// and believed.
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSocket == 0 {
+		return Response{}, fmt.Errorf("%w on %s", ErrNoViewer, path)
+	}
+	if !ownedByUs(info) {
+		return Response{}, fmt.Errorf("%w: %s", ErrNotPrivate, path)
 	}
 	conn, err := net.DialTimeout("unix", path, dialTimeout)
 	if err != nil {

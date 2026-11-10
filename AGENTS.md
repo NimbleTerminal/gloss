@@ -41,7 +41,9 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   answers on (`gloss-NAME.sock` in the temporary folder, or a path; 0600; a
   stale socket is replaced, a live one refused), one line of JSON each way
   (`Request`: `open`/`reload`/`quit`/`status`; `Response`), and `Send`, which
-  `gloss --remote NAME` uses. `gloss --remotes` lists named sockets in the
+  `gloss --remote NAME` uses: it asks only a socket this user owns that is
+  closed to others (`ErrNotPrivate` otherwise), and `sendRemote` prints the
+  viewer's words through `SanitizeForTerminal`, `--json` excepted. `gloss --remotes` lists named sockets in the
   temporary folder that answer `status` (`Viewers`); it does not remove stale
   files or include a socket given as a path. `cmd/gloss/remote.go` turns a request into an
   `app.RemoteMsg` with a reply channel (30 s); `internal/app/remote.go`
