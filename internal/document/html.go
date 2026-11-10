@@ -50,7 +50,7 @@ func ReadHTML(data []byte) (*Page, error) {
 		return nil, err
 	}
 	if len(md) > MaxMarkdownBytes-4096 {
-		md = append(md[:MaxMarkdownBytes-4096], "\n\n*The rest of the page was cut.*\n"...)
+		md = append(cutText(md, MaxMarkdownBytes-4096), "\n\n*The rest of the page was cut.*\n"...)
 	}
 	return &Page{Markdown: append(bytes.TrimSpace(md), '\n'), title: htmlTitle(data)}, nil
 }
@@ -131,4 +131,19 @@ func jsonLines(data []byte) bool {
 		n++
 	}
 	return n == 2
+}
+
+// cutText shortens text to at most budget bytes: after its last whole line
+// when that keeps most of it, and never inside a character.
+func cutText(text []byte, budget int) []byte {
+	if len(text) <= budget {
+		return text
+	}
+	if i := bytes.LastIndexByte(text[:budget], '\n'); i >= budget-(64<<10) {
+		return text[:i+1]
+	}
+	for budget > 0 && !utf8.RuneStart(text[budget]) {
+		budget--
+	}
+	return text[:budget]
 }

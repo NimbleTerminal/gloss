@@ -101,6 +101,7 @@ func ReadNotebook(data []byte) (*Notebook, error) {
 	var md bytes.Buffer
 	for i, cell := range raw.Cells {
 		nb.cells[cell.Type]++
+		start := md.Len()
 		source := strings.TrimRight(string(cell.Source), "\n")
 		switch cell.Type {
 		case "markdown":
@@ -122,9 +123,21 @@ func ReadNotebook(data []byte) (*Notebook, error) {
 				fmt.Fprintf(&md, "```\n%s\n```\n\n", source)
 			}
 		}
-		if md.Len() > MaxMarkdownBytes-4096 {
+		if budget := MaxMarkdownBytes - 4096; md.Len() > budget {
+			// Cut inside the cell that crossed the line, closing the code
+			// block the cut may have left open.
 			nb.cut = true
-			fmt.Fprintf(&md, "*First %d of %d cells shown.*\n", i+1, len(raw.Cells))
+			md.Truncate(len(cutText(md.Bytes(), budget)))
+			fences := 0
+			for line := range bytes.Lines(md.Bytes()[start:]) {
+				if bytes.HasPrefix(line, []byte("```")) {
+					fences++
+				}
+			}
+			if fences%2 != 0 {
+				md.WriteString("```\n")
+			}
+			fmt.Fprintf(&md, "\n*First %d of %d cells shown, the last in part.*\n", i+1, len(raw.Cells))
 			break
 		}
 	}

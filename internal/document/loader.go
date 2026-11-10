@@ -123,7 +123,9 @@ func Probe(path, forced string, strict ...bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if info.Size() > MaxFileBytes {
+	// A video or a PMTiles archive is never read into memory: its own
+	// library bounds what is read of it.
+	if info.Size() > MaxFileBytes && kind != "video" && kind != "pmtiles" {
 		return "", ErrTooLarge
 	}
 	return kind, nil

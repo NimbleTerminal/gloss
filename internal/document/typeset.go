@@ -139,7 +139,7 @@ func prepareTypeset(q Request, data []byte, files fs.FS) (*Markdown, ast.Node, m
 		if e != nil {
 			return ast.WalkContinue, nil
 		}
-		a := &typesetAsset{data: b, svg: kind == "svg", gif: kind == "gif"}
+		a := &typesetAsset{data: b, svg: kind == "svg", gif: kind == "gif" || kind == "webp"}
 		if files == nil {
 			a.path, _ = filepath.Abs(name)
 		}
