@@ -438,12 +438,15 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 	if opts.Timeout < 0 || (opts.Timeout > 0 && !opts.Serve && !opts.Pick && opts.Resume == "") {
 		return opts, false, fmt.Errorf("--timeout must be positive, and requires --serve, --pick, or --resume")
 	}
+	// What a mode that stands alone is not given either, beyond what its own
+	// line names.
+	other := opts.Grep != nil || opts.QR != "" || opts.Menu || opts.Preview || opts.FetchAllowed || opts.Print
 	switch {
-	case opts.Resume != "" && (len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.VideoSandbox || len(opts.Globs) > 0):
+	case opts.Resume != "" && (other || len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.VideoSandbox || len(opts.Globs) > 0):
 		return opts, false, fmt.Errorf("--resume only asks what a pick came to: it takes no files and no other mode (--json, --timeout excepted)")
-	case opts.Status != "" && (len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.JSON || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.Resume != "" || opts.Timeout > 0 || opts.Prompt != "" || opts.VideoSandbox || len(opts.Globs) > 0):
+	case opts.Status != "" && (other || len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.JSON || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.Resume != "" || opts.Timeout > 0 || opts.Prompt != "" || opts.VideoSandbox || len(opts.Globs) > 0):
 		return opts, false, fmt.Errorf("--status only asks how a pick stands: it takes no files, no timeout, and no other mode")
-	case opts.Cancel != "" && (len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.JSON || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.Resume != "" || opts.Status != "" || opts.Timeout > 0 || opts.Prompt != "" || opts.VideoSandbox || len(opts.Globs) > 0):
+	case opts.Cancel != "" && (other || len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.JSON || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.Resume != "" || opts.Status != "" || opts.Timeout > 0 || opts.Prompt != "" || opts.VideoSandbox || len(opts.Globs) > 0):
 		return opts, false, fmt.Errorf("--cancel only ends a session: it takes no files, no timeout, and no other mode")
 	case opts.Detached != "" && (!opts.Serve || !handoff.ValidToken(opts.Detached)):
 		return opts, false, fmt.Errorf("--detached is for gloss's own use")
@@ -479,7 +482,7 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 		}
 	}
 
-	if opts.Apps && (len(opts.Files) > 0 || len(opts.Globs) > 0 || opts.Serve || opts.Pick || opts.PickWeb || opts.Info || opts.Text || opts.Grep != nil || opts.Output != "" || opts.OutputDir != "" || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.Detached != "" || opts.Menu || opts.Preview || opts.VideoSandbox || opts.FetchAllowed) {
+	if opts.Apps && (other || len(opts.Files) > 0 || len(opts.Globs) > 0 || opts.Serve || opts.Pick || opts.PickWeb || opts.Info || opts.Text || opts.Grep != nil || opts.Output != "" || opts.OutputDir != "" || opts.Resume != "" || opts.Status != "" || opts.Cancel != "" || opts.Detached != "" || opts.Menu || opts.Preview || opts.VideoSandbox || opts.FetchAllowed) {
 		return opts, false, fmt.Errorf("--apps lists applications; it takes no files or other mode")
 	}
 	if opts.StrictMode {
