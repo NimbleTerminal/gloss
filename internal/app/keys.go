@@ -243,14 +243,6 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		}
 		return m.showTypesetText(), true
 	}
-	if m.showingTypesetPage() && !m.loading {
-		if cmd, ok := m.typesetSelectKey(k); ok {
-			return cmd, true
-		}
-		if cmd, ok := m.typesetKey(k); ok {
-			return cmd, true
-		}
-	}
 	if cmd, ok := m.lineKey(k); ok {
 		return cmd, true
 	}
@@ -313,8 +305,8 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	case "r":
 		return m.load(true), true
 	case "0", "f":
-		if v != nil || m.typeset != nil {
-			return nil, true // A fit is a picture's; a mesh and a map took theirs above.
+		if v != nil {
+			return nil, true // A fit is a picture's; a mesh, a map and a page took theirs above.
 		}
 		m.zoom, m.panX, m.panY = 0, 0, 0
 		return m.refreshImage(), true
@@ -322,7 +314,7 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	if v != nil && v.passesKeys() {
 		return nil, false // Orbit, pan, zoom and the rest are its model's.
 	}
-	if v != nil || m.typeset != nil {
+	if v != nil {
 		return nil, true
 	}
 	return m.pictureKey(k), true

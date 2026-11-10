@@ -846,20 +846,6 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 	case document.Result:
 		return m.loaded(v)
 	case tea.MouseWheelMsg:
-		if m.showingTypesetPage() && !m.help && m.screen == screenDocument {
-			// Scrolling gives up a Tab still waiting for more of the page,
-			// as a key does.
-			m.typesetTabPending, m.typesetAhead = 0, false
-			if v.Button == tea.MouseWheelUp {
-				cmd, _ := m.typesetKey("up")
-				return cmd
-			}
-			if v.Button == tea.MouseWheelDown {
-				cmd, _ := m.typesetKey("down")
-				return cmd
-			}
-			return nil
-		}
 		if m.pictureMouse() {
 			// What the terminal sent for the wheel before the picture took
 			// the mouse.

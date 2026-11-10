@@ -11,16 +11,17 @@ import (
 
 // A viewer is a document with a view of its own filling the body: a mesh on
 // nt3d's widget, a video on ntvideo's player, a map on ntmaps' model, a sheet
-// on its grid, or Markdown and other text on its scrolling page. The pager
-// asks the one on show for what differs between them, so its body, status
-// line, key hints, keys, mouse, resizing, quitting and clearing each ask
-// once, in one order, rather than testing for each kind.
+// on its grid, Markdown and other text on its scrolling page, or a typeset
+// page. The pager asks the one on show for what differs between them, so its
+// body, status line, key hints, keys, mouse, resizing, quitting and clearing
+// each ask once, in one order, rather than testing for each kind.
 //
 // What only one kind has stays the model's own: a mesh's parts and paint, a
 // video's subtitles and export frame, a map's place lookup, a sheet's column
-// picker, the text's search and line numbers. Pictures and typeset pages are
-// not viewers; the pager draws those itself, as one picture. A typeset
-// document shown as its text is: that view is the text's.
+// picker, the text's search and line numbers, a typeset page's selection,
+// links and reflow. A picture is not a viewer: it is what the pager draws
+// when nothing else is on show. A typeset document is one of two viewers, by
+// whether its page or its text is shown.
 type viewer interface {
 	// view is the body, the mouse reporting it needs, and whether it already
 	// fills its rectangle exactly.
@@ -41,8 +42,8 @@ type viewer interface {
 	close()          // Release it with the pager, the terminal gone.
 }
 
-// viewer is the viewer on show, or nil: a picture or a typeset page. At most
-// one is ever set.
+// viewer is the viewer on show, or nil for a picture. At most one is ever
+// set.
 func (m *Model) viewer() viewer {
 	switch {
 	case m.video != nil:
@@ -55,6 +56,8 @@ func (m *Model) viewer() viewer {
 		return sheetViewer{m}
 	case m.markdown != nil:
 		return textViewer{m}
+	case m.showingTypesetPage():
+		return pageViewer{m}
 	}
 	return nil
 }
@@ -420,3 +423,94 @@ func (v textViewer) setAside()       { v.m.savedMarkdown = v.m.markdown }
 func (v textViewer) keep() tea.Cmd   { return v.m.markdown.keep(v.m.keepOnMainScreen) }
 func (v textViewer) clear() tea.Cmd  { return v.m.clearMarkdown() }
 func (v textViewer) close()          { v.m.markdown.close() }
+
+// pageViewer is a typeset page, or an HTML page as its CSS lays it out: one
+// picture of the part in view, which the loader draws again as it moves.
+type pageViewer struct{ m *Model }
+
+// view is the page's picture. It takes the mouse for the wheel, drags and
+// clicks, and every motion where there are links to hover over.
+func (v pageViewer) view(w, h int) (string, tea.MouseMode, bool) {
+	m := v.m
+	mouse := tea.MouseModeCellMotion
+	if len(m.typesetLinks) > 0 && !m.isPreview && m.layer == layerNone {
+		mouse = tea.MouseModeAllMotion
+	}
+	return m.pictureView(), mouse, !m.quitting && m.pictureExact(w, h)
+}
+
+func (v pageViewer) detail() string {
+	m := v.m
+	format := map[string]string{"markdown": "Markdown", "json": "JSON", "html": "HTML"}[m.kind]
+	if m.kind == "text" {
+		format = i18n.T("app.status.textFormat", "Text")
+	}
+	detail := format + " · " + m.typesetName()
+	if s := m.typesetShown; s != nil && s.Lines > 0 {
+		detail += " · " + i18n.Tf("app.status.line", "line %d/%d", s.Line, s.Lines)
+	}
+	return detail
+}
+
+func (v pageViewer) hints() keyRow {
+	m := v.m
+	if m.typesetSelected != "" {
+		return keyRow{i18n.T("app.keys.copy", "y copy selection"), i18n.T("app.keys.clear", "Esc clear"), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), zoomKey(), exportKey(), quitKey()}
+	}
+	keys := keyRow{quitKey(), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), i18n.T("app.keys.screen", "Space/b screen"), zoomKey(), i18n.T("app.keys.fitWidth", "f fit width"), i18n.T("app.keys.source", "s source"), i18n.T("app.keys.text", "t text"), exportKey()}
+	if m.kind == "html" {
+		// Its source is its text: s and t both go there.
+		keys = keyRow{quitKey(), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), i18n.T("app.keys.screen", "Space/b screen"), zoomKey(), i18n.T("app.keys.fitWidth", "f fit width"), i18n.T("app.keys.text", "t text"), exportKey()}
+	}
+	if m.typesetLined() {
+		keys = append(keys, i18n.T("app.keys.line", ": line"), i18n.T("app.keys.numbers", "# numbers"), chopKey(m.typesetShown.Chop))
+	}
+	return keys
+}
+
+// key copies or clears the selection, then scrolls and zooms; none of it
+// while the page is still loading.
+func (v pageViewer) key(k string) (tea.Cmd, bool) {
+	m := v.m
+	if m.loading {
+		return nil, false
+	}
+	if cmd, ok := m.typesetSelectKey(k); ok {
+		return cmd, true
+	}
+	return m.typesetKey(k)
+}
+
+func (v pageViewer) passesKeys() bool { return false }
+
+// update takes the wheel, which scrolls as the arrows do. Drags, hovers and
+// clicks on links are the model's, before any screen sees them.
+func (v pageViewer) update(msg tea.Msg) tea.Cmd {
+	m := v.m
+	wheel, ok := msg.(tea.MouseWheelMsg)
+	if !ok || m.help || m.screen != screenDocument {
+		return nil
+	}
+	// Scrolling gives up a Tab still waiting for more of the page, as a key
+	// does.
+	m.typesetTabPending, m.typesetAhead = 0, false
+	var cmd tea.Cmd
+	switch wheel.Button {
+	case tea.MouseWheelUp:
+		cmd, _ = m.typesetKey("up")
+	case tea.MouseWheelDown:
+		cmd, _ = m.typesetKey("down")
+	}
+	return cmd
+}
+
+// resize does nothing here: the window's change redraws and reflows the
+// page whether it or its text is shown (handle).
+func (v pageViewer) resize() tea.Cmd { return nil }
+func (v pageViewer) setAside()       {}
+
+// keep, clear and close do nothing: the page is on the pager's one picture,
+// which is kept, cleared and closed as any picture is.
+func (v pageViewer) keep() tea.Cmd  { return nil }
+func (v pageViewer) clear() tea.Cmd { return nil }
+func (v pageViewer) close()         {}

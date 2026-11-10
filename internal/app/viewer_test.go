@@ -167,3 +167,68 @@ func TestTextIsSetAsideForTheMenu(t *testing.T) {
 		t.Fatalf("set aside %v, want the view at row 3", m.savedMarkdown)
 	}
 }
+
+// A typeset page is a viewer, and its text view another: s goes between
+// them, and the pager asks whichever is on show.
+func TestATypesetPageIsAViewer(t *testing.T) {
+	m := selectModel(t)
+	v, ok := m.viewer().(pageViewer)
+	if !ok {
+		t.Fatalf("viewer is %T, want the page's", m.viewer())
+	}
+	if got := v.detail(); !strings.HasPrefix(got, "Markdown · typeset") {
+		t.Errorf("detail %q", got)
+	}
+	if got := strings.Join(v.hints(), "|"); !strings.Contains(got, "f fit width") || !strings.Contains(got, "s source") {
+		t.Errorf("hints %q", got)
+	}
+	if _, mouse, _ := v.view(80, m.bodyHeight()); mouse < tea.MouseModeCellMotion {
+		t.Errorf("the page does not take the mouse: %v", mouse)
+	}
+	if screen := m.View().Content; !strings.Contains(screen, "Markdown · typeset") {
+		t.Error("the status line is not the page's")
+	}
+
+	// The wheel scrolls as the arrows do, and not behind the help page.
+	top := m.typesetTop
+	m.help = true
+	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown, X: 2, Y: 2})
+	if m.typesetTop != top {
+		t.Fatal("scrolled behind the help page")
+	}
+	m.help = false
+	_, cmd := m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown, X: 2, Y: 2})
+	if m.typesetTop <= top {
+		t.Fatalf("the wheel did not scroll the page: top %d", m.typesetTop)
+	}
+	drainAnimation(t, m, cmd)
+
+	// While the page loads its keys wait, and are not a picture's instead.
+	m.loading = true
+	top, zoom := m.typesetTop, m.zoom
+	if _, handled := m.documentKey("down"); !handled || m.typesetTop != top {
+		t.Fatalf("a key moved a loading page: handled %v, top %d", handled, m.typesetTop)
+	}
+	if m.documentKey("+"); m.zoom != zoom {
+		t.Fatal("a loading page was zoomed as a picture is")
+	}
+	m.loading = false
+
+	// Its text is the text viewer's, with the way back in its hints.
+	pressDrain(t, m, press("s"))
+	text, ok := m.viewer().(textViewer)
+	if !ok {
+		t.Fatalf("after s the viewer is %T, want the text's", m.viewer())
+	}
+	if got := strings.Join(text.hints(), "|"); !strings.Contains(got, "s typeset view") {
+		t.Errorf("text hints %q", got)
+	}
+	pressDrain(t, m, press("s"))
+	if _, ok := m.viewer().(pageViewer); !ok {
+		t.Fatalf("after s again the viewer is %T, want the page's", m.viewer())
+	}
+	m.clearGraphics()
+	if m.viewer() != nil {
+		t.Error("cleared, and still on show")
+	}
+}

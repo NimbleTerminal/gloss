@@ -103,11 +103,8 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 	default:
 		body, plain = m.pictureView(), false
 		exact = !m.quitting && m.pictureExact(w, h)
-		if m.typeset != nil || m.pictureMouse() {
+		if m.pictureMouse() {
 			mouse = tea.MouseModeCellMotion
-			if m.typeset != nil && len(m.typesetLinks) > 0 && !m.isPreview && m.layer == layerNone {
-				mouse = tea.MouseModeAllMotion
-			}
 		}
 	}
 	if plain {
@@ -371,15 +368,6 @@ func (m *Model) detail(w, h int) string {
 	switch {
 	case m.viewer() != nil:
 		detail = m.viewer().detail()
-	case m.showingTypesetPage():
-		format := map[string]string{"markdown": "Markdown", "json": "JSON", "html": "HTML"}[m.kind]
-		if m.kind == "text" {
-			format = i18n.T("app.status.textFormat", "Text")
-		}
-		detail = format + " · " + m.typesetName()
-		if s := m.typesetShown; s != nil && s.Lines > 0 {
-			detail += " · " + i18n.Tf("app.status.line", "line %d/%d", s.Line, s.Lines)
-		}
 	case m.kind == "3mf":
 		// Too large to draw, or a preview: the picture the file carries.
 		detail = "3MF · " + i18n.T("app.status.thumbnail", "thumbnail") + fmt.Sprintf(" · %dx", 1<<max(0, m.zoom))
@@ -465,18 +453,6 @@ func (m *Model) hints() string {
 	}
 	keys := keyRow{quitKey(), helpKey(), menuKey(), filesKey(), i18n.T("app.keys.pages", "n/p pages"), zoomKey(), exportKey(), infoKey()}
 	switch {
-	case m.showingTypesetPage():
-		keys = keyRow{quitKey(), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), i18n.T("app.keys.screen", "Space/b screen"), zoomKey(), i18n.T("app.keys.fitWidth", "f fit width"), i18n.T("app.keys.source", "s source"), i18n.T("app.keys.text", "t text"), exportKey()}
-		if m.kind == "html" {
-			// Its source is its text: s and t both go there.
-			keys = keyRow{quitKey(), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), i18n.T("app.keys.screen", "Space/b screen"), zoomKey(), i18n.T("app.keys.fitWidth", "f fit width"), i18n.T("app.keys.text", "t text"), exportKey()}
-		}
-		if m.typesetLined() {
-			keys = append(keys, i18n.T("app.keys.line", ": line"), i18n.T("app.keys.numbers", "# numbers"), chopKey(m.typesetShown.Chop))
-		}
-		if m.typesetSelected != "" {
-			keys = keyRow{i18n.T("app.keys.copy", "y copy selection"), i18n.T("app.keys.clear", "Esc clear"), i18n.T("app.keys.wheel", "↑/↓/wheel scroll"), zoomKey(), exportKey(), quitKey()}
-		}
 	case m.animation != nil:
 		keys = keyRow{i18n.T("app.keys.pause", "Space pause/play"), i18n.T("app.keys.speed", "</> speed"), i18n.T("app.keys.normalSpeed", "Backspace 1×"), zoomKey(), i18n.T("app.keys.exportFrame", "e export frame"), helpKey(), quitKey()}
 	case m.viewer() != nil:
