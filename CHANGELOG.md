@@ -11,6 +11,13 @@
   terminal, the new pane does not take focus.
 - Local `file://` links (including `#L123` and `#L123-L145` line fragments) open
   inside gloss in the terminal viewer; `Esc` returns to the document.
+- Fixed: videos and PMTiles archives over 128 MiB open again; `gloss view
+  --serve FILE` starts a detached page as `gloss --serve FILE` does; notebooks
+  and HTML pages over the Markdown limit are shown in part instead of refused;
+  animated WebP plays in typeset Markdown.
+- Fixed: `--cancel` no longer stops a process that is not the session's
+  server; `--status`, `--resume`, `--cancel` and `--apps` refuse other modes
+  they used to ignore; the thumbnail grid keeps thumbnails, not whole pictures.
 
 ## `v0.6.0` (2026-11-06)
 
