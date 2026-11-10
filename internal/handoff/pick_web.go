@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 	"os"
 	"path/filepath"
 	"slices"
@@ -57,7 +58,7 @@ func serveWebPick(ctx context.Context, opts Config) (*Server, error) {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	token, err := random()
+	token, err := session.NewToken()
 	if err != nil {
 		cancel()
 		return nil, err
@@ -76,7 +77,7 @@ func serveWebPick(ctx context.Context, opts Config) (*Server, error) {
 	s := &Server{
 		token: token, prompt: opts.Prompt, lang: opts.Lang, accept: opts.Accept, pick: true,
 		cancel: cancel, done: make(chan struct{}),
-		webPick: &webPick{access: access, state: statusWaiting, files: []webPickFile{}},
+		webPick: &webPick{access: access, state: session.StatusWaiting, files: []webPickFile{}},
 	}
 	s.URL = (&url.URL{Scheme: "http", Host: access.authority, Path: "/" + token + "/"}).String()
 	s.front = &http.Server{
@@ -141,9 +142,9 @@ func (s *Server) webPickAnswer(ctx context.Context, timeout time.Duration) ([]st
 		// Close interrupts request bodies; wait for their rollback before cleanup.
 		s.webPick.mu.Lock()
 		defer s.webPick.mu.Unlock()
-		if s.webPick.state != statusPicked {
-			s.webPick.state = statusTimeout
-			return nil, "", ErrTimeout
+		if s.webPick.state != session.StatusPicked {
+			s.webPick.state = session.StatusTimeout
+			return nil, "", session.ErrTimeout
 		}
 		return slices.Clone(s.webPick.paths), s.webPick.message, nil
 	}
@@ -154,9 +155,9 @@ func (s *Server) webPickAnswer(ctx context.Context, timeout time.Duration) ([]st
 	s.Close()
 	s.webPick.mu.Lock()
 	defer s.webPick.mu.Unlock()
-	if s.webPick.state != statusPicked {
-		s.webPick.state = statusDeclined
-		return nil, "", ErrCancelled
+	if s.webPick.state != session.StatusPicked {
+		s.webPick.state = session.StatusDeclined
+		return nil, "", session.ErrCancelled
 	}
 	return slices.Clone(s.webPick.paths), s.webPick.message, nil
 }
@@ -210,7 +211,7 @@ func (s *Server) serveWebPick(w http.ResponseWriter, r *http.Request, rest strin
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if p.state != statusWaiting && rest != "confirm" && rest != "decline" {
+	if p.state != session.StatusWaiting && rest != "confirm" && rest != "decline" {
 		http.Error(w, "this request has finished", http.StatusConflict)
 		return
 	}
@@ -235,11 +236,11 @@ func (s *Server) serveWebPick(w http.ResponseWriter, r *http.Request, rest strin
 		p.files = slices.Delete(p.files, i, i+1)
 		p.reply(w)
 	case rest == "decline":
-		if p.state == statusPicked {
+		if p.state == session.StatusPicked {
 			http.Error(w, "files were already sent", http.StatusConflict)
 			return
 		}
-		p.state = statusDeclined
+		p.state = session.StatusDeclined
 		p.reply(w)
 		s.ended.Do(func() { close(s.done) })
 	case rest == "confirm":
@@ -277,11 +278,11 @@ func (s *Server) serveWebPick(w http.ResponseWriter, r *http.Request, rest strin
 			seen[id] = true
 			paths = append(paths, p.files[i].path)
 		}
-		if p.state != statusWaiting && (p.state != statusPicked || !slices.Equal(paths, p.paths) || request.Message != p.message) {
+		if p.state != session.StatusWaiting && (p.state != session.StatusPicked || !slices.Equal(paths, p.paths) || request.Message != p.message) {
 			http.Error(w, "this request has finished", http.StatusConflict)
 			return
 		}
-		p.paths, p.message, p.state = paths, request.Message, statusPicked
+		p.paths, p.message, p.state = paths, request.Message, session.StatusPicked
 		p.reply(w)
 		s.ended.Do(func() { close(s.done) })
 	}
@@ -292,7 +293,7 @@ func (s *Server) serveWebPick(w http.ResponseWriter, r *http.Request, rest strin
 func (p *webPick) add(w http.ResponseWriter, paths []string) error {
 	files := make([]webPickFile, 0, len(paths))
 	for _, path := range paths {
-		id, err := random()
+		id, err := session.NewToken()
 		if err != nil {
 			return err
 		}

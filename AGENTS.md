@@ -25,12 +25,18 @@ Update source docs and regenerate the generated guide pages with `task docs`.
 
 - `cmd/gloss`: CLI flags (pflag GNU syntax), stdin handling, PNG export
   orchestration, downloads, and dispatch to the handoff (`served`, `finish`).
-- `internal/handoff`: the localhost handoff protocol behind `--serve`, `--pick`
-  and `--pick-web`: tokens, the viewer's lifetime and idle window, upload quotas,
-  detached sessions with `--status`, `--resume` and `--cancel`, network requests
-  and their terminal QR. It takes a `handoff.Config` from the command line; its
-  JSON shapes and exit codes are gloss's agent contract, not a public library.
-  `handoff/handofftest` drives a page from outside, for both packages' tests.
+- `internal/handoff`: the localhost page behind `--serve`, `--pick` and
+  `--pick-web`: tokens, the viewer's lifetime and idle window, upload quotas,
+  network requests and their terminal QR. It takes a `handoff.Config` from the
+  command line. `handoff/handofftest` drives a page from outside, for both
+  packages' tests.
+- `internal/handoff/session`: detached sessions with `--status`, `--resume`
+  and `--cancel`: the state file, `Detach`/`Resume`/`Status`/`Cancel`, what the
+  server records (`Announce`, `Conclude`, `SaveLease`, `WatchCancel`), the
+  `Started`/`SessionStatus`/`Resumed` objects, `ErrCancelled`/`ErrTimeout` and
+  `ExitCode`. Its JSON shapes and exit codes are gloss's agent contract, not a
+  public library. It imports only the standard library (a test checks): it
+  must not come to depend on the viewer or the page.
 - `internal/remote`: the Unix domain socket a viewer run with `--socket NAME`
   answers on (`gloss-NAME.sock` in the temporary folder, or a path; 0600; a
   stale socket is replaced, a live one refused), one line of JSON each way
@@ -632,7 +638,7 @@ Agent-facing / scriptable surface:
   `--prompt-loc` positions the prompt box in the terminal only. Pick returns
   exit 0 paths, 1 error, 2 nothing chosen, 124 timeout and blocks, in
   a terminal. With stdin not a terminal, both `--pick` and `--serve` instead
-  detach the server (`internal/handoff/detach.go`), print one JSON object (`protocol`,
+  detach the server (`internal/handoff/session`), print one JSON object (`protocol`,
   `status`, `url`, `dir`, `timeout_seconds`, `resume_token`, `resume`, `pick`),
   exit 0, and open no browser. Picks default to a fixed 10-minute deadline;
   show-only detached viewers without a positive `--timeout` use a renewable
@@ -649,7 +655,7 @@ Agent-facing / scriptable surface:
   JSON object (`protocol`; `state` waiting, picked, declined, timeout, closed,
   or failed; `settled`; `paths`; optional web-pick `message`; `error`; `seconds_left`) and exits 0 whenever
   it reported, 1 for no such session, also after `--resume`. It must change
-  nothing, not the state file nor the folder: `observe` in `detach.go` works
+  nothing, not the state file nor the folder: `observe` in `session.go` works
   out an overdue or dead waiting state for both, and only `--resume` writes the
   result. `--cancel TOKEN` removes the state file (the server polls for it and
   stops), then the folder, and waits for the server to exit; later status and

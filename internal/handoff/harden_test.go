@@ -6,10 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
-	"strings"
 	"testing"
-	"time"
 
 	"nimbleterminal.dev/gloss/internal/app"
 )
@@ -65,53 +62,5 @@ func TestDroppedNamesAreUsable(t *testing.T) {
 		if got := usableName(name); got == (runtime.GOOS == "windows") {
 			t.Errorf("%q: usableName = %v on %s", name, got, runtime.GOOS)
 		}
-	}
-}
-
-// A server that does not come up is stopped, and one that dies at once is
-// said so without waiting out the grace period.
-func TestDetachedStartStopsAServerThatDoesNotComeUp(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("shell scripts stand in for the server")
-	}
-	dir := t.TempDir()
-	pidFile := filepath.Join(dir, "pid")
-	script := func(name, body string) string {
-		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	oldExe, oldGrace := executable, startGrace
-	t.Cleanup(func() { executable, startGrace = oldExe, oldGrace })
-	startGrace = 20 * time.Second
-
-	// Dies at once: reported at once, not after the grace period.
-	executable = func() (string, error) { return script("dies", "exit 3"), nil }
-	began := time.Now()
-	var stdout, stderr bytes.Buffer
-	err := Detach([]string{"--serve"}, Config{}, &stdout, &stderr)
-	if err == nil || !strings.Contains(err.Error(), "stopped") || time.Since(began) > 5*time.Second {
-		t.Fatalf("a server that died: err=%v after %v", err, time.Since(began))
-	}
-
-	// Alive but never up: stopped when the grace runs out.
-	startGrace = 500 * time.Millisecond
-	executable = func() (string, error) { return script("hangs", "echo $$ > "+pidFile+"\nexec sleep 60"), nil }
-	err = Detach([]string{"--serve"}, Config{}, &stdout, &stderr)
-	if err == nil || !strings.Contains(err.Error(), "did not start") {
-		t.Fatalf("a server that hung: %v", err)
-	}
-	raw, rerr := os.ReadFile(pidFile)
-	pid, perr := strconv.Atoi(strings.TrimSpace(string(raw)))
-	if rerr != nil || perr != nil {
-		t.Fatalf("the stand-in server never wrote its pid: %v %v", rerr, perr)
-	}
-	for end := time.Now().Add(3 * time.Second); running(pid); {
-		if time.Now().After(end) {
-			t.Fatalf("the server that did not start is still running (pid %d)", pid)
-		}
-		time.Sleep(25 * time.Millisecond)
 	}
 }

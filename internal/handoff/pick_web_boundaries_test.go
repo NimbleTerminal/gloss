@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"nimbleterminal.dev/gloss/internal/app"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 func TestWebPickSecurityHeaders(t *testing.T) {
@@ -168,7 +169,7 @@ func TestWebPickConcurrentRequests(t *testing.T) {
 	for code := range codes {
 		got[code]++
 	}
-	if s.webPick.state == statusPicked {
+	if s.webPick.state == session.StatusPicked {
 		if got[200] != 1 || got[409] != 1 {
 			t.Fatalf("confirmation won: %v", got)
 		}
@@ -176,7 +177,7 @@ func TestWebPickConcurrentRequests(t *testing.T) {
 			t.Fatal("confirmed file was removed")
 		}
 	} else {
-		if s.webPick.state != statusWaiting || got[200] != 1 || got[400] != 1 {
+		if s.webPick.state != session.StatusWaiting || got[200] != 1 || got[400] != 1 {
 			t.Fatalf("removal won: state %s, %v", s.webPick.state, got)
 		}
 		if _, err := os.Stat(file.path); !os.IsNotExist(err) {

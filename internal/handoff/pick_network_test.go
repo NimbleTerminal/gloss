@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 	"strings"
 	"testing"
 	"time"
@@ -138,7 +139,7 @@ func TestWebPickAdvertisedDNSOverWildcard(t *testing.T) {
 	defer response.Body.Close()
 	s.webPick.mu.Lock()
 	defer s.webPick.mu.Unlock()
-	if response.StatusCode != 200 || s.webPick.state != statusDeclined {
+	if response.StatusCode != 200 || s.webPick.state != session.StatusDeclined {
 		t.Fatal("same-origin mutation failed")
 	}
 }

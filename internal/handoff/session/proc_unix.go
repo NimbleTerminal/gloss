@@ -1,6 +1,6 @@
 //go:build !windows
 
-package handoff
+package session
 
 import (
 	"os"

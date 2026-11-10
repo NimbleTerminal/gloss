@@ -1,4 +1,4 @@
-package handoff
+package session
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func settle(t *testing.T, token string, st state) (dir string) {
 }
 
 func TestResumeAnswersAsPickDoes(t *testing.T) {
-	dir := settle(t, testToken, state{Status: statusPicked})
+	dir := settle(t, testToken, state{Status: StatusPicked})
 	picked := filepath.Join(dir, "invoice.pdf")
 	os.WriteFile(picked, []byte("x"), 0600)
 	_, file := detachedPaths(testToken)
@@ -39,22 +40,22 @@ func TestResumeAnswersAsPickDoes(t *testing.T) {
 	writeState(file, st)
 
 	var stdout, stderr bytes.Buffer
-	if err := Resume(Config{Resume: testToken}, &stdout, &stderr); err != nil || strings.TrimSpace(stdout.String()) != picked {
+	if err := Resume(testToken, Config{}, &stdout, &stderr); err != nil || strings.TrimSpace(stdout.String()) != picked {
 		t.Fatalf("picked: %q %v", stdout.String(), err)
 	}
 	// An answer stays while its files do, so a second ask gives it again.
 	stdout.Reset()
-	if err := Resume(Config{Resume: testToken}, &stdout, &stderr); err != nil || strings.TrimSpace(stdout.String()) != picked {
+	if err := Resume(testToken, Config{}, &stdout, &stderr); err != nil || strings.TrimSpace(stdout.String()) != picked {
 		t.Fatalf("picked again: %q %v", stdout.String(), err)
 	}
 	// The caller deleting its files does not take the answer away.
 	os.RemoveAll(dir)
 	stdout.Reset()
-	if err := Resume(Config{Resume: testToken, JSON: true}, &stdout, &stderr); err != nil {
+	if err := Resume(testToken, Config{JSON: true}, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	var got Resumed
-	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || got.Protocol != 1 || got.Status != statusPicked || len(got.Paths) != 1 {
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || got.Protocol != 1 || got.Status != StatusPicked || len(got.Paths) != 1 {
 		t.Fatalf("resume --json: %q %v", stdout.String(), err)
 	}
 	if _, err := os.Stat(file); err != nil {
@@ -63,9 +64,9 @@ func TestResumeAnswersAsPickDoes(t *testing.T) {
 }
 
 func TestCancelEndsASettledSession(t *testing.T) {
-	dir := settle(t, testToken, state{Status: statusPicked, Paths: []string{"x"}})
+	dir := settle(t, testToken, state{Status: StatusPicked, Paths: []string{"x"}})
 	os.WriteFile(filepath.Join(dir, "x"), []byte("x"), 0600)
-	if err := Cancel(Config{Cancel: testToken}); err != nil {
+	if err := Cancel(testToken); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -74,19 +75,19 @@ func TestCancelEndsASettledSession(t *testing.T) {
 	if _, err := ask(t, testToken); !errors.Is(err, errNoSession) || ExitCode(err) != 1 {
 		t.Fatalf("status after cancel: %v", err)
 	}
-	if err := Resume(Config{Resume: testToken}, &bytes.Buffer{}, &bytes.Buffer{}); ExitCode(err) != 1 {
+	if err := Resume(testToken, Config{}, &bytes.Buffer{}, &bytes.Buffer{}); ExitCode(err) != 1 {
 		t.Fatalf("resume after cancel: %v", err)
 	}
-	if err := Cancel(Config{Cancel: testToken}); !errors.Is(err, errNoSession) {
+	if err := Cancel(testToken); !errors.Is(err, errNoSession) {
 		t.Fatalf("second cancel: %v", err)
 	}
-	if err := Cancel(Config{Cancel: "../x"}); err == nil {
+	if err := Cancel("../x"); err == nil {
 		t.Fatal("cancel took what is not a token")
 	}
 }
 
 func TestConcludeAfterCancelWritesNothing(t *testing.T) {
-	dir := settle(t, testToken, state{Status: statusWaiting})
+	dir := settle(t, testToken, state{Status: StatusWaiting})
 	_, file := detachedPaths(testToken)
 	os.Remove(file)
 	Conclude(testToken, ErrCancelled, nil, true, "")
@@ -101,9 +102,9 @@ func TestConcludeAfterCancelWritesNothing(t *testing.T) {
 func TestPruneRemovesOnlyLongSettledSessions(t *testing.T) {
 	now := time.Now()
 	old, recent, abandoned := testToken, strings.Repeat("b", 32), strings.Repeat("c", 32)
-	oldDir := settle(t, old, state{Status: statusPicked, Deadline: now.Add(-keepSettled - time.Hour)})
-	settle(t, recent, state{Status: statusPicked, Deadline: now.Add(-time.Hour)})
-	goneDir := settle(t, abandoned, state{Status: statusWaiting, Deadline: now.Add(-keepSettled - time.Hour)})
+	oldDir := settle(t, old, state{Status: StatusPicked, Deadline: now.Add(-keepSettled - time.Hour)})
+	settle(t, recent, state{Status: StatusPicked, Deadline: now.Add(-time.Hour)})
+	goneDir := settle(t, abandoned, state{Status: StatusWaiting, Deadline: now.Add(-keepSettled - time.Hour)})
 	pruneSessions(now)
 	for token, want := range map[string]bool{old: false, recent: true, abandoned: false} {
 		_, file := detachedPaths(token)
@@ -120,10 +121,10 @@ func TestPruneRemovesOnlyLongSettledSessions(t *testing.T) {
 }
 
 func TestResumeExitCodes(t *testing.T) {
-	for status, want := range map[string]int{statusDeclined: 2, statusTimeout: 124, statusError: 1, statusClosed: 0} {
+	for status, want := range map[string]int{StatusDeclined: 2, StatusTimeout: 124, StatusError: 1, StatusClosed: 0} {
 		settle(t, testToken, state{Status: status, Error: "boom"})
 		var stdout bytes.Buffer
-		err := Resume(Config{Resume: testToken}, &stdout, &bytes.Buffer{})
+		err := Resume(testToken, Config{}, &stdout, &bytes.Buffer{})
 		if got := ExitCode(err); got != want || stdout.Len() != 0 {
 			t.Errorf("%s: exit %d (%v), stdout %q; want %d", status, got, err, stdout.String(), want)
 		}
@@ -131,9 +132,9 @@ func TestResumeExitCodes(t *testing.T) {
 }
 
 func TestResumeTimesOutAWaitingServerThatIsGone(t *testing.T) {
-	dir := settle(t, testToken, state{Status: statusWaiting, Deadline: time.Now().Add(-time.Second)})
+	dir := settle(t, testToken, state{Status: StatusWaiting, Deadline: time.Now().Add(-time.Second)})
 	os.WriteFile(filepath.Join(dir, "dropped.pdf"), []byte("x"), 0600)
-	err := Resume(Config{Resume: testToken}, &bytes.Buffer{}, &bytes.Buffer{})
+	err := Resume(testToken, Config{}, &bytes.Buffer{}, &bytes.Buffer{})
 	if !errors.Is(err, ErrTimeout) {
 		t.Fatalf("err = %v", err)
 	}
@@ -143,8 +144,8 @@ func TestResumeTimesOutAWaitingServerThatIsGone(t *testing.T) {
 }
 
 func TestResumeOwnTimeoutLeavesThePickAlone(t *testing.T) {
-	dir := settle(t, testToken, state{Status: statusWaiting, Deadline: time.Now().Add(time.Hour)})
-	err := Resume(Config{Resume: testToken, Timeout: 300 * time.Millisecond}, &bytes.Buffer{}, &bytes.Buffer{})
+	dir := settle(t, testToken, state{Status: StatusWaiting, Deadline: time.Now().Add(time.Hour)})
+	err := Resume(testToken, Config{Timeout: 300 * time.Millisecond}, &bytes.Buffer{}, &bytes.Buffer{})
 	if !errors.Is(err, ErrTimeout) {
 		t.Fatalf("err = %v", err)
 	}
@@ -155,11 +156,11 @@ func TestResumeOwnTimeoutLeavesThePickAlone(t *testing.T) {
 
 func TestResumeRefusesWhatIsNotAToken(t *testing.T) {
 	for _, token := range []string{"../../etc/passwd", "short", strings.Repeat("g", 32)} {
-		if err := Resume(Config{Resume: token}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
+		if err := Resume(token, Config{}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
 			t.Errorf("accepted %q", token)
 		}
 	}
-	if err := Resume(Config{Resume: strings.Repeat("a", 32)}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil || ExitCode(err) != 1 {
+	if err := Resume(strings.Repeat("a", 32), Config{}, &bytes.Buffer{}, &bytes.Buffer{}); err == nil || ExitCode(err) != 1 {
 		t.Fatalf("unknown token: %v", err)
 	}
 }
@@ -171,11 +172,11 @@ func TestConcludeKeepsFilesOnlyForAnAnswer(t *testing.T) {
 		keeps bool
 		want  string
 	}{
-		{nil, true, true, statusPicked}, {nil, false, false, statusClosed},
-		{ErrCancelled, true, false, statusDeclined}, {ErrTimeout, true, false, statusTimeout},
-		{errors.New("bad"), true, false, statusError},
+		{nil, true, true, StatusPicked}, {nil, false, false, StatusClosed},
+		{ErrCancelled, true, false, StatusDeclined}, {ErrTimeout, true, false, StatusTimeout},
+		{errors.New("bad"), true, false, StatusError},
 	} {
-		dir := settle(t, testToken, state{Status: statusWaiting})
+		dir := settle(t, testToken, state{Status: StatusWaiting})
 		Conclude(testToken, tt.err, []string{filepath.Join(dir, "a")}, tt.pick, "user reply")
 		_, file := detachedPaths(testToken)
 		st, err := readState(file)
@@ -183,7 +184,7 @@ func TestConcludeKeepsFilesOnlyForAnAnswer(t *testing.T) {
 		if err != nil || st.Status != tt.want || (statErr == nil) != tt.keeps {
 			t.Errorf("%v: %+v kept=%v", tt.err, st, statErr == nil)
 		}
-		if tt.want != statusPicked && len(st.Paths) != 0 {
+		if tt.want != StatusPicked && len(st.Paths) != 0 {
 			t.Errorf("%s keeps paths: %v", tt.want, st.Paths)
 		}
 		if (st.Message == "user reply") != tt.keeps {
@@ -368,13 +369,80 @@ func TestCancelSparesAProcessThatIsNotTheServer(t *testing.T) {
 	}
 	url := "http://" + l.Addr().String() + "/?token=x"
 	l.Close()
-	settle(t, testToken, state{Status: statusWaiting, PID: bystander.Process.Pid, URL: url, Deadline: time.Now().Add(time.Hour)})
-	if err := Cancel(Config{Cancel: testToken}); err != nil {
+	settle(t, testToken, state{Status: StatusWaiting, PID: bystander.Process.Pid, URL: url, Deadline: time.Now().Add(time.Hour)})
+	if err := Cancel(testToken); err != nil {
 		t.Fatal(err)
 	}
 	select {
 	case <-ended:
 		t.Fatal("cancel stopped a process that was not its server")
 	case <-time.After(200 * time.Millisecond): // A kill would have shown by now.
+	}
+}
+
+// A server that does not come up is stopped, and one that dies at once is
+// said so without waiting out the grace period.
+func TestDetachedStartStopsAServerThatDoesNotComeUp(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell scripts stand in for the server")
+	}
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "pid")
+	script := func(name, body string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	oldExe, oldGrace := executable, startGrace
+	t.Cleanup(func() { executable, startGrace = oldExe, oldGrace })
+	startGrace = 20 * time.Second
+
+	// Dies at once: reported at once, not after the grace period.
+	executable = func() (string, error) { return script("dies", "exit 3"), nil }
+	began := time.Now()
+	var stdout, stderr bytes.Buffer
+	err := Detach([]string{"--serve"}, Config{}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "stopped") || time.Since(began) > 5*time.Second {
+		t.Fatalf("a server that died: err=%v after %v", err, time.Since(began))
+	}
+
+	// Alive but never up: stopped when the grace runs out.
+	startGrace = 500 * time.Millisecond
+	executable = func() (string, error) { return script("hangs", "echo $$ > "+pidFile+"\nexec sleep 60"), nil }
+	err = Detach([]string{"--serve"}, Config{}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "did not start") {
+		t.Fatalf("a server that hung: %v", err)
+	}
+	raw, rerr := os.ReadFile(pidFile)
+	pid, perr := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if rerr != nil || perr != nil {
+		t.Fatalf("the stand-in server never wrote its pid: %v %v", rerr, perr)
+	}
+	for end := time.Now().Add(3 * time.Second); running(pid); {
+		if time.Now().After(end) {
+			t.Fatalf("the server that did not start is still running (pid %d)", pid)
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+}
+
+func TestViewerIdleStatusReadsLeaseWithoutChangingIt(t *testing.T) {
+	dir := settle(t, testToken, state{Status: StatusWaiting, Deadline: time.Now().Add(-time.Hour), IdleTimeoutSeconds: 600})
+	file := filepath.Join(dir, "viewer-lease.json")
+	if err := writeState(file, state{Deadline: time.Now().Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := Status(testToken, &out); err != nil {
+		t.Fatal(err)
+	}
+	var got SessionStatus
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.State != "waiting" || got.IdleTimeoutSeconds != 600 || got.SecondsLeft == nil || *got.SecondsLeft < 55 {
+		t.Fatalf("wrong idle status: %+v", got)
 	}
 }

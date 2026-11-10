@@ -114,8 +114,10 @@ separate browser-demo module:
 - `cmd/gloss`: CLI flags, stdin handling, export orchestration, downloads, and
   dispatch to the handoff.
 - `internal/handoff`: the temporary server behind `--serve`, `--pick` and
-  `--pick-web`, and the detached-session protocol (state, status, resume,
-  cancel). `handoff/handofftest` drives its page from outside for tests.
+  `--pick-web`. `handoff/handofftest` drives its page from outside for tests.
+- `internal/handoff/session`: the detached-session protocol (state, status,
+  resume, cancel), its JSON objects and the exit codes, on the standard
+  library alone.
 - `web`: the demo site, the page `--serve` shows, and the experimental plain-JS
   `--pick-web` request page (`pick.html`, `pick.mjs`, `pick-api.mjs`).
 - `internal/app`: terminal pager, selection menu, and Markdown layout.

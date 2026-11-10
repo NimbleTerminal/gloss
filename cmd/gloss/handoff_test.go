@@ -14,6 +14,7 @@ import (
 	"nimbleterminal.dev/gloss/internal/app"
 	"nimbleterminal.dev/gloss/internal/handoff"
 	"nimbleterminal.dev/gloss/internal/handoff/handofftest"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 // testToken has the form of a session token, for the flags that take one.
@@ -146,7 +147,7 @@ func TestForegroundWebPickJSONMessage(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	var result handoff.Resumed
+	var result session.Resumed
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil || result.Status != "picked" || result.Message != message || len(result.Paths) != 1 {
 		t.Fatalf("foreground answer: %s %v", stdout.String(), err)
 	}
@@ -227,7 +228,7 @@ func TestAskedAndDeclined(t *testing.T) {
 		term.Send('0', "q")
 		return paths
 	})
-	if err != handoff.ErrCancelled || answer != "" || len(dropped) != 1 {
+	if err != session.ErrCancelled || answer != "" || len(dropped) != 1 {
 		t.Fatalf("answer %q, dropped %q, err %v", answer, dropped, err)
 	}
 	// What was dropped and then withheld is not left lying about.

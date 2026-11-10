@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"nimbleterminal.dev/gloss/internal/app"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 func webPicking(t *testing.T, opts app.Options) *Server {
@@ -121,7 +122,7 @@ func TestWebPickPageHasNoViewerOrHostFileAccess(t *testing.T) {
 func TestWebPickRecoversUploadsAndConfirmsExactIDs(t *testing.T) {
 	s := webPicking(t, app.Options{})
 	files := pickUpload(t, s, 200, upload{"a.txt", []byte("one")}, upload{"b.txt", []byte("two")})
-	if len(files) != 2 || files[0].ID == files[1].ID || !tokenPattern.MatchString(files[0].ID) {
+	if len(files) != 2 || files[0].ID == files[1].ID || !session.ValidToken(files[0].ID) {
 		t.Fatalf("files: %+v", files)
 	}
 	for range 2 {
@@ -195,7 +196,7 @@ func TestWebPickMessageIsBoundedAndPartOfConfirmation(t *testing.T) {
 	}
 	pickRequest(t, s, "POST", "confirm", `{"ids":["`+id+`"],"message":123}`, 400)
 	pickRequest(t, s, "POST", "confirm", confirmMessage(strings.Repeat("a", 40<<10), id), 400)
-	if s.webPick.state != statusWaiting || s.webPick.message != "" {
+	if s.webPick.state != session.StatusWaiting || s.webPick.message != "" {
 		t.Fatal("invalid message settled the request")
 	}
 	message := "  First page is the receipt.\n東京 ☕ <script>alert(1)</script>  "
@@ -236,10 +237,10 @@ func TestWebPickDeclineAndTimeout(t *testing.T) {
 	for _, decline := range []bool{true, false} {
 		s := webPicking(t, app.Options{})
 		pickUpload(t, s, 200, upload{"private.txt", []byte("private")})
-		want := ErrTimeout
+		want := session.ErrTimeout
 		if decline {
 			pickRequest(t, s, "POST", "decline", "", 200)
-			want = ErrCancelled
+			want = session.ErrCancelled
 		}
 		paths, _, err := s.waitWebPick(context.Background(), 10*time.Millisecond)
 		if !errors.Is(err, want) || len(paths) != 0 {
@@ -272,11 +273,11 @@ func TestDetachedWebPickRoundTrip(t *testing.T) {
 			if err := cmd.Run(); err != nil {
 				t.Fatalf("start: %v %s", err, stderr.String())
 			}
-			var got Started
+			var got session.Started
 			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || !got.Pick || got.ResumeToken == "" {
 				t.Fatalf("startup: %s %v", stdout.String(), err)
 			}
-			t.Cleanup(func() { _ = Cancel(Config{Cancel: got.ResumeToken}) })
+			t.Cleanup(func() { _ = session.Cancel(got.ResumeToken) })
 			if len(network) > 0 && !strings.HasPrefix(got.URL, "http://handoff.example:") {
 				t.Fatalf("detached start lost advertised host: %s", got.URL)
 			}
@@ -322,7 +323,7 @@ func TestDetachedWebPickRoundTrip(t *testing.T) {
 				t.Fatalf("confirmation response lost at shutdown: %d %s %v", response.StatusCode, reply, err)
 			}
 			stdout.Reset()
-			if err := Resume(Config{Resume: got.ResumeToken, Timeout: 5 * time.Second}, &stdout, io.Discard); err != nil {
+			if err := session.Resume(got.ResumeToken, session.Config{Timeout: 5 * time.Second}, &stdout, io.Discard); err != nil {
 				t.Fatal(err)
 			}
 			path := strings.TrimSpace(stdout.String())
@@ -334,10 +335,10 @@ func TestDetachedWebPickRoundTrip(t *testing.T) {
 			}
 			for range 2 {
 				stdout.Reset()
-				if err := Resume(Config{Resume: got.ResumeToken, JSON: true}, &stdout, io.Discard); err != nil {
+				if err := session.Resume(got.ResumeToken, session.Config{JSON: true}, &stdout, io.Discard); err != nil {
 					t.Fatal(err)
 				}
-				var result Resumed
+				var result session.Resumed
 				if err := json.Unmarshal(stdout.Bytes(), &result); err != nil || result.Message != message || !slices.Equal(result.Paths, []string{path}) {
 					t.Fatalf("JSON resume lost message: %+v %v", result, err)
 				}

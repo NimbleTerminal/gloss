@@ -1,4 +1,4 @@
-package handoff
+package session
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 func ask(t *testing.T, token string) (SessionStatus, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := Status(Config{Status: token}, &out)
+	err := Status(token, &out)
 	var got SessionStatus
 	if err == nil {
 		if e := json.Unmarshal(out.Bytes(), &got); e != nil || bytes.Count(bytes.TrimSpace(out.Bytes()), []byte("\n")) != 0 {
@@ -45,12 +45,12 @@ func TestStatusNamesEachState(t *testing.T) {
 		want    string
 		settled bool
 	}{
-		{"waiting", state{Status: statusWaiting, Deadline: soon}, "waiting", false},
-		{"picked", state{Status: statusPicked, Paths: []string{"/tmp/a.png", "/tmp/b.png"}}, "picked", true},
-		{"declined", state{Status: statusDeclined}, "declined", true},
-		{"timed out", state{Status: statusTimeout}, "timeout", true},
-		{"closed", state{Status: statusClosed}, "closed", true},
-		{"failed", state{Status: statusError, Error: "boom"}, "failed", true},
+		{"waiting", state{Status: StatusWaiting, Deadline: soon}, "waiting", false},
+		{"picked", state{Status: StatusPicked, Paths: []string{"/tmp/a.png", "/tmp/b.png"}}, "picked", true},
+		{"declined", state{Status: StatusDeclined}, "declined", true},
+		{"timed out", state{Status: StatusTimeout}, "timeout", true},
+		{"closed", state{Status: StatusClosed}, "closed", true},
+		{"failed", state{Status: StatusError, Error: "boom"}, "failed", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			settle(t, testToken, c.st)
@@ -78,7 +78,7 @@ func TestStatusNamesEachState(t *testing.T) {
 // answer to the next --resume is still its own.
 func TestStatusWorksOutWhatItIsWithoutChangingIt(t *testing.T) {
 	// A deadline that has passed.
-	dir := settle(t, testToken, state{Status: statusWaiting, Deadline: time.Now().Add(-time.Minute)})
+	dir := settle(t, testToken, state{Status: StatusWaiting, Deadline: time.Now().Add(-time.Minute)})
 	before := stateFile(t)
 	for i := 0; i < 3; i++ {
 		if got, err := ask(t, testToken); err != nil || got.State != "timeout" || !got.Settled {
@@ -93,7 +93,7 @@ func TestStatusWorksOutWhatItIsWithoutChangingIt(t *testing.T) {
 	}
 	// --resume is the one that settles it, as it always did.
 	var out, errs bytes.Buffer
-	if err := Resume(Config{Resume: testToken}, &out, &errs); !errors.Is(err, ErrTimeout) {
+	if err := Resume(testToken, Config{}, &out, &errs); !errors.Is(err, ErrTimeout) {
 		t.Fatalf("resume of an overdue pick: %v", err)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
@@ -108,7 +108,7 @@ func TestStatusWorksOutWhatItIsWithoutChangingIt(t *testing.T) {
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}
-	dir = settle(t, testToken, state{Status: statusWaiting, PID: gone.Process.Pid, Deadline: time.Now().Add(time.Hour)})
+	dir = settle(t, testToken, state{Status: StatusWaiting, PID: gone.Process.Pid, Deadline: time.Now().Add(time.Hour)})
 	before = stateFile(t)
 	got, err := ask(t, testToken)
 	if err != nil || got.State != "failed" || !strings.Contains(got.Error, "without an answer") {
@@ -124,7 +124,7 @@ func TestStatusWorksOutWhatItIsWithoutChangingIt(t *testing.T) {
 
 // Asking does not use the answer up: ask as often as you like, then resume.
 func TestStatusDoesNotConsumeTheAnswer(t *testing.T) {
-	dir := settle(t, testToken, state{Status: statusPicked})
+	dir := settle(t, testToken, state{Status: StatusPicked})
 	picked := filepath.Join(dir, "invoice.pdf")
 	os.WriteFile(picked, []byte("x"), 0o600)
 	_, file := detachedPaths(testToken)
@@ -149,7 +149,7 @@ func TestStatusDoesNotConsumeTheAnswer(t *testing.T) {
 		t.Fatal("asking changed the state")
 	}
 	var out, errs bytes.Buffer
-	if err := Resume(Config{Resume: testToken}, &out, &errs); err != nil || strings.TrimSpace(out.String()) != picked {
+	if err := Resume(testToken, Config{}, &out, &errs); err != nil || strings.TrimSpace(out.String()) != picked {
 		t.Fatalf("resume after status: %q %v", out.String(), err)
 	}
 	if got, err := ask(t, testToken); err != nil || got.State != "picked" || len(got.Paths) != 1 || got.Protocol != 1 {
@@ -163,14 +163,14 @@ func TestStatusDoesNotConsumeTheAnswer(t *testing.T) {
 	}
 
 	// A decline is not used up by resume either.
-	settle(t, testToken, state{Status: statusDeclined})
+	settle(t, testToken, state{Status: StatusDeclined})
 	for i := 0; i < 3; i++ {
 		if got, err := ask(t, testToken); err != nil || got.State != "declined" {
 			t.Fatalf("declined, ask %d: %+v %v", i, got, err)
 		}
 	}
 	for i := 0; i < 2; i++ {
-		if err := Resume(Config{Resume: testToken}, &out, &errs); !errors.Is(err, ErrCancelled) {
+		if err := Resume(testToken, Config{}, &out, &errs); !errors.Is(err, ErrCancelled) {
 			t.Fatalf("resume %d of a decline: %v", i, err)
 		}
 	}

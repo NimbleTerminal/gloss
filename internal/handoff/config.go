@@ -1,15 +1,12 @@
-// Package handoff is gloss's localhost handoff protocol: the temporary,
+// Package handoff is gloss's localhost handoff page: the temporary,
 // token-guarded page that shows files or asks a person for them (--serve,
-// --pick, --pick-web), the detached sessions an agent starts without a
-// terminal and later asks after (--status, --resume, --cancel), the upload
-// quotas, the viewer's idle lifetime, and the terminal QR of a network
-// request. Its JSON results and exit codes are gloss's contract with the
-// agents that call it, described by gloss skill schema.
+// --pick, --pick-web), the upload quotas, the viewer's idle lifetime, and the
+// terminal QR of a network request. The detached sessions an agent starts
+// without a terminal and later asks after are package session's, with the
+// JSON results and exit codes that are gloss's contract with its callers.
 package handoff
 
 import (
-	"context"
-	"io"
 	"time"
 
 	"nimbleterminal.dev/gloss/internal/app"
@@ -25,12 +22,4 @@ type Config struct {
 	PickWeb               bool          // The upload-only request page, with no terminal viewer.
 
 	Detached string // Set on the server a detached start runs: its token.
-	Resume   string // Token of a detached session whose answer is wanted.
-	Status   string // Token of a detached session whose state is wanted, now.
-	Cancel   string // Token of a detached session to end, files and all.
-
-	// Arguments readies a detached start's file arguments inside its private
-	// folder before the server runs apart: stdin is saved there and addresses
-	// downloaded, so the server needs neither.
-	Arguments func(ctx context.Context, args []string, dir string, stdin io.Reader) ([]string, error)
 }

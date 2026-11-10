@@ -1,10 +1,13 @@
 package handoff
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"testing"
 
 	"nimbleterminal.dev/gloss/internal/handoff/handofftest"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 // The page, driven from outside, as the tests of the command drive it too.
@@ -37,4 +40,15 @@ func uploads(files []upload) []handofftest.Upload {
 func connect(t *testing.T, s *Server) *terminal {
 	t.Helper()
 	return handofftest.Connect(t, s.URL)
+}
+
+// ask is what --status says of a detached session.
+func ask(t *testing.T, token string) (session.SessionStatus, error) {
+	t.Helper()
+	var out bytes.Buffer
+	if err := session.Status(token, &out); err != nil {
+		return session.SessionStatus{}, err
+	}
+	var st session.SessionStatus
+	return st, json.Unmarshal(out.Bytes(), &st)
 }

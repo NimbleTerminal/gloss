@@ -1,16 +1,14 @@
 package handoff
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"nimbleterminal.dev/gloss/internal/app"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 func TestViewerLifetimeRenewalAndHardLimit(t *testing.T) {
@@ -76,25 +74,6 @@ func TestViewerSessionRoutesAndPageModes(t *testing.T) {
 	}
 }
 
-func TestViewerIdleStatusReadsLeaseWithoutChangingIt(t *testing.T) {
-	dir := settle(t, testToken, state{Status: statusWaiting, Deadline: time.Now().Add(-time.Hour), IdleTimeoutSeconds: 600})
-	file := filepath.Join(dir, "viewer-lease.json")
-	if err := writeState(file, state{Deadline: time.Now().Add(time.Minute)}); err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	if err := Status(Config{Status: testToken}, &out); err != nil {
-		t.Fatal(err)
-	}
-	var got SessionStatus
-	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.State != "waiting" || got.IdleTimeoutSeconds != 600 || got.SecondsLeft == nil || *got.SecondsLeft < 55 {
-		t.Fatalf("wrong idle status: %+v", got)
-	}
-}
-
 func TestViewerTimeoutNotifiesPendingSessionPoll(t *testing.T) {
 	s := serving(t, app.Options{})
 	s.lifetime.configure(30*time.Millisecond, 0, nil)
@@ -105,7 +84,7 @@ func TestViewerTimeoutNotifiesPendingSessionPoll(t *testing.T) {
 		s.ServeHTTP(w, r)
 		result <- w.Body.String()
 	}()
-	if _, err := s.Wait(time.Second); err != ErrTimeout {
+	if _, err := s.Wait(time.Second); err != session.ErrTimeout {
 		t.Fatal(err)
 	}
 	select {

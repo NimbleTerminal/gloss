@@ -24,6 +24,7 @@ import (
 	"nimbleterminal.dev/gloss/internal/clipimage"
 	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/handoff"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 	"nimbleterminal.dev/gloss/internal/i18n"
 	"nimbleterminal.dev/gloss/internal/remote"
 	"nimbleterminal.dev/gloss/internal/theme"
@@ -37,7 +38,7 @@ func main() {
 		if !errors.As(err, new(reported)) {
 			fmt.Fprintf(os.Stderr, "gloss: %v\n", err)
 		}
-		os.Exit(handoff.ExitCode(err))
+		os.Exit(session.ExitCode(err))
 	}
 }
 
@@ -448,7 +449,7 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 		return opts, false, fmt.Errorf("--status only asks how a pick stands: it takes no files, no timeout, and no other mode")
 	case opts.Cancel != "" && (other || len(opts.Files) > 0 || opts.Serve || opts.Pick || opts.Info || opts.Text || opts.JSON || opts.Output != "" || opts.OutputDir != "" || opts.Detached != "" || opts.Resume != "" || opts.Status != "" || opts.Timeout > 0 || opts.Prompt != "" || opts.VideoSandbox || len(opts.Globs) > 0):
 		return opts, false, fmt.Errorf("--cancel only ends a session: it takes no files, no timeout, and no other mode")
-	case opts.Detached != "" && (!opts.Serve || !handoff.ValidToken(opts.Detached)):
+	case opts.Detached != "" && (!opts.Serve || !session.ValidToken(opts.Detached)):
 		return opts, false, fmt.Errorf("--detached is for gloss's own use")
 	}
 	switch {
@@ -532,13 +533,13 @@ func run(args []string) (err error) {
 		return installSkill(opts.SkillInstall, stdout, os.Stderr)
 	}
 	if opts.Cancel != "" {
-		return handoff.Cancel(handoffConfig(opts))
+		return session.Cancel(opts.Cancel)
 	}
 	if opts.Status != "" {
-		return handoff.Status(handoffConfig(opts), os.Stdout)
+		return session.Status(opts.Status, os.Stdout)
 	}
 	if opts.Resume != "" {
-		return handoff.Resume(handoffConfig(opts), os.Stdout, os.Stderr)
+		return session.Resume(opts.Resume, sessionConfig(opts), os.Stdout, os.Stderr)
 	}
 	if opts.Remotes {
 		return listRemotes(os.TempDir(), opts.JSON, os.Stdout, os.Stderr)
@@ -548,7 +549,7 @@ func run(args []string) (err error) {
 	}
 	if opts.Detached != "" {
 		// The server of a detached start: it answers through its state.
-		defer func() { handoff.Conclude(opts.Detached, err, picked.paths, opts.Pick, picked.message) }()
+		defer func() { session.Conclude(opts.Detached, err, picked.paths, opts.Pick, picked.message) }()
 	}
 	stdinTTY := term.IsTerminal(os.Stdin.Fd())
 	opts.MarkdownBase, err = os.Getwd()
@@ -566,7 +567,7 @@ func run(args []string) (err error) {
 		if opts.Socket != "" {
 			return fmt.Errorf("--socket is the terminal viewer's: without a terminal on standard input, --pick runs --serve")
 		}
-		return handoff.Detach(args, handoffConfig(opts), os.Stdout, os.Stderr)
+		return session.Detach(args, sessionConfig(opts), os.Stdout, os.Stderr)
 	}
 	// System, in the language picker, is the language without a saved choice.
 	opts.SystemLang = language(opts, stdinTTY, os.Getenv, nil)
@@ -761,7 +762,7 @@ func run(args []string) (err error) {
 	case <-late:
 		program.Kill()
 		<-ended
-		return handoff.ErrTimeout
+		return session.ErrTimeout
 	}
 	if err != nil {
 		return err
@@ -839,13 +840,20 @@ func fileArguments(f *pflag.FlagSet, args []string) []bool {
 	return files
 }
 
-// handoffConfig is what the handoff protocol takes from the command line. A
-// detached start readies its arguments here, where downloads are made.
+// handoffConfig is what the page of a handoff takes from the command line.
 func handoffConfig(opts options) handoff.Config {
 	return handoff.Config{
 		Options: opts.Options, Listen: opts.Listen, AdvertiseHost: opts.AdvertiseHost,
 		Timeout: opts.Timeout, JSON: opts.JSON, PickWeb: opts.PickWeb,
-		Detached: opts.Detached, Resume: opts.Resume, Status: opts.Status, Cancel: opts.Cancel,
+		Detached: opts.Detached,
+	}
+}
+
+// sessionConfig is what a detached start, and asking after one, take from the
+// options. A start readies its arguments here, where downloads are made.
+func sessionConfig(opts options) session.Config {
+	return session.Config{
+		Timeout: opts.Timeout, Pick: opts.Pick, JSON: opts.JSON,
 		Arguments: func(ctx context.Context, args []string, dir string, stdin io.Reader) ([]string, error) {
 			child, err := detachArguments(ctx, args, opts.fileArgs, dir, stdin, opts.Accept, opts.UserAgent)
 			// Without the command's name: the server is started with options
@@ -880,12 +888,12 @@ func served(opts options, stdout, stderr io.Writer) (pickAnswer, error) {
 			s.Discard()
 			return pickAnswer{}, err
 		}
-		return pickAnswer{paths, message}, handoff.AnswerPicked(paths, message, opts.JSON, stdout)
+		return pickAnswer{paths, message}, session.Answer(paths, message, opts.JSON, stdout)
 	}
 	var picked pickAnswer
 	m, err := s.Wait(opts.Timeout)
 	if err == nil && m == nil {
-		err = handoff.ErrCancelled
+		err = session.ErrCancelled
 	}
 	if err == nil {
 		defer m.Close()
@@ -911,7 +919,7 @@ func finish(m *app.Model, opts options, stdout, stderr io.Writer) (pickAnswer, e
 		return picked, nil
 	}
 	if len(picked.paths) == 0 {
-		return picked, handoff.ErrCancelled
+		return picked, session.ErrCancelled
 	}
 	for _, path := range picked.paths {
 		fmt.Fprintln(stdout, path)

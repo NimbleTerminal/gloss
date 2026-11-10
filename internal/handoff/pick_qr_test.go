@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"nimbleterminal.dev/gloss/internal/app"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 func TestPickQRDoesNotAdvertiseLoopbackAsPhoneHandoff(t *testing.T) {
@@ -75,7 +76,7 @@ func TestWebPickQRExitCodes(t *testing.T) {
 				_, err := p.Run()
 				return err
 			})
-			if got := ExitCode(err); got != tt.code {
+			if got := session.ExitCode(err); got != tt.code {
 				t.Fatalf("exit %d, want %d: %v", got, tt.code, err)
 			}
 			if tt.action == "send" {
@@ -94,10 +95,10 @@ func TestWebPickQRExitCodes(t *testing.T) {
 
 func TestHandoffEndFromResult(t *testing.T) {
 	for err, want := range map[error]app.HandoffEnd{
-		nil:                                app.HandoffReceived,
-		ErrCancelled:                       app.HandoffDeclined,
-		fmt.Errorf("pick: %w", ErrTimeout): app.HandoffTimedOut,
-		errors.New("listener closed"):      app.HandoffFailed,
+		nil:                  app.HandoffReceived,
+		session.ErrCancelled: app.HandoffDeclined,
+		fmt.Errorf("pick: %w", session.ErrTimeout): app.HandoffTimedOut,
+		errors.New("listener closed"):              app.HandoffFailed,
 	} {
 		if got := handoffEnd(err); got != want {
 			t.Errorf("handoffEnd(%v) = %d, want %d", err, got, want)

@@ -2,9 +2,7 @@ package handoff
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,13 +30,9 @@ import (
 	booba "nimbleterminal.dev/booba/serve"
 	"nimbleterminal.dev/gloss/internal/app"
 	"nimbleterminal.dev/gloss/internal/document"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 	"nimbleterminal.dev/gloss/internal/i18n"
 	"nimbleterminal.dev/gloss/web"
-)
-
-var (
-	ErrCancelled = errors.New("nothing was chosen")
-	ErrTimeout   = errors.New("timed out waiting for the viewer")
 )
 
 const maxDrops = 256 // Files in one drop.
@@ -183,14 +177,6 @@ type export struct {
 // It is a variable so that tests need not wait.
 var exportWait = 25 * time.Second
 
-func random() (string, error) {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(b), nil
-}
-
 func serve(ctx context.Context, opts app.Options) (*Server, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	s := &Server{fetch: opts.Fetch != nil, accept: opts.Accept, cancel: cancel, prompt: opts.Prompt, lang: opts.Lang, pick: opts.Pick, drops: make(chan []string, 16), started: make(chan struct{}), done: make(chan struct{}), exported: make(chan struct{})}
@@ -200,8 +186,8 @@ func serve(ctx context.Context, opts app.Options) (*Server, error) {
 	// the terminal's size and line limits.
 	opts.Prompt = ""
 	var err error
-	if s.token, err = random(); err == nil {
-		s.secret, err = random()
+	if s.token, err = session.NewToken(); err == nil {
+		s.secret, err = session.NewToken()
 	}
 	if err != nil {
 		cancel()
@@ -329,7 +315,7 @@ func (s *Server) Wait(timeout time.Duration) (*app.Model, error) {
 			}
 			s.lifetime.finish("timeout")
 			s.Close()
-			return nil, ErrTimeout
+			return nil, session.ErrTimeout
 		}
 	}
 finished:
@@ -673,16 +659,4 @@ func usableName(name string) bool {
 		return false
 	}
 	return true
-}
-
-func ExitCode(err error) int {
-	switch {
-	case err == nil:
-		return 0
-	case errors.Is(err, ErrCancelled):
-		return 2
-	case errors.Is(err, ErrTimeout):
-		return 124
-	}
-	return 1
 }

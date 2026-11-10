@@ -18,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 	"nimbleterminal.dev/gloss/internal/app"
 	"nimbleterminal.dev/gloss/internal/document"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 func serving(t *testing.T, opts app.Options) *Server {
@@ -178,7 +179,7 @@ func TestServedPickCancelledAndUnanswered(t *testing.T) {
 		t.Fatalf("closing the tab: %v %v", m, err)
 	}
 	ignored := serving(t, app.Options{Pick: true})
-	if _, err := ignored.Wait(200 * time.Millisecond); err != ErrTimeout {
+	if _, err := ignored.Wait(200 * time.Millisecond); err != session.ErrTimeout {
 		t.Fatalf("nobody came: %v", err)
 	}
 }
@@ -196,8 +197,8 @@ func TestServedViewerShowsTheCallersFile(t *testing.T) {
 }
 
 func TestExitCodes(t *testing.T) {
-	for err, want := range map[error]int{nil: 0, ErrCancelled: 2, ErrTimeout: 124, fmt.Errorf("pick: %w", ErrCancelled): 2, io.ErrUnexpectedEOF: 1} {
-		if got := ExitCode(err); got != want {
+	for err, want := range map[error]int{nil: 0, session.ErrCancelled: 2, session.ErrTimeout: 124, fmt.Errorf("pick: %w", session.ErrCancelled): 2, io.ErrUnexpectedEOF: 1} {
+		if got := session.ExitCode(err); got != want {
 			t.Errorf("exitCode(%v) = %d, want %d", err, got, want)
 		}
 	}

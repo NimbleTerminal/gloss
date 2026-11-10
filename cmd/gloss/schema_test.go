@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"nimbleterminal.dev/gloss/internal/app"
-	"nimbleterminal.dev/gloss/internal/handoff"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 // conforms checks a decoded value against the part of JSON Schema that
@@ -128,18 +128,18 @@ func TestSchemaDescribesWhatGlossWrites(t *testing.T) {
 	// The handoff's answers are encoded from the very types the schema reflects.
 	const token = "0123456789abcdef0123456789abcdef"
 	left := 3
-	for _, s := range []handoff.SessionStatus{{Protocol: 1, State: "waiting", SecondsLeft: &left}, {Protocol: 1, State: "picked", Settled: true, Paths: []string{"/a"}, Message: "The receipt ☕"}, {Protocol: 1, State: "failed", Settled: true, Error: "x"}, {Protocol: 1, State: "declined", Settled: true}} {
+	for _, s := range []session.SessionStatus{{Protocol: 1, State: "waiting", SecondsLeft: &left}, {Protocol: 1, State: "picked", Settled: true, Paths: []string{"/a"}, Message: "The receipt ☕"}, {Protocol: 1, State: "failed", Settled: true, Error: "x"}, {Protocol: 1, State: "declined", Settled: true}} {
 		data, _ := json.Marshal(s)
 		check("status", data)
 	}
-	data, _ := json.Marshal(handoff.Started{Protocol: 1, Status: "waiting", URL: "http://127.0.0.1:1/x/", Dir: "/d", TimeoutSeconds: 600, ResumeToken: token, Resume: "gloss --resume " + token, Pick: true})
+	data, _ := json.Marshal(session.Started{Protocol: 1, Status: "waiting", URL: "http://127.0.0.1:1/x/", Dir: "/d", TimeoutSeconds: 600, ResumeToken: token, Resume: "gloss --resume " + token, Pick: true})
 	check("started", data)
 	for _, message := range []string{"", "The receipt ☕"} {
 		var b bytes.Buffer
-		_ = handoff.AnswerPicked([]string{"/a"}, message, true, &b)
+		_ = session.Answer([]string{"/a"}, message, true, &b)
 		check("resumed", b.Bytes())
 	}
-	data, _ = json.Marshal(handoff.Resumed{Protocol: 1, Status: "declined"})
+	data, _ = json.Marshal(session.Resumed{Protocol: 1, Status: "declined"})
 	check("resumed", data)
 	// And the version stated is the schema's.
 	if !strings.Contains(root["title"].(string), version) {

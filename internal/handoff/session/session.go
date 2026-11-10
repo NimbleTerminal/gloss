@@ -1,7 +1,12 @@
-package handoff
+// Package session is the detached handoff's record: the state file a server
+// run apart leaves for --status, --resume and --cancel, the objects those
+// print, and the exit codes they share with a pick. It knows nothing of the
+// page or the viewer, and imports only the standard library.
+package session
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -38,8 +43,8 @@ const protocolVersion = 1
 // --status and --resume when nobody cancels it. A later start removes it.
 const keepSettled = 24 * time.Hour
 
-// defaultDetachedTimeout bounds a server nobody is waiting on.
-const defaultDetachedTimeout = 10 * time.Minute
+// DefaultTimeout bounds a server nobody is waiting on.
+const DefaultTimeout = 10 * time.Minute
 
 // startGrace is how long the server has to come up, and to be seen to.
 var startGrace = 15 * time.Second // A variable so that tests can shorten it.
@@ -49,14 +54,73 @@ var executable = os.Executable
 
 var tokenPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
+// How a session stands, as its state file and the page's own record say it.
 const (
-	statusWaiting  = "waiting"
-	statusPicked   = "picked"
-	statusDeclined = "declined"
-	statusTimeout  = "timeout"
-	statusClosed   = "closed" // A page that only showed something was closed.
-	statusError    = "error"
+	StatusWaiting  = "waiting"
+	StatusPicked   = "picked"
+	StatusDeclined = "declined"
+	StatusTimeout  = "timeout"
+	StatusClosed   = "closed" // A page that only showed something was closed.
+	StatusError    = "error"
 )
+
+// ErrCancelled and ErrTimeout are how a pick ends without an answer.
+var (
+	ErrCancelled = errors.New("nothing was chosen")
+	ErrTimeout   = errors.New("timed out waiting for the viewer")
+)
+
+// ExitCode is gloss's exit status for err: 2 for nothing chosen, 124 for a
+// timeout, 1 for any other error.
+func ExitCode(err error) int {
+	switch {
+	case err == nil:
+		return 0
+	case errors.Is(err, ErrCancelled):
+		return 2
+	case errors.Is(err, ErrTimeout):
+		return 124
+	}
+	return 1
+}
+
+// NewToken makes a secret of 128 random bits, in the form ValidToken takes.
+func NewToken() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// ValidToken says whether s has the form of a session token, as --resume,
+// --status and --cancel name one.
+func ValidToken(s string) bool { return tokenPattern.MatchString(s) }
+
+// Config is what a detached start and its --resume take from the command line.
+type Config struct {
+	Timeout time.Duration // How long a pick waits, or --resume waits for it; zero for the defaults.
+	Pick    bool          // The session asks for files, and does not only show them.
+	JSON    bool          // --resume answers as JSON rather than as lines of paths.
+
+	// Arguments readies a detached start's file arguments inside its private
+	// folder before the server runs apart: stdin is saved there and addresses
+	// downloaded, so the server needs neither.
+	Arguments func(ctx context.Context, args []string, dir string, stdin io.Reader) ([]string, error)
+}
+
+// Folder is the private folder of the session token names, where its drops land.
+func Folder(token string) string {
+	dir, _ := detachedPaths(token)
+	return dir
+}
+
+// SaveLease records until when a show-only session's idle window now runs.
+// The lease lives inside the session's folder, so a renewal cannot recreate
+// the state that --cancel removed.
+func SaveLease(token string, deadline time.Time) {
+	_ = writeState(filepath.Join(Folder(token), "viewer-lease.json"), state{Deadline: deadline})
+}
 
 // state is what the server says of itself, and finally of the answer.
 type state struct {
@@ -128,7 +192,7 @@ func readState(file string) (state, error) {
 // private folder, since the server will have none.
 func Detach(args []string, opts Config, stdout, stderr io.Writer) error {
 	pruneSessions(time.Now())
-	token, err := random()
+	token, err := NewToken()
 	if err != nil {
 		return err
 	}
@@ -154,10 +218,10 @@ func Detach(args []string, opts Config, stdout, stderr io.Writer) error {
 	extra := []string{"--serve", "--no-open", "--detached=" + token}
 	if timeout == 0 {
 		if opts.Pick {
-			timeout = defaultDetachedTimeout
+			timeout = DefaultTimeout
 			extra = append(extra, "--timeout="+timeout.String())
 		} else {
-			idle = defaultDetachedTimeout
+			idle = DefaultTimeout
 		}
 	}
 	// Ahead of the rest, so that nothing after a -- is taken for a flag.
@@ -166,7 +230,7 @@ func Detach(args []string, opts Config, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	st := state{Status: statusWaiting, Dir: dir, Deadline: time.Now().Add(timeout + idle + startGrace), IdleTimeoutSeconds: int(idle.Seconds())}
+	st := state{Status: StatusWaiting, Dir: dir, Deadline: time.Now().Add(timeout + idle + startGrace), IdleTimeoutSeconds: int(idle.Seconds())}
 	if err := writeState(file, st); err != nil {
 		return err
 	}
@@ -185,7 +249,7 @@ func Detach(args []string, opts Config, stdout, stderr io.Writer) error {
 	// state file nobody holds the token to.
 	for end := time.Now().Add(startGrace); ; {
 		cur, err := readState(file)
-		if err == nil && cur.Status == statusError {
+		if err == nil && cur.Status == StatusError {
 			return errors.New(cur.Error)
 		}
 		if err == nil && cur.URL != "" {
@@ -205,7 +269,7 @@ func Detach(args []string, opts Config, stdout, stderr io.Writer) error {
 	failed = false
 	return json.NewEncoder(stdout).Encode(Started{
 		Protocol:           protocolVersion,
-		Status:             statusWaiting,
+		Status:             StatusWaiting,
 		URL:                st.URL,
 		Dir:                dir,
 		TimeoutSeconds:     int(timeout.Seconds()),
@@ -232,21 +296,21 @@ func pruneSessions(now time.Time) {
 		if err != nil || st.Deadline.IsZero() || !now.After(st.Deadline.Add(keepSettled)) {
 			continue
 		}
-		if st.Status == statusWaiting {
+		if st.Status == StatusWaiting {
 			os.RemoveAll(strings.TrimSuffix(file, ".json"))
 		}
 		os.Remove(file)
 	}
 }
 
-// announce records where the detached server is.
-func announce(token, address string) {
+// Announce records where the detached server is.
+func Announce(token, address string) {
 	dir, file := detachedPaths(token)
 	st, err := readState(file)
 	if err != nil {
 		st = state{Dir: dir}
 	}
-	st.Status, st.URL, st.PID = statusWaiting, address, os.Getpid()
+	st.Status, st.URL, st.PID = StatusWaiting, address, os.Getpid()
 	_ = writeState(file, st)
 }
 
@@ -266,17 +330,17 @@ func Conclude(token string, err error, paths []string, pick bool, message string
 	}
 	switch {
 	case err == nil && pick:
-		st.Status, st.Paths, st.Message = statusPicked, paths, message
+		st.Status, st.Paths, st.Message = StatusPicked, paths, message
 	case err == nil:
-		st.Status = statusClosed
+		st.Status = StatusClosed
 	case errors.Is(err, ErrCancelled):
-		st.Status = statusDeclined
+		st.Status = StatusDeclined
 	case errors.Is(err, ErrTimeout):
-		st.Status = statusTimeout
+		st.Status = StatusTimeout
 	default:
-		st.Status, st.Error = statusError, err.Error()
+		st.Status, st.Error = StatusError, err.Error()
 	}
-	if st.Status != statusPicked {
+	if st.Status != StatusPicked {
 		os.RemoveAll(dir)
 	}
 	_ = writeState(file, st)
@@ -285,11 +349,11 @@ func Conclude(token string, err error, paths []string, pick bool, message string
 // Resume waits for the answer of a detached pick and gives it as pick does:
 // the paths, one to a line, and exit status 0, 2, or 124. With --timeout it
 // gives up on waiting, not on the pick, which a later call can still ask.
-func Resume(opts Config, stdout, stderr io.Writer) error {
-	if !tokenPattern.MatchString(opts.Resume) {
+func Resume(token string, opts Config, stdout, stderr io.Writer) error {
+	if !tokenPattern.MatchString(token) {
 		return fmt.Errorf("--resume takes the token the start printed")
 	}
-	dir, file := detachedPaths(opts.Resume)
+	dir, file := detachedPaths(token)
 	var late <-chan time.Time
 	if opts.Timeout > 0 {
 		late = time.After(opts.Timeout)
@@ -306,7 +370,7 @@ func Resume(opts Config, stdout, stderr io.Writer) error {
 			_ = writeState(file, st)
 			continue
 		}
-		if st.Status == statusWaiting {
+		if st.Status == StatusWaiting {
 			select {
 			case <-late:
 				fmt.Fprintln(stderr, "gloss: still waiting; the pick itself has not timed out")
@@ -329,7 +393,7 @@ var errNoSession = errors.New("no such session: the token is not a resume token 
 // which does not.
 func observe(file string, now time.Time) (st state, derived bool, err error) {
 	st, err = readState(file)
-	if err != nil || st.Status != statusWaiting {
+	if err != nil || st.Status != StatusWaiting {
 		return st, false, err
 	}
 	if st.IdleTimeoutSeconds > 0 {
@@ -339,14 +403,14 @@ func observe(file string, now time.Time) (st state, derived bool, err error) {
 	}
 	switch {
 	case !st.Deadline.IsZero() && now.After(st.Deadline):
-		st.Status = statusTimeout
+		st.Status = StatusTimeout
 		return st, true, nil
 	case st.PID != 0 && !running(st.PID):
 		// It may have written its answer in its last moment.
-		if again, err := readState(file); err == nil && again.Status != statusWaiting {
+		if again, err := readState(file); err == nil && again.Status != StatusWaiting {
 			return again, false, nil
 		}
-		st.Status, st.Error = statusError, "the server ended without an answer"
+		st.Status, st.Error = StatusError, "the server ended without an answer"
 		return st, true, nil
 	}
 	return st, false, nil
@@ -368,25 +432,25 @@ type SessionStatus struct {
 // 0: the state is in the object. It waits for nothing and changes nothing,
 // neither the answer, nor the files, nor the session, so it can be asked as
 // often as wanted, and --resume then answers as it would have.
-func Status(opts Config, stdout io.Writer) error {
-	if !tokenPattern.MatchString(opts.Status) {
+func Status(token string, stdout io.Writer) error {
+	if !tokenPattern.MatchString(token) {
 		return fmt.Errorf("--status takes the token the start printed")
 	}
-	_, file := detachedPaths(opts.Status)
+	_, file := detachedPaths(token)
 	now := time.Now()
 	st, _, err := observe(file, now)
 	if err != nil {
 		return errNoSession
 	}
-	out := SessionStatus{Protocol: protocolVersion, State: st.Status, Settled: st.Status != statusWaiting, Error: st.Error}
+	out := SessionStatus{Protocol: protocolVersion, State: st.Status, Settled: st.Status != StatusWaiting, Error: st.Error}
 	out.IdleTimeoutSeconds = st.IdleTimeoutSeconds
 	switch st.Status {
-	case statusError:
+	case StatusError:
 		out.State = "failed"
-	case statusPicked:
+	case StatusPicked:
 		out.Paths = st.Paths
 		out.Message = st.Message
-	case statusWaiting:
+	case StatusWaiting:
 		if !st.Deadline.IsZero() {
 			// The deadline allows the server its start-up as well as its run.
 			deadline := st.Deadline
@@ -410,29 +474,35 @@ type Resumed struct {
 	Error    string   `json:"error" doc:"Why, when status is error; empty otherwise."`
 }
 
+// Answer writes a pick's answer as --resume would: the paths, one to a
+// line, or the JSON object with the requester's message.
+func Answer(paths []string, message string, asJSON bool, stdout io.Writer) error {
+	return answer(state{Status: StatusPicked, Paths: paths, Message: message}, asJSON, stdout)
+}
+
 // answer gives a settled state's outcome. The state stays, so that --status
 // still says what came of the session, and --resume says it again, until
 // --cancel or pruneSessions removes it.
 func answer(st state, asJSON bool, stdout io.Writer) error {
-	if st.Status != statusPicked {
+	if st.Status != StatusPicked {
 		st.Message = ""
 	}
 	if asJSON {
 		_ = json.NewEncoder(stdout).Encode(Resumed{Protocol: protocolVersion, Status: st.Status, Paths: st.Paths, Message: st.Message, Error: st.Error})
 	}
 	switch st.Status {
-	case statusPicked:
+	case StatusPicked:
 		if !asJSON {
 			for _, path := range st.Paths {
 				fmt.Fprintln(stdout, path)
 			}
 		}
 		return nil
-	case statusClosed:
+	case StatusClosed:
 		return nil
-	case statusDeclined:
+	case StatusDeclined:
 		return ErrCancelled
-	case statusTimeout:
+	case StatusTimeout:
 		return ErrTimeout
 	}
 	return errors.New(st.Error)
@@ -446,11 +516,11 @@ var cancelWait = 5 * time.Second
 // the server watches for and stops at, and so does its folder, dropped files
 // and answer alike. --status and --resume then know of no such session. It
 // prints nothing.
-func Cancel(opts Config) error {
-	if !tokenPattern.MatchString(opts.Cancel) {
+func Cancel(token string) error {
+	if !tokenPattern.MatchString(token) {
 		return fmt.Errorf("--cancel takes the resume token the start printed")
 	}
-	dir, file := detachedPaths(opts.Cancel)
+	dir, file := detachedPaths(token)
 	st, err := readState(file)
 	if err != nil {
 		return errNoSession
@@ -460,7 +530,7 @@ func Cancel(opts Config) error {
 		os.RemoveAll(dir)
 	}
 	clear()
-	if st.Status == statusWaiting && st.PID != 0 {
+	if st.Status == StatusWaiting && st.PID != 0 {
 		for end := time.Now().Add(cancelWait); running(st.PID) && time.Now().Before(end); {
 			time.Sleep(50 * time.Millisecond)
 		}
@@ -477,9 +547,9 @@ func Cancel(opts Config) error {
 	return nil
 }
 
-// watchCancel stops a detached server once its state is gone, which is how
+// WatchCancel stops a detached server once its state is gone, which is how
 // --cancel tells it to.
-func watchCancel(token string, stop func(), done <-chan struct{}) {
+func WatchCancel(token string, stop func(), done <-chan struct{}) {
 	_, file := detachedPaths(token)
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()

@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 	"nimbleterminal.dev/gloss/internal/app"
+	"nimbleterminal.dev/gloss/internal/handoff/session"
 )
 
 // Only a foreground terminal gets an interactive QR. Agent startup remains
@@ -35,9 +36,9 @@ func handoffEnd(err error) app.HandoffEnd {
 	switch {
 	case err == nil:
 		return app.HandoffReceived
-	case errors.Is(err, ErrCancelled):
+	case errors.Is(err, session.ErrCancelled):
 		return app.HandoffDeclined
-	case errors.Is(err, ErrTimeout):
+	case errors.Is(err, session.ErrTimeout):
 		return app.HandoffTimedOut
 	}
 	return app.HandoffFailed
