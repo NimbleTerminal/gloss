@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"image"
 	"image/color"
@@ -154,7 +155,7 @@ func FuzzRenderSVG(f *testing.F) {
 	f.Add([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 0"><use href="#a"/></svg>`))
 	f.Add([]byte(`<svg xmlns="http://www.w3.org/2000/svg"><g id="a"><use href="#a"/></g></svg>`))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		renderSVG("f.svg", data, 32)
+		renderSVG(context.Background(), "f.svg", data, 32)
 		svgFields(data)
 	})
 }

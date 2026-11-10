@@ -76,7 +76,7 @@ func (h *htmlView) close() error {
 // layHTMLView lays a page out for the viewer and keeps it. A page nthtml
 // cannot lay out is shown as its text, with the reason among its details.
 func (l *Loader) layHTMLView(q Request, data []byte, page *Page, baseDir string, files fs.FS, file []Field, previous *htmlView, out *Result) {
-	md, err := loadMarkdownContext(context.Background(), q.Path, page.Markdown, q.BaseDir, files, false, q.Theme.Dark)
+	md, err := loadMarkdownContext(q.Context, q.Path, page.Markdown, q.BaseDir, files, false, q.Theme.Dark)
 	if err != nil {
 		out.Err = err
 		return

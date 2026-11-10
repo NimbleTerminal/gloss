@@ -382,7 +382,7 @@ func (l *Loader) Load(q Request) (out Result) {
 		if q.MaxEdge > 0 {
 			edge = q.MaxEdge
 		}
-		out.Image, out.Err = renderSVG(q.Path, data, edge)
+		out.Image, out.Err = renderSVG(q.Context, q.Path, data, edge)
 		details = func() []Field { return svgFields(data) }
 	case "mermaid":
 		details = func() []Field { return mermaidFields(data, out.Image) }
@@ -392,7 +392,7 @@ func (l *Loader) Load(q Request) (out Result) {
 		}
 		out.Text = string(data)
 		if !q.TextOnly {
-			out.Image, _, _, out.Err = renderMermaid(string(data), q.MaxEdge, q.Theme.Dark)
+			out.Image, _, _, out.Err = renderMermaid(q.Context, string(data), q.MaxEdge, q.Theme.Dark)
 		}
 	case "stl":
 		out.Mesh, out.Err = ParseSTLUp(data, upAxis(q.Up, "z"))
@@ -421,7 +421,7 @@ func (l *Loader) Load(q Request) (out Result) {
 			out.Err = err
 			return out
 		}
-		out.Markdown, out.Err = loadMarkdownContext(context.Background(), q.Path, doc.Markdown, q.BaseDir, l.Files, false, q.Theme.Dark)
+		out.Markdown, out.Err = loadMarkdownContext(q.Context, q.Path, doc.Markdown, q.BaseDir, l.Files, false, q.Theme.Dark)
 		out.Text = doc.Plain
 		details = func() []Field { return doc.fields(q.Locale) }
 	case "ipynb":
@@ -432,7 +432,7 @@ func (l *Loader) Load(q Request) (out Result) {
 			return out
 		}
 		// The outputs' pictures are kept beside the Markdown, in memory.
-		out.Markdown, out.Err = loadMarkdownContext(context.Background(), "notebook.md", nb.Markdown, ".", nb.Files, false, q.Theme.Dark)
+		out.Markdown, out.Err = loadMarkdownContext(q.Context, "notebook.md", nb.Markdown, ".", nb.Files, false, q.Theme.Dark)
 		if out.Markdown != nil {
 			out.Markdown.pack()
 		}
@@ -444,7 +444,7 @@ func (l *Loader) Load(q Request) (out Result) {
 			out.Err = err
 			return out
 		}
-		out.Markdown, out.Err = loadMarkdownContext(context.Background(), q.Path, doc.Markdown, q.BaseDir, l.Files, false, q.Theme.Dark)
+		out.Markdown, out.Err = loadMarkdownContext(q.Context, q.Path, doc.Markdown, q.BaseDir, l.Files, false, q.Theme.Dark)
 		out.Text = doc.Plain
 		details = func() []Field { return doc.fields(q.Locale) }
 	case "html":
@@ -469,7 +469,7 @@ func (l *Loader) Load(q Request) (out Result) {
 			return out
 		}
 		// Pictures are looked for beside the page, as a browser would.
-		out.Markdown, out.Err = loadMarkdownContext(context.Background(), q.Path, page.Markdown, q.BaseDir, l.Files, false, q.Theme.Dark)
+		out.Markdown, out.Err = loadMarkdownContext(q.Context, q.Path, page.Markdown, q.BaseDir, l.Files, false, q.Theme.Dark)
 		details = func() []Field { return page.fields(out.Markdown) }
 	case "docx":
 		details = func() []Field { return Section("Document", Field{"Format", "Word document"}) }
@@ -479,7 +479,7 @@ func (l *Loader) Load(q Request) (out Result) {
 			return out
 		}
 		// Pictures are in the package, beside the document.
-		out.Markdown, out.Err = loadMarkdownContext(context.Background(), "word/document.md", doc.Markdown, "word", doc.pkg.archive, false, q.Theme.Dark)
+		out.Markdown, out.Err = loadMarkdownContext(q.Context, "word/document.md", doc.Markdown, "word", doc.pkg.archive, false, q.Theme.Dark)
 		if out.Markdown != nil {
 			out.Markdown.pack()
 		}
@@ -600,9 +600,10 @@ func decodeRasterContext(ctx context.Context, data []byte) (image.Image, error) 
 	return img, nil
 }
 
-// renderSVG draws an SVG, giving up on one that never finishes.
-func renderSVG(name string, data []byte, edge int) (image.Image, error) {
-	return renderSVGWithin(name, data, edge)
+// renderSVG draws an SVG, giving up on one that never finishes, or when ctx
+// is done.
+func renderSVG(ctx context.Context, name string, data []byte, edge int) (image.Image, error) {
+	return renderSVGWithin(ctx, name, data, edge)
 }
 
 func renderSVGUnbounded(name string, data []byte, edge int) (image.Image, error) {

@@ -2,6 +2,7 @@ package document
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -118,8 +119,8 @@ func restoreMermaidSource(im *ast.Image) {
 // renderMermaidImage draws a diagram from Markdown and records its page size
 // on the node, so both renderers show it at reading size rather than at the
 // raster's size. Dark draws it in go-mermaid's dark palette.
-func renderMermaidImage(im *ast.Image, code string, dark bool) (image.Image, error) {
-	img, w, h, err := renderMermaid(code, 0, dark)
+func renderMermaidImage(ctx context.Context, im *ast.Image, code string, dark bool) (image.Image, error) {
+	img, w, h, err := renderMermaid(ctx, code, 0, dark)
 	if err != nil {
 		return nil, err
 	}
@@ -134,11 +135,11 @@ func renderMermaidImage(im *ast.Image, code string, dark bool) (image.Image, err
 
 // renderMermaid returns the raster and the diagram's own size in its pixels.
 // A positive edge fits the raster to it; zero uses the reading scale.
-func renderMermaid(code string, edge int, dark bool) (image.Image, float64, float64, error) {
+func renderMermaid(ctx context.Context, code string, edge int, dark bool) (image.Image, float64, float64, error) {
 	if len(code) > MaxMermaidBytes {
 		return nil, 0, 0, fmt.Errorf("mermaid: diagram exceeds %d KiB", MaxMermaidBytes>>10)
 	}
-	out, err := runParser(parserRequest{Kind: "mermaid", Name: "diagram.mmd", Data: []byte(code), Edge: edge, Dark: dark})
+	out, err := runParser(ctx, parserRequest{Kind: "mermaid", Name: "diagram.mmd", Data: []byte(code), Edge: edge, Dark: dark})
 	if err != nil {
 		return nil, 0, 0, err
 	}

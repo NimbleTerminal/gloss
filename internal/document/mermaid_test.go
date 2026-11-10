@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	stdimage "image"
 	"strings"
 	"testing"
@@ -74,7 +75,7 @@ func TestTypesetMermaidFallsBackToSource(t *testing.T) {
 // go-mermaid paints its own page, so a diagram stays legible on a dark
 // terminal without Gloss putting it on a card.
 func TestMermaidDiagramIsOpaque(t *testing.T) {
-	img, _, _, err := renderMermaid("flowchart LR\n  A --> B\n", 0, false)
+	img, _, _, err := renderMermaid(context.Background(), "flowchart LR\n  A --> B\n", 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestMermaidDiagramIsOpaque(t *testing.T) {
 // light page.
 func TestMermaidPaletteFollowsTheme(t *testing.T) {
 	luma := func(dark bool) uint32 {
-		img, _, _, err := renderMermaid("flowchart LR\n  A --> B\n", 0, dark)
+		img, _, _, err := renderMermaid(context.Background(), "flowchart LR\n  A --> B\n", 0, dark)
 		if err != nil {
 			t.Fatal(err)
 		}

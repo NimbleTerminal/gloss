@@ -177,8 +177,8 @@ func pdfLimits() *pdfdoc.Limits {
 	}
 }
 
-func renderSVGWithin(name string, data []byte, edge int) (image.Image, error) {
-	out, err := runParser(parserRequest{Kind: "svg", Name: name, Data: data, Edge: edge})
+func renderSVGWithin(ctx context.Context, name string, data []byte, edge int) (image.Image, error) {
+	out, err := runParser(ctx, parserRequest{Kind: "svg", Name: name, Data: data, Edge: edge})
 	if err != nil {
 		return nil, err
 	}
@@ -255,14 +255,18 @@ type parserConn interface {
 	close()
 }
 
-// runParser asks a worker one question, and stops it.
-func runParser(q parserRequest) (parserReply, error) {
+// runParser asks a worker one question, and stops it: when it has answered,
+// at the deadline, or when ctx is done, as on leaving the document.
+func runParser(ctx context.Context, q parserRequest) (parserReply, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	worker, err := dialParser()
 	if err != nil {
 		return parserReply{}, err
 	}
 	defer worker.close()
-	return worker.ask(context.Background(), q)
+	return worker.ask(ctx, q)
 }
 
 func parserImage(out parserReply) (image.Image, error) {

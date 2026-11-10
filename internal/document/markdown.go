@@ -155,7 +155,7 @@ func loadMarkdownContext(ctx context.Context, path string, data []byte, baseDir 
 			asset, cached := cache[dest]
 			if !cached {
 				asset.Destination = dest
-				asset.Image, asset.Err = renderMermaidImage(img, code, dark)
+				asset.Image, asset.Err = renderMermaidImage(ctx, img, code, dark)
 				if asset.Err == nil {
 					area := asset.Image.Bounds().Dx() * asset.Image.Bounds().Dy()
 					if pixels+area > maxMarkdownImagePixels {
@@ -197,7 +197,7 @@ func loadMarkdownContext(ctx context.Context, path string, data []byte, baseDir 
 					if err == nil {
 						switch kind {
 						case "svg":
-							asset.Image, asset.Err = renderSVG(resolved, data, 1600)
+							asset.Image, asset.Err = renderSVG(ctx, resolved, data, 1600)
 						case "gif", "webp":
 							asset.Image, asset.Animation, asset.Err = animations.decode(ctx, data, play)
 						default:

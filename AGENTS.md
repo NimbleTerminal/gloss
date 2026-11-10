@@ -104,7 +104,10 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   bytes and `pdfLimits()` once, keeps the `pdfdoc.Document` open, and answers
   page requests (fields, size, text) until `closeSession` stops it; PDFium is
   asked only for pictures, and `Request.Describe` (`--info`) skips it. Each
-  request has a 15-second deadline and follows the request's context; either
+  request has a 15-second deadline and follows the request's context
+  (`runParser` takes it, as do `renderSVG` and `renderMermaid`, and the
+  pictures of Markdown, HTML, notebooks and Word through
+  `loadMarkdownContext`); either
   stops and reaps/terminates the worker, and the next request opens a new
   one. The pager's PDF loads end with the document (`leaveDocument`: another
   file, a reload, closing), not with the next page turn, which needs the
@@ -773,12 +776,12 @@ pinned in `go.mod`; builds use `-mod=readonly`. Bubble Tea's renderer,
   inside a document; `GLOSS_NO_FETCH` forbids both. Public pages fetch only a URL
   the user drops or asks to open through `?src=`, directly with browser CORS.
   Do not add a public fetch proxy or a fallback that bypasses CORS.
-- Never overwrite an existing output file; number the name instead.
-- Interactive output requires a terminal; export (`--output`) and `--info`
-  paths must keep working without a TTY and write only the payload to stdout.
 - A new format is a row in `formats` (`internal/document/formats.go`) and a
   case in `Load`; do not add a list of kinds or extensions elsewhere. A
   worker call takes the request's context, never `context.Background()`.
+- Never overwrite an existing output file; number the name instead.
+- Interactive output requires a terminal; export (`--output`) and `--info`
+  paths must keep working without a TTY and write only the payload to stdout.
 - gloss has one default command, `view` (`gloss FILE` runs it), and a few small
   ones (`skill`, `help`) in `cmd/gloss/verbs.go`. A command is recognized only as
   the first argument, by its exact name; anything else is an implicit `view`, so

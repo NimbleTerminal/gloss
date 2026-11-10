@@ -65,7 +65,7 @@ func reaped(t *testing.T, child *exec.Cmd) {
 func TestParserTimeoutKillsAndReapsWorker(t *testing.T) {
 	child := hangingWorker(t)
 	parseDeadline = 200 * time.Millisecond
-	_, err := runParser(parserRequest{Kind: "svg"})
+	_, err := runParser(context.Background(), parserRequest{Kind: "svg"})
 	if err == nil || !strings.Contains(err.Error(), "worker stopped") {
 		t.Fatalf("timeout: %v", err)
 	}
@@ -76,11 +76,11 @@ func TestParserRecoversAfterATimeout(t *testing.T) {
 	real := parserCommand
 	hangingWorker(t)
 	parseDeadline = 200 * time.Millisecond
-	if _, err := runParser(parserRequest{Kind: "svg"}); err == nil {
+	if _, err := runParser(context.Background(), parserRequest{Kind: "svg"}); err == nil {
 		t.Fatal("hanging worker answered")
 	}
 	parserCommand, parseDeadline = real, 15*time.Second
-	out, err := runParser(parserRequest{Kind: "svg", Name: "test.svg", Edge: 16, Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>`)})
+	out, err := runParser(context.Background(), parserRequest{Kind: "svg", Name: "test.svg", Edge: 16, Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>`)})
 	if err != nil || out.Image == nil {
 		t.Fatalf("recovery: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestPDFRenderStopsWithTheContext(t *testing.T) {
 
 func TestParserWorkerSandboxedImageAndPDFRender(t *testing.T) {
 	started := countWorkers(t)
-	svgOut, err := runParser(parserRequest{
+	svgOut, err := runParser(context.Background(), parserRequest{
 		Kind: "svg",
 		Name: "icon.svg",
 		Edge: 16,
@@ -202,7 +202,7 @@ func TestParserWorkerSandboxedImageAndPDFRender(t *testing.T) {
 		t.Fatalf("svg worker: %v", err)
 	}
 
-	imgOut, err := runParser(parserRequest{
+	imgOut, err := runParser(context.Background(), parserRequest{
 		Kind: "image",
 		Name: "icon.png",
 		Data: encodeTestPNG(t, svgOut.Image),
@@ -212,7 +212,7 @@ func TestParserWorkerSandboxedImageAndPDFRender(t *testing.T) {
 	}
 
 	pdfBytes := pagesPDF("BT /F1 12 Tf 10 10 Td (sandbox) Tj ET")
-	pdfOut, err := runParser(parserRequest{
+	pdfOut, err := runParser(context.Background(), parserRequest{
 		Kind: "pdf-render",
 		Name: "one.pdf",
 		Page: 1,
@@ -283,5 +283,39 @@ func TestParserDocumentErrorStillValidatesMetadata(t *testing.T) {
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Leaving a document stops the worker drawing its SVG or diagram, and the
+// pictures of its Markdown, without waiting out the deadline.
+func TestLoadStopsItsWorkerWithTheContext(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"a.svg":  `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>`,
+		"a.mmd":  "graph TD\n  A --> B\n",
+		"a.md":   "# Title\n\n![drawing](a.svg)\n",
+		"b.md":   "```mermaid\ngraph TD\n  A --> B\n```\n",
+		"a.html": "<html><body><p>Words</p><img src=\"a.svg\"></body></html>",
+	}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"a.svg", "a.mmd", "a.md", "b.md", "a.html"} {
+		t.Run(name, func(t *testing.T) {
+			child := hangingWorker(t)
+			parseDeadline = 30 * time.Second
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			loader := &Loader{}
+			defer loader.Close()
+			begun := time.Now()
+			loader.Load(Request{Path: filepath.Join(dir, name), Generation: 1, Context: ctx})
+			if spent := time.Since(begun); spent > 10*time.Second {
+				t.Fatalf("the load waited %v for its worker", spent.Round(time.Second))
+			}
+			reaped(t, *child)
+		})
 	}
 }

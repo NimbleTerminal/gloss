@@ -102,7 +102,7 @@ func prepareTypeset(q Request, data []byte, files fs.FS) (*Markdown, ast.Node, m
 			}
 			destinations = append(destinations, dest)
 			assets[dest] = nil
-			img, e := renderMermaidImage(im, code, q.Theme.Dark)
+			img, e := renderMermaidImage(q.Context, im, code, q.Theme.Dark)
 			if e != nil {
 				undrawn = append(undrawn, im)
 				return ast.WalkContinue, nil
@@ -179,7 +179,7 @@ func prepareTypeset(q Request, data []byte, files fs.FS) (*Markdown, ast.Node, m
 			continue
 		}
 		if a.svg {
-			a.image, err = renderSVG(dest, a.data, 1600)
+			a.image, err = renderSVG(q.Context, dest, a.data, 1600)
 		} else if a.gif {
 			a.image, a.animation, err = animations.decode(q.Context, a.data, q.Animate && !q.Preview)
 		} else {

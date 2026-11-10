@@ -109,7 +109,7 @@ func decodeAsset(ctx context.Context, path string, data []byte) (image.Image, er
 	}
 	switch {
 	case kind == "svg":
-		return renderSVG(path, data, 1600)
+		return renderSVG(ctx, path, data, 1600)
 	case isRaster(kind):
 		return decodeRasterContext(ctx, data)
 	}
