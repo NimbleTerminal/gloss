@@ -21,6 +21,9 @@
 - Fixed: on a typeset page, `W`, `E`, a clicked `file://` link and the other
   actions are no longer dropped when the page redraws (a scroll, a link's
   hover tint) before they answer.
+- Fixed: a HEIC picture of the `hevm` or `hevs` brand is no longer taken for
+  a video; leaving a document stops the worker drawing its SVG, diagram or
+  embedded pictures at once, where it could wait out 15 seconds.
 - An option given to a mode that does not take it is an error naming both,
   where some were silently ignored: `--info --fetch`, `--grep --text`,
   `--remote NAME --type pdf`, among others.
