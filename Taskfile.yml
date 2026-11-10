@@ -112,12 +112,15 @@ tasks:
           go test ./internal/document -run '^$' -fuzz "^${t}\$" -fuzztime {{.FUZZTIME}} || failed=1
         done
         exit $failed
+  # The checkers are run at versions named here, not @latest, so the gate
+  # changes only when this file does. They are not tool directives in go.mod:
+  # their dependencies would join the product's module graph.
   staticcheck:
     desc: Run staticcheck
-    cmds: [go run honnef.co/go/tools/cmd/staticcheck@latest ./...]
+    cmds: [go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...]
   vulncheck:
     desc: Check the modules linked for known vulnerabilities
-    cmds: [go run golang.org/x/vuln/cmd/govulncheck@latest ./...]
+    cmds: [go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...]
   ci:
     desc: Check the pinned release dependencies, ignoring local workspaces
     env:

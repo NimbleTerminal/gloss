@@ -749,7 +749,8 @@ Uses [Task](https://taskfile.dev/); without it, `go build -o gloss ./cmd/gloss`.
   uses is missing from them, as when a package outside `internal/` is added.
 - `task test` — `go test ./...`; `task test-race`, `task vet`
 - `task ci` — the full gate: `fmt-check`, `go-tidy-check`, `go-verify`,
-  `test-race`, `vet`, `cross-windows`, `staticcheck`, `vulncheck`, `build`,
+  `test-race`, `vet`, `cross-windows`, `staticcheck`, `vulncheck` (both at
+  versions named in `Taskfile.yml`, not `@latest`), `build`,
   `notices-check`, `docs-check`. Run this before considering work done.
   CI, notices generation/checking, and release packaging force `GOWORK=off` so local workspaces cannot mask release
   dependency failures. Before tagging, also run `GOWORK=off task demo-check`.
