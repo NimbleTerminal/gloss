@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	svg "nimbleterminal.dev/ntsvg"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 	"os"
 	"path/filepath"
 	"time"
@@ -123,13 +123,13 @@ func sendRemote(opts options, stdout, stderr io.Writer) error {
 	// The viewer's words are another program's: they reach the terminal
 	// without control characters. --json gives them as they came.
 	if !resp.OK {
-		return fmt.Errorf("%s", svg.SanitizeForTerminal(resp.Error))
+		return fmt.Errorf("%s", termsafe.Text(resp.Error))
 	}
 	for _, skipped := range resp.Skipped {
-		fmt.Fprintf(stderr, "gloss: skipped %s\n", svg.SanitizeForTerminal(skipped))
+		fmt.Fprintf(stderr, "gloss: skipped %s\n", termsafe.Text(skipped))
 	}
 	if req.Action == "status" && resp.File != "" {
-		fmt.Fprintln(stdout, svg.SanitizeForTerminal(resp.File))
+		fmt.Fprintln(stdout, termsafe.Text(resp.File))
 	}
 	return nil
 }

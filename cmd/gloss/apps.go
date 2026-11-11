@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 	"nimbleterminal.dev/gloss/internal/openwith"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 	"nimbleterminal.dev/gloss/internal/theme"
-	svg "nimbleterminal.dev/ntsvg"
 	"strings"
 )
 
@@ -60,13 +60,13 @@ func writeApps(out io.Writer, host openwith.Host, jsonOutput bool) error {
 	// App IDs and names come from the operating system: data, not terminal input.
 	var b strings.Builder
 	for _, row := range rows {
-		fmt.Fprintf(&b, "%s %s (default: %s)\n", row.Kind, row.Verb, svg.SanitizeForTerminal(row.Default))
+		fmt.Fprintf(&b, "%s %s (default: %s)\n", row.Kind, row.Verb, termsafe.Text(row.Default))
 		for _, a := range row.Apps {
 			suffix := ""
 			if !a.Available {
 				suffix = " (unavailable)"
 			}
-			fmt.Fprintf(&b, "  %s — %s%s\n", svg.SanitizeForTerminal(a.ID), svg.SanitizeForTerminal(a.Name), suffix)
+			fmt.Fprintf(&b, "  %s — %s%s\n", termsafe.Text(a.ID), termsafe.Text(a.Name), suffix)
 		}
 	}
 	_, err := io.WriteString(out, b.String())

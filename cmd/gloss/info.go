@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"nimbleterminal.dev/gloss/internal/document"
-	svg "nimbleterminal.dev/ntsvg"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 )
 
 // described is what a file says about itself, for a program to read.
@@ -89,7 +89,7 @@ func describe(opts options, stdout, stderr io.Writer) error {
 			if i > 0 {
 				fmt.Fprintln(stdout)
 			}
-			fmt.Fprintln(stdout, svg.SanitizeForTerminal(d.Path))
+			fmt.Fprintln(stdout, termsafe.Text(d.Path))
 			width := 0
 			for _, f := range d.fields {
 				if f.Value != "" {
@@ -98,13 +98,13 @@ func describe(opts options, stdout, stderr io.Writer) error {
 			}
 			for _, f := range d.fields {
 				if f.Value == "" {
-					fmt.Fprintf(stdout, "  %s\n", svg.SanitizeForTerminal(f.Label))
+					fmt.Fprintf(stdout, "  %s\n", termsafe.Text(f.Label))
 					continue
 				}
-				fmt.Fprintf(stdout, "    %s%s  %s\n", svg.SanitizeForTerminal(f.Label), strings.Repeat(" ", width-len([]rune(f.Label))), svg.SanitizeForTerminal(f.Value))
+				fmt.Fprintf(stdout, "    %s%s  %s\n", termsafe.Text(f.Label), strings.Repeat(" ", width-len([]rune(f.Label))), termsafe.Text(f.Value))
 			}
 			if d.Error != "" {
-				fmt.Fprintf(stdout, "  Cannot open: %s\n", svg.SanitizeForTerminal(d.Error))
+				fmt.Fprintf(stdout, "  Cannot open: %s\n", termsafe.Text(d.Error))
 			}
 		}
 	}

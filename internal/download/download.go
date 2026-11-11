@@ -19,7 +19,7 @@ import (
 	"unicode"
 
 	"nimbleterminal.dev/gloss/internal/document"
-	svg "nimbleterminal.dev/ntsvg"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 )
 
 // Fetch downloads what a URL names into dir and returns its path. It takes
@@ -41,24 +41,24 @@ func Fetch(ctx context.Context, address, dir, agent string, strict bool, filters
 	req.Header.Set("User-Agent", agent)
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("%s: %s", svg.SanitizeForTerminal(u.Host), sanitizeErr(err))
+		return "", fmt.Errorf("%s: %s", termsafe.Text(u.Host), sanitizeErr(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%s: HTTP %d", svg.SanitizeForTerminal(u.Host), resp.StatusCode)
+		return "", fmt.Errorf("%s: HTTP %d", termsafe.Text(u.Host), resp.StatusCode)
 	}
 	name := fetchedName(resp.Request.URL, resp.Header.Get("Content-Type"))
 	kept, size, err := document.WriteNewFrom(filepath.Join(dir, name), io.LimitReader(resp.Body, document.MaxFileBytes+1), 0o600)
 	if err != nil {
-		return "", fmt.Errorf("%s: %s", svg.SanitizeForTerminal(u.Host), sanitizeErr(err))
+		return "", fmt.Errorf("%s: %s", termsafe.Text(u.Host), sanitizeErr(err))
 	}
 	if size > document.MaxFileBytes {
 		os.Remove(kept)
-		return "", fmt.Errorf("%s: %w", svg.SanitizeForTerminal(name), document.ErrTooLarge)
+		return "", fmt.Errorf("%s: %w", termsafe.Text(name), document.ErrTooLarge)
 	}
 	if _, err := document.Probe(kept, "", strict); err != nil {
 		os.Remove(kept)
-		return "", fmt.Errorf("%s: %s", svg.SanitizeForTerminal(name), document.SkipReason(err))
+		return "", fmt.Errorf("%s: %s", termsafe.Text(name), document.SkipReason(err))
 	}
 	for _, accept := range filters {
 		if err := accept.CheckFile(nil, kept, strict); err != nil {
@@ -91,7 +91,7 @@ func fetchRedirect(r *http.Request, via []*http.Request) error {
 
 func sanitizeErr(err error) string {
 	// Network errors repeat the address, which came from a file.
-	return svg.SanitizeForTerminal(err.Error())
+	return termsafe.Text(err.Error())
 }
 
 // fetchedName names a download after the end of its address, with an

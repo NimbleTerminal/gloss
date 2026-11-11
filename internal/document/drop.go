@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	svg "nimbleterminal.dev/ntsvg"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 )
 
 const maxDropBytes = 64 << 10
@@ -181,7 +181,7 @@ func shellWords(line string) ([]string, bool) {
 
 // Skipped words a passed-over input the same way for arguments and drops.
 func Skipped(path string, err error) string {
-	return fmt.Sprintf("gloss: %s: %s (skipped)", svg.SanitizeForTerminal(path), SkipReason(err))
+	return fmt.Sprintf("gloss: %s: %s (skipped)", termsafe.Text(path), SkipReason(err))
 }
 
 // SkipReason says briefly why an input cannot be shown.

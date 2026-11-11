@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	svg "nimbleterminal.dev/ntsvg"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 
 	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/download"
@@ -189,7 +189,7 @@ func redacted(address string) string {
 	if u, err := url.Parse(address); err == nil && u.User != nil {
 		address = u.Redacted()
 	}
-	return svg.SanitizeForTerminal(address)
+	return termsafe.Text(address)
 }
 
 // detachArguments prepares the arguments of a detached server: standard

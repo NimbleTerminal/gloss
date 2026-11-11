@@ -16,12 +16,12 @@ import (
 	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/i18n"
 	"nimbleterminal.dev/gloss/internal/openwith"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 	"nimbleterminal.dev/gloss/internal/theme"
 	"nimbleterminal.dev/nt3d"
 	widget "nimbleterminal.dev/nt3d/widget"
 	"nimbleterminal.dev/ntmaps"
 	ntpicture "nimbleterminal.dev/ntpicture"
-	svg "nimbleterminal.dev/ntsvg"
 	"nimbleterminal.dev/ntvideo"
 )
 
@@ -1103,4 +1103,4 @@ func cropRect(b image.Rectangle, zoom int, panX, panY float64) image.Rectangle {
 	return image.Rect(x, y, x+w, y+h)
 }
 
-func safe(s string) string { return svg.SanitizeForTerminal(s) }
+func safe(s string) string { return termsafe.Text(s) }

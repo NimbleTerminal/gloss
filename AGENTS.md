@@ -37,6 +37,12 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   `ExitCode`. Its JSON shapes and exit codes are gloss's agent contract, not a
   public library. It imports only the standard library (a test checks): it
   must not come to depend on the viewer or the page.
+- `internal/termsafe`: `Text`, which makes a name, a title or an error that
+  came from a file, a server or another process safe to write to a terminal
+  (one line, printable runes only: no escapes, bidirectional controls or
+  invisible characters). Standard library only, so every package uses this
+  one and none borrows a sibling library's; `ntsvg` is imported only where
+  an SVG is drawn.
 - `internal/download`: `Fetch`, the one place gloss reaches the network for
   a document: http(s) only, redirects only on the web and never from https
   down to http, the 128 MiB cap, and what arrived identified by
@@ -50,7 +56,7 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   (`Request`: `open`/`reload`/`quit`/`status`; `Response`), and `Send`, which
   `gloss --remote NAME` uses: it asks only a socket this user owns that is
   closed to others (`ErrNotPrivate` otherwise), and `sendRemote` prints the
-  viewer's words through `SanitizeForTerminal`, `--json` excepted. `gloss --remotes` lists named sockets in the
+  viewer's words through `termsafe.Text`, `--json` excepted. `gloss --remotes` lists named sockets in the
   temporary folder that answer `status` (`Viewers`); it does not remove stale
   files or include a socket given as a path. `cmd/gloss/remote.go` turns a request into an
   `app.RemoteMsg` with a reply channel (30 s); `internal/app/remote.go`

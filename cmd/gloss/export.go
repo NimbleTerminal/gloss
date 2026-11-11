@@ -13,8 +13,8 @@ import (
 
 	"nimbleterminal.dev/gloss/internal/app"
 	"nimbleterminal.dev/gloss/internal/document"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 	"nimbleterminal.dev/gloss/internal/theme"
-	svg "nimbleterminal.dev/ntsvg"
 )
 
 // exportRequest asks for path exactly as the settings say, at export size: a
@@ -129,7 +129,7 @@ func exportFiles(opts options, stdout, stderr io.Writer) error {
 				img, err := document.ExportPosed(r, opts.MaxEdge, document.Pose{CPU: opts.OnCPU(), Views: opts.Views})
 				if err == nil && r.Standin != "" {
 					entry.Note = r.Standin + standinLoses(opts)
-					fmt.Fprintf(stderr, "gloss: %s: %s\n", svg.SanitizeForTerminal(path), svg.SanitizeForTerminal(entry.Note))
+					fmt.Fprintf(stderr, "gloss: %s: %s\n", termsafe.Text(path), termsafe.Text(entry.Note))
 				}
 				if err == nil {
 					var data bytes.Buffer
@@ -140,12 +140,12 @@ func exportFiles(opts options, stdout, stderr io.Writer) error {
 				}
 				if err != nil {
 					entry.Error = err.Error()
-					fmt.Fprintf(stderr, "gloss: %s: %s\n", svg.SanitizeForTerminal(path), svg.SanitizeForTerminal(err.Error()))
+					fmt.Fprintf(stderr, "gloss: %s: %s\n", termsafe.Text(path), termsafe.Text(err.Error()))
 					if failed == nil {
 						failed = fmt.Errorf("%s: %w", path, err)
 					}
 				} else if entry.Output != "" {
-					fmt.Fprintf(stderr, "%s: %d×%d PNG\n", svg.SanitizeForTerminal(entry.Output), entry.Width, entry.Height)
+					fmt.Fprintf(stderr, "%s: %d×%d PNG\n", termsafe.Text(entry.Output), entry.Width, entry.Height)
 					if !opts.JSON {
 						fmt.Fprintln(stdout, entry.Output)
 					}
@@ -208,7 +208,7 @@ func textFiles(opts options, stdout, stderr io.Writer) error {
 					entry.Chars, entry.Sparse = &r.Layer.Chars, r.Layer.Sparse
 				}
 				if entry.Sparse {
-					fmt.Fprintf(stderr, "gloss: %s: page %d has %d %s and only %d characters of text: export it with --output to see it\n", svg.SanitizeForTerminal(path), r.Page, r.Layer.Images, plural(r.Layer.Images, "image"), r.Layer.Chars)
+					fmt.Fprintf(stderr, "gloss: %s: page %d has %d %s and only %d characters of text: export it with --output to see it\n", termsafe.Text(path), r.Page, r.Layer.Images, plural(r.Layer.Images, "image"), r.Layer.Chars)
 				}
 			}
 			if r.Video != nil {
@@ -224,7 +224,7 @@ func textFiles(opts options, stdout, stderr io.Writer) error {
 			toFile := (opts.Output != "" || opts.OutputDir != "") && !opts.JSON && opts.Output != "-"
 			if err == nil && len(pictures) > 0 && !toFile {
 				entry.Note = fmt.Sprintf("%d %s not written: the links name files inside the %s; --text --output-dir writes them beside the text", len(pictures), plural(len(pictures), "picture"), map[string]string{"ipynb": "notebook", "docx": "Word document"}[r.Kind])
-				fmt.Fprintf(stderr, "gloss: %s: %s\n", svg.SanitizeForTerminal(path), entry.Note)
+				fmt.Fprintf(stderr, "gloss: %s: %s\n", termsafe.Text(path), entry.Note)
 			}
 			switch {
 			case err != nil:
@@ -250,7 +250,7 @@ func textFiles(opts options, stdout, stderr io.Writer) error {
 			}
 			if err != nil {
 				entry.Error = err.Error()
-				fmt.Fprintf(stderr, "gloss: %s: %s\n", svg.SanitizeForTerminal(path), svg.SanitizeForTerminal(err.Error()))
+				fmt.Fprintf(stderr, "gloss: %s: %s\n", termsafe.Text(path), termsafe.Text(err.Error()))
 				if failed == nil {
 					failed = fmt.Errorf("%s: %w", path, err)
 				}

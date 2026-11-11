@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"nimbleterminal.dev/gloss/internal/document"
-	svg "nimbleterminal.dev/ntsvg"
+	"nimbleterminal.dev/gloss/internal/termsafe"
 )
 
 const (
@@ -33,7 +33,7 @@ func grepFiles(opts options, stdout, stderr io.Writer) error {
 	fail := func(entry made, path string, err error) {
 		entry.Error = err.Error()
 		hits = append(hits, entry)
-		fmt.Fprintf(stderr, "gloss: %s: %s\n", svg.SanitizeForTerminal(path), svg.SanitizeForTerminal(err.Error()))
+		fmt.Fprintf(stderr, "gloss: %s: %s\n", termsafe.Text(path), termsafe.Text(err.Error()))
 		if failed == nil {
 			failed = fmt.Errorf("%s: %w", path, err)
 		}
@@ -80,7 +80,7 @@ func grepFiles(opts options, stdout, stderr io.Writer) error {
 				if !opts.JSON {
 					prefix := ""
 					if len(opts.Files) > 1 {
-						prefix = svg.SanitizeForTerminal(name) + ":"
+						prefix = termsafe.Text(name) + ":"
 					}
 					fmt.Fprintf(stdout, "%s%d: %s\n", prefix, entry.Page, entry.Excerpt)
 				}
@@ -88,7 +88,7 @@ func grepFiles(opts options, stdout, stderr io.Writer) error {
 		}
 		if len(unsearched) > 0 {
 			fmt.Fprintf(stderr, "gloss: %s: %s %s %s no text layer and %s not searched; export with --output to see %s\n",
-				svg.SanitizeForTerminal(path), plural(len(unsearched), "page"), strings.Join(unsearched, ", "),
+				termsafe.Text(path), plural(len(unsearched), "page"), strings.Join(unsearched, ", "),
 				map[bool]string{true: "has", false: "have"}[len(unsearched) == 1], map[bool]string{true: "was", false: "were"}[len(unsearched) == 1],
 				map[bool]string{true: "it", false: "them"}[len(unsearched) == 1])
 		}
