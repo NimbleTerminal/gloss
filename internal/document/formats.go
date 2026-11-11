@@ -231,8 +231,8 @@ var kindGlobs = func() map[string][]string {
 	return out
 }()
 
-// typeExtension is the extension for a download of a content type, or "".
-func typeExtension(name string) string {
+// TypeExtension is the extension for a download of a content type, or "".
+func TypeExtension(name string) string {
 	for _, f := range formats {
 		for _, t := range f.types {
 			if t.name == name {

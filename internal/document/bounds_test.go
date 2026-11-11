@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
-	"net/http"
 	"runtime"
 	"strings"
 	"testing"
@@ -207,42 +206,5 @@ func TestZipEntryCountIsLookedAtFirst(t *testing.T) {
 		if n := zipEntries(bytes.NewReader(stub), int64(len(stub))); n != 0 {
 			t.Errorf("%q counted %d", stub, n)
 		}
-	}
-}
-
-func TestFetchDoesNotFollowHTTPSDownToHTTP(t *testing.T) {
-	get := func(url string) *http.Request {
-		r, err := http.NewRequest("GET", url, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return r
-	}
-	for _, c := range []struct {
-		next string
-		via  []string
-		ok   bool
-	}{
-		{"https://b.example/x", []string{"https://a.example/"}, true},
-		{"http://b.example/x", []string{"http://a.example/"}, true},
-		{"https://b.example/x", []string{"http://a.example/"}, true},
-		{"http://b.example/x", []string{"https://a.example/"}, false},
-		{"http://c.example/x", []string{"https://a.example/", "http://b.example/"}, false},
-		{"ftp://b.example/x", []string{"http://a.example/"}, false},
-	} {
-		var via []*http.Request
-		for _, v := range c.via {
-			via = append(via, get(v))
-		}
-		if err := fetchRedirect(get(c.next), via); (err == nil) != c.ok {
-			t.Errorf("%v -> %s: err = %v, want ok = %v", c.via, c.next, err, c.ok)
-		}
-	}
-	tooMany := make([]*http.Request, 10)
-	for i := range tooMany {
-		tooMany[i] = get("http://a.example/")
-	}
-	if err := fetchRedirect(get("http://a.example/"), tooMany); err == nil {
-		t.Error("ten redirects were followed")
 	}
 }

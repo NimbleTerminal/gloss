@@ -1,4 +1,8 @@
-package document
+// Package download fetches a web address the user named into a file. It is
+// the only place gloss reaches the network for a document, and it is kept
+// out of the loaders' package so that those plainly cannot: a test there
+// checks that nothing in internal/document imports net or net/http.
+package download
 
 import (
 	"context"
@@ -14,6 +18,7 @@ import (
 	"strings"
 	"unicode"
 
+	"nimbleterminal.dev/gloss/internal/document"
 	svg "nimbleterminal.dev/ntsvg"
 )
 
@@ -23,7 +28,7 @@ import (
 // agent as its User-Agent. Nothing is fetched unless the user asked: gloss
 // does not reach the network on its own. With strict, what arrived is looked
 // at only in a confined worker, as every other file is in strict mode.
-func Fetch(ctx context.Context, address, dir, agent string, strict bool, filters ...AcceptFilter) (string, error) {
+func Fetch(ctx context.Context, address, dir, agent string, strict bool, filters ...document.AcceptFilter) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(address))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", fmt.Errorf("only http and https addresses are fetched")
@@ -43,17 +48,17 @@ func Fetch(ctx context.Context, address, dir, agent string, strict bool, filters
 		return "", fmt.Errorf("%s: HTTP %d", svg.SanitizeForTerminal(u.Host), resp.StatusCode)
 	}
 	name := fetchedName(resp.Request.URL, resp.Header.Get("Content-Type"))
-	kept, size, err := WriteNewFrom(filepath.Join(dir, name), io.LimitReader(resp.Body, MaxFileBytes+1), 0o600)
+	kept, size, err := document.WriteNewFrom(filepath.Join(dir, name), io.LimitReader(resp.Body, document.MaxFileBytes+1), 0o600)
 	if err != nil {
 		return "", fmt.Errorf("%s: %s", svg.SanitizeForTerminal(u.Host), sanitizeErr(err))
 	}
-	if size > MaxFileBytes {
+	if size > document.MaxFileBytes {
 		os.Remove(kept)
-		return "", fmt.Errorf("%s: %w", svg.SanitizeForTerminal(name), ErrTooLarge)
+		return "", fmt.Errorf("%s: %w", svg.SanitizeForTerminal(name), document.ErrTooLarge)
 	}
-	if _, err := Probe(kept, "", strict); err != nil {
+	if _, err := document.Probe(kept, "", strict); err != nil {
 		os.Remove(kept)
-		return "", fmt.Errorf("%s: %s", svg.SanitizeForTerminal(name), SkipReason(err))
+		return "", fmt.Errorf("%s: %s", svg.SanitizeForTerminal(name), document.SkipReason(err))
 	}
 	for _, accept := range filters {
 		if err := accept.CheckFile(nil, kept, strict); err != nil {
@@ -104,24 +109,7 @@ func fetchedName(u *url.URL, contentType string) string {
 	}
 	if filepath.Ext(name) == "" {
 		kind, _, _ := mime.ParseMediaType(contentType)
-		name += typeExtension(kind)
+		name += document.TypeExtension(kind)
 	}
 	return name
-}
-
-// URL is the web address a cell holds or links to, if any.
-func (s *Sheet) URL(row, col int) string {
-	if link, ok := s.links[[2]int{row, col}]; ok {
-		return link
-	}
-	if row < 0 || row >= len(s.Rows) || col < 0 || col >= len(s.Rows[row]) {
-		return ""
-	}
-	text := strings.TrimSpace(s.Rows[row][col])
-	if (strings.HasPrefix(text, "http://") || strings.HasPrefix(text, "https://")) && !strings.ContainsAny(text, " \t") {
-		if u, err := url.Parse(text); err == nil && u.Host != "" {
-			return text
-		}
-	}
-	return ""
 }

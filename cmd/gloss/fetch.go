@@ -15,6 +15,7 @@ import (
 	svg "nimbleterminal.dev/ntsvg"
 
 	"nimbleterminal.dev/gloss/internal/document"
+	"nimbleterminal.dev/gloss/internal/download"
 )
 
 // fetchTimeout bounds one download, from the command line or a document.
@@ -136,7 +137,7 @@ func (f *fetchFolder) fetch(ctx context.Context, address string, accept document
 	}
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
-	return document.Fetch(ctx, address, dir, f.agent, f.strict, accept)
+	return download.Fetch(ctx, address, dir, f.agent, f.strict, accept)
 }
 
 // downloadArguments puts, in the place of each web address among the

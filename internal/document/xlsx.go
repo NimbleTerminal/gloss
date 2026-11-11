@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -447,4 +448,21 @@ func plural(loc Locale, n int, noun string) string {
 		return "1 " + noun
 	}
 	return loc.Count(n) + " " + noun + "s"
+}
+
+// URL is the web address a cell holds or links to, if any.
+func (s *Sheet) URL(row, col int) string {
+	if link, ok := s.links[[2]int{row, col}]; ok {
+		return link
+	}
+	if row < 0 || row >= len(s.Rows) || col < 0 || col >= len(s.Rows[row]) {
+		return ""
+	}
+	text := strings.TrimSpace(s.Rows[row][col])
+	if (strings.HasPrefix(text, "http://") || strings.HasPrefix(text, "https://")) && !strings.ContainsAny(text, " \t") {
+		if u, err := url.Parse(text); err == nil && u.Host != "" {
+			return text
+		}
+	}
+	return ""
 }

@@ -37,6 +37,13 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   `ExitCode`. Its JSON shapes and exit codes are gloss's agent contract, not a
   public library. It imports only the standard library (a test checks): it
   must not come to depend on the viewer or the page.
+- `internal/download`: `Fetch`, the one place gloss reaches the network for
+  a document: http(s) only, redirects only on the web and never from https
+  down to http, the 128 MiB cap, and what arrived identified by
+  `document.Probe` and the `--accept` filter (confined under `--strict`)
+  before it is kept. It imports `document`, never the reverse: a test in
+  `internal/document` fails if a loader file imports `net`, `net/http` or
+  this package. `cmd/gloss/fetch.go` owns the session's folder and timeout.
 - `internal/remote`: the Unix domain socket a viewer run with `--socket NAME`
   answers on (`gloss-NAME.sock` in the temporary folder, or a path; 0600; a
   stale socket is replaced, a live one refused), one line of JSON each way

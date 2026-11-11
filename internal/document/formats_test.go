@@ -1,7 +1,6 @@
 package document
 
 import (
-	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -95,8 +94,8 @@ func TestFormatListsAreWhatTheyWere(t *testing.T) {
 		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
 		"application/octet-stream": "", "text/html": "", "application/json": "",
 	} {
-		if got := fetchedName(&url.URL{Path: "/get"}, kind+"; charset=utf-8"); got != "get"+ext {
-			t.Errorf("a download of %s is named %q, want %q", kind, got, "get"+ext)
+		if got := TypeExtension(kind); got != ext {
+			t.Errorf("a download of %s is given %q, want %q", kind, got, ext)
 		}
 	}
 

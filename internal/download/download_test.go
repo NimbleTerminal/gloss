@@ -1,64 +1,21 @@
-package document
+package download
 
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"image"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"nimbleterminal.dev/gloss/internal/document"
 )
-
-func TestSheetLinks(t *testing.T) {
-	rels := `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-		`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.com/photo.png" TargetMode="External"/>` +
-		`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="mailto:someone@example.com" TargetMode="External"/></Relationships>`
-	sheet := `<row r="1">` + cell("A1", "inlineStr", "Photo") + cell("B1", "inlineStr", "Write") + cell("C1", "inlineStr", "https://example.com/plain.jpg") + cell("D1", "inlineStr", "ftp://example.com/x") + cell("E1", "inlineStr", "Here") + `</row>`
-	data := workbook(t, map[string]string{"1-Links": sheet}, map[string]string{"xl/worksheets/_rels/sheet1.xml.rels": rels})
-	// The workbook builder wraps sheetData; hyperlinks follow it.
-	book, err := OpenWorkbook(rezip(t, data, "xl/worksheets/sheet1.xml", `</sheetData><hyperlinks><hyperlink ref="A1" r:id="rId1"/><hyperlink ref="B1" r:id="rId2"/><hyperlink ref="E1" location="Sheet2!A1"/></hyperlinks></worksheet>`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := book.Sheet(0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for col, want := range []string{"https://example.com/photo.png", "", "https://example.com/plain.jpg", "", ""} {
-		if got := s.URL(0, col); got != want {
-			t.Errorf("column %d: URL %q, want %q", col, got, want)
-		}
-	}
-	if s.URL(5, 0) != "" || s.URL(0, 9) != "" {
-		t.Error("a cell there is not has a URL")
-	}
-	csv, _ := ReadCSV("t.csv", []byte("name,picture\nfern,http://example.com/fern.jpg\nmoss,not a link\n"))
-	if csv.URL(1, 1) != "http://example.com/fern.jpg" || csv.URL(2, 1) != "" || csv.URL(0, 1) != "" {
-		t.Errorf("CSV links: %q %q", csv.URL(1, 1), csv.URL(2, 1))
-	}
-}
-
-// rezip replaces the tail of one part of an archive.
-func rezip(t *testing.T, data []byte, part, tail string) []byte {
-	t.Helper()
-	p, err := openOPC(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parts := map[string]string{}
-	for name := range p.files {
-		content, _ := p.read(name)
-		parts[name] = string(content)
-	}
-	parts[part] = strings.Replace(parts[part], "</sheetData></worksheet>", tail, 1)
-	return archive3MF(t, parts)
-}
 
 func pngBytes(t *testing.T) []byte {
 	t.Helper()
@@ -104,7 +61,7 @@ func TestFetch(t *testing.T) {
 		case "/huge":
 			w.Header().Set("Content-Type", "image/png")
 			w.Write(pngBytes(t))
-			w.Write(make([]byte, MaxFileBytes))
+			w.Write(make([]byte, document.MaxFileBytes))
 		case "/slow":
 			time.Sleep(2 * time.Second)
 		case "/blob":
@@ -125,7 +82,7 @@ func TestFetch(t *testing.T) {
 	if err != nil || filepath.Base(path) != "holiday.png" || filepath.Dir(path) != dir {
 		t.Fatalf("path=%q err=%v", path, err)
 	}
-	if kind, err := Probe(path, "", false); err != nil || kind != "png" {
+	if kind, err := document.Probe(path, "", false); err != nil || kind != "png" {
 		t.Fatalf("what was fetched: %q %v", kind, err)
 	}
 	// A name is taken from the content where the address has none.
@@ -164,7 +121,6 @@ func TestFetch(t *testing.T) {
 	if want := "holiday-2.png holiday.png photo.png readme.md"; strings.Join(names, " ") != want {
 		t.Errorf("left %q, want %q", names, want)
 	}
-	fmt.Fprint(os.Stderr)
 }
 
 func TestFetchRequiredContentAndCleanup(t *testing.T) {
@@ -174,11 +130,85 @@ func TestFetchRequiredContentAndCleanup(t *testing.T) {
 	}))
 	defer server.Close()
 	dir := t.TempDir()
-	if _, err := Fetch(context.Background(), server.URL+"/photo.png", dir, "gloss/test", false, AcceptFilter("image/*")); err == nil || !strings.Contains(err.Error(), "received html") {
+	if _, err := Fetch(context.Background(), server.URL+"/photo.png", dir, "gloss/test", false, document.AcceptFilter("image/*")); err == nil || !strings.Contains(err.Error(), "received html") {
 		t.Fatalf("error: %v", err)
 	}
 	files, err := os.ReadDir(dir)
 	if err != nil || len(files) != 0 {
 		t.Fatalf("rejected download left files: %v %v", files, err)
+	}
+}
+
+func TestFetchDoesNotFollowHTTPSDownToHTTP(t *testing.T) {
+	get := func(url string) *http.Request {
+		r, err := http.NewRequest("GET", url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	for _, c := range []struct {
+		next string
+		via  []string
+		ok   bool
+	}{
+		{"https://b.example/x", []string{"https://a.example/"}, true},
+		{"http://b.example/x", []string{"http://a.example/"}, true},
+		{"https://b.example/x", []string{"http://a.example/"}, true},
+		{"http://b.example/x", []string{"https://a.example/"}, false},
+		{"http://c.example/x", []string{"https://a.example/", "http://b.example/"}, false},
+		{"ftp://b.example/x", []string{"http://a.example/"}, false},
+	} {
+		var via []*http.Request
+		for _, v := range c.via {
+			via = append(via, get(v))
+		}
+		if err := fetchRedirect(get(c.next), via); (err == nil) != c.ok {
+			t.Errorf("%v -> %s: err = %v, want ok = %v", c.via, c.next, err, c.ok)
+		}
+	}
+	tooMany := make([]*http.Request, 10)
+	for i := range tooMany {
+		tooMany[i] = get("http://a.example/")
+	}
+	if err := fetchRedirect(get("http://a.example/"), tooMany); err == nil {
+		t.Error("ten redirects were followed")
+	}
+}
+
+// A download with no extension in its address takes one from its content
+// type, whatever parameters follow it.
+func TestFetchedNameTakesTheContentTypesExtension(t *testing.T) {
+	for kind, want := range map[string]string{"image/png; charset=utf-8": "get.png", "text/csv": "get.csv", "application/octet-stream": "get", "": "get"} {
+		if got := fetchedName(&url.URL{Path: "/get"}, kind); got != want {
+			t.Errorf("a download of %q is named %q, want %q", kind, got, want)
+		}
+	}
+	if got := fetchedName(&url.URL{Path: "/a/photo.jpg"}, "image/png"); got != "photo.jpg" {
+		t.Errorf("a named download is renamed %q", got)
+	}
+	if got := fetchedName(&url.URL{}, ""); got != "download" {
+		t.Errorf("an address with no name gives %q", got)
+	}
+}
+
+// Strict mode looks at what arrived only in a confined worker. A format
+// strict mode does not take is refused there, though it is fetched without:
+// where there is no confinement at all, strict refuses it for that instead.
+func TestStrictDownloadsAreNotIdentifiedInProcess(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/csv")
+		w.Write([]byte("name,qty\nbolt,4\n"))
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	if path, err := Fetch(context.Background(), server.URL+"/parts.csv", dir, "gloss/test", true); err == nil {
+		t.Fatalf("a strict download of a format strict mode does not take was kept at %q", path)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Fatalf("a refused download was kept: %v", left)
+	}
+	if _, err := Fetch(context.Background(), server.URL+"/parts.csv", dir, "gloss/test", false); err != nil {
+		t.Fatalf("the same download, not strict: %v", err)
 	}
 }
