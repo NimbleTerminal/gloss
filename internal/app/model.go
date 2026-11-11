@@ -845,20 +845,6 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		return m.thumbnailMade(v)
 	case document.Result:
 		return m.loaded(v)
-	case tea.MouseWheelMsg:
-		if m.pictureMouse() {
-			// What the terminal sent for the wheel before the picture took
-			// the mouse.
-			switch v.Button {
-			case tea.MouseWheelUp:
-				cmd, _ := m.key(tea.KeyPressMsg{Code: tea.KeyUp})
-				return cmd
-			case tea.MouseWheelDown:
-				cmd, _ := m.key(tea.KeyPressMsg{Code: tea.KeyDown})
-				return cmd
-			}
-			return nil
-		}
 	case tea.KeyPressMsg:
 		// A key may move the page under the pointer: the tint goes until it
 		// moves again.

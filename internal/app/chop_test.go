@@ -38,7 +38,7 @@ func TestChopKeysAndSearch(t *testing.T) {
 	if m.markdown.left != 10 {
 		t.Fatalf("right scrolled to %d", m.markdown.left)
 	}
-	if detail := m.detail(m.width, m.bodyHeight()); !strings.Contains(detail, "col 11") || !strings.Contains(m.hints(), "S wrap") {
+	if detail := m.detail(); !strings.Contains(detail, "col 11") || !strings.Contains(m.hints(), "S wrap") {
 		t.Fatalf("status %q hint %q", detail, m.hints())
 	}
 	// A match past the right edge comes into view.

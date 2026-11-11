@@ -195,26 +195,6 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 		}
 		return nil, true
 	}
-	if a := m.animation; a != nil {
-		switch k {
-		case ",":
-			return m.seekAnimation(a.position() - 1), true
-		case ".":
-			return m.seekAnimation(a.position() + 1), true
-		case "home":
-			return m.seekAnimation(1), true
-		case "end":
-			return m.seekAnimation(a.player().Frames()), true
-		case "space":
-			return m.toggleAnimation(), true
-		case "<":
-			return a.setSpeed(a.speed - 1), true
-		case ">":
-			return a.setSpeed(a.speed + 1), true
-		case "backspace":
-			return a.setSpeed(0), true
-		}
-	}
 	if m.widget != nil && m.mesh != nil && (k == "C" || k == "B") {
 		m.openColorPicker(k == "B")
 		m.layer = layerColor
@@ -246,11 +226,10 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	if cmd, ok := m.lineKey(k); ok {
 		return cmd, true
 	}
+	// There are files, so something is on show, if only the picture.
 	v := m.viewer()
-	if v != nil {
-		if cmd, ok := v.key(k); ok {
-			return cmd, true
-		}
+	if cmd, ok := v.key(k); ok {
+		return cmd, true
 	}
 	switch k {
 	case "m":
@@ -305,19 +284,12 @@ func (m *Model) documentKey(k string) (tea.Cmd, bool) {
 	case "r":
 		return m.load(true), true
 	case "0", "f":
-		if v != nil {
-			return nil, true // A fit is a picture's; a mesh, a map and a page took theirs above.
-		}
-		m.zoom, m.panX, m.panY = 0, 0, 0
-		return m.refreshImage(), true
+		return nil, true // A fit: what has one took it above.
 	}
-	if v != nil && v.passesKeys() {
+	if v.passesKeys() {
 		return nil, false // Orbit, pan, zoom and the rest are its model's.
 	}
-	if v != nil {
-		return nil, true
-	}
-	return m.pictureKey(k), true
+	return nil, true
 }
 
 // layerKey gives a layer over the document its keys, and reports whether
@@ -377,29 +349,6 @@ func (m *Model) layerKey(k string) (tea.Cmd, bool) {
 		return cmd, ok
 	}
 	return nil, false
-}
-
-// pictureKey zooms and pans a picture, or reloads it.
-func (m *Model) pictureKey(k string) tea.Cmd {
-	switch k {
-	case "+", "=":
-		m.zoom = min(6, m.zoom+1)
-	case "-", "_":
-		m.zoom = max(0, m.zoom-1)
-	case "h", "left":
-		m.panX -= .1 / float64(int(1)<<m.zoom)
-	case "l", "right":
-		m.panX += .1 / float64(int(1)<<m.zoom)
-	case "k", "up":
-		m.panY -= .1 / float64(int(1)<<m.zoom)
-	case "j", "down":
-		m.panY += .1 / float64(int(1)<<m.zoom)
-	case "r":
-		return m.load(true)
-	default:
-		return nil
-	}
-	return m.refreshImage()
 }
 
 // helpKey scrolls or dismisses help without forwarding keys to the covered screen.

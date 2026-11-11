@@ -286,7 +286,7 @@ func TestGIFControlsCropResizeAndRate(t *testing.T) {
 				if a.rate() != tc.rate || !a.Status().Paused {
 					t.Fatalf("%s: %+v", tc.key, a.Status())
 				}
-				if !strings.Contains(m.detail(120, 40), fmt.Sprintf("%g× speed", tc.rate)) {
+				if !strings.Contains(m.detail(), fmt.Sprintf("%g× speed", tc.rate)) {
 					t.Fatal("missing rate label")
 				}
 			}

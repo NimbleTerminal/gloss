@@ -16,8 +16,8 @@ func TestTheDocumentOnShowIsItsViewer(t *testing.T) {
 	mesh := New(Options{Files: []string{"a.stl"}, Render: "glyph", Settings: document.Settings{Render3D: "software"}})
 	defer mesh.Close()
 	mesh.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	if mesh.viewer() != nil {
-		t.Fatal("a pager with nothing loaded has a viewer")
+	if !onPicture(mesh) {
+		t.Fatalf("a pager with nothing loaded yet shows %T, want the picture", mesh.viewer())
 	}
 	solid, err := document.ParseSTL([]byte(facet))
 	if err != nil {
@@ -66,7 +66,7 @@ func TestTheDocumentOnShowIsItsViewer(t *testing.T) {
 			t.Errorf("%s: the screen does not show %q", c.name, c.detail)
 		}
 		c.m.clearGraphics()
-		if c.m.viewer() != nil || c.m.widget != nil || c.m.video != nil || c.m.mapView != nil {
+		if !onPicture(c.m) || c.m.widget != nil || c.m.video != nil || c.m.mapView != nil {
 			t.Errorf("%s: cleared, and still on show", c.name)
 		}
 	}
@@ -134,7 +134,7 @@ func TestSheetsAndTextAreViewers(t *testing.T) {
 			t.Errorf("%s: scrolled behind the help page", c.name)
 		}
 		c.m.clearGraphics()
-		if c.m.viewer() != nil || c.m.sheet != nil || c.m.markdown != nil {
+		if !onPicture(c.m) || c.m.sheet != nil || c.m.markdown != nil {
 			t.Errorf("%s: cleared, and still on show", c.name)
 		}
 	}
@@ -228,7 +228,59 @@ func TestATypesetPageIsAViewer(t *testing.T) {
 		t.Fatalf("after s again the viewer is %T, want the page's", m.viewer())
 	}
 	m.clearGraphics()
-	if m.viewer() != nil {
+	if !onPicture(m) {
 		t.Error("cleared, and still on show")
+	}
+}
+
+// onPicture says nothing but the pager's picture is on show.
+func onPicture(m *Model) bool {
+	_, ok := m.viewer().(pictureViewer)
+	return ok
+}
+
+// A picture is the viewer of a file with no view of its own, and of any file
+// until it has loaded; with no files there is none.
+func TestAPictureIsTheViewerOtherwise(t *testing.T) {
+	if empty := New(Options{Render: "glyph"}); empty.viewer() != nil {
+		t.Fatalf("no files, and a viewer: %T", empty.viewer())
+	}
+	m := loaded(t, "photos/landscape.png")
+	v := m.viewer()
+	if !onPicture(m) {
+		t.Fatalf("viewer is %T, want the picture's", v)
+	}
+	if got := v.detail(); got != "png · 1x" {
+		t.Errorf("detail %q", got)
+	}
+	if got := strings.Join(v.hints(), "|"); !strings.Contains(got, "n/p pages") || !strings.Contains(got, "+/- zoom") {
+		t.Errorf("hints %q", got)
+	}
+	if v.passesKeys() {
+		t.Error("passes on keys it has no model to give them to")
+	}
+	if screen := m.View().Content; !strings.Contains(screen, "png · 1x") || !strings.Contains(screen, "n/p pages") {
+		t.Error("the screen does not show the picture's status and hints")
+	}
+
+	// It zooms, pans and fits; the pager's own keys are not its to take.
+	m.Update(press("+"))
+	m.Update(press("l"))
+	if m.zoom != 1 || m.panX <= 0 || v.detail() != "png · 2x" {
+		t.Fatalf("zoom %d, pan %v, detail %q", m.zoom, m.panX, v.detail())
+	}
+	m.Update(press("0"))
+	if m.zoom != 0 || m.panX != 0 {
+		t.Fatalf("0 did not fit: zoom %d, pan %v", m.zoom, m.panX)
+	}
+	for _, k := range []string{"m", "]", "e", "i", "n", "R"} {
+		if _, took := v.key(k); took {
+			t.Errorf("the picture took %q, which is the pager's", k)
+		}
+	}
+	// A PDF page says which it is.
+	m.kind, m.page, m.pages = "pdf", 2, 5
+	if got := v.detail(); got != "pdf · 1x · page 2/5" {
+		t.Errorf("a PDF page's detail %q", got)
 	}
 }

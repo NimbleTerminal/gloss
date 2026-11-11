@@ -11,17 +11,17 @@ import (
 
 // A viewer is a document with a view of its own filling the body: a mesh on
 // nt3d's widget, a video on ntvideo's player, a map on ntmaps' model, a sheet
-// on its grid, Markdown and other text on its scrolling page, or a typeset
-// page. The pager asks the one on show for what differs between them, so its
-// body, status line, key hints, keys, mouse, resizing, quitting and clearing
-// each ask once, in one order, rather than testing for each kind.
+// on its grid, Markdown and other text on its scrolling page, a typeset
+// page, or a picture. The pager asks the one on show for what differs between
+// them, so its body, status line, key hints, keys, mouse, resizing, quitting
+// and clearing each ask once, in one order, rather than testing for each
+// kind.
 //
 // What only one kind has stays the model's own: a mesh's parts and paint, a
 // video's subtitles and export frame, a map's place lookup, a sheet's column
 // picker, the text's search and line numbers, a typeset page's selection,
-// links and reflow. A picture is not a viewer: it is what the pager draws
-// when nothing else is on show. A typeset document is one of two viewers, by
-// whether its page or its text is shown.
+// links and reflow, a picture's zoom, pan and animation. A typeset document
+// is one of two viewers, by whether its page or its text is shown.
 type viewer interface {
 	// view is the body, the mouse reporting it needs, and whether it already
 	// fills its rectangle exactly.
@@ -42,8 +42,9 @@ type viewer interface {
 	close()          // Release it with the pager, the terminal gone.
 }
 
-// viewer is the viewer on show, or nil for a picture. At most one is ever
-// set.
+// viewer is the viewer on show: the one whose document is loaded, or else
+// the picture's, which is what the pager shows of any file until something
+// else is on it. It is nil only when there are no files.
 func (m *Model) viewer() viewer {
 	switch {
 	case m.video != nil:
@@ -58,6 +59,8 @@ func (m *Model) viewer() viewer {
 		return textViewer{m}
 	case m.showingTypesetPage():
 		return pageViewer{m}
+	case len(m.files) > 0:
+		return pictureViewer{m}
 	}
 	return nil
 }
@@ -514,3 +517,127 @@ func (v pageViewer) setAside()       {}
 func (v pageViewer) keep() tea.Cmd  { return nil }
 func (v pageViewer) clear() tea.Cmd { return nil }
 func (v pageViewer) close()         {}
+
+// pictureViewer is a still picture, a PDF page, or a GIF or animated WebP
+// playing: the pager's one picture, zoomed and panned. It is also what shows
+// before a file has loaded and after one failed, when there is no picture
+// yet and its keys change only where the next one starts.
+type pictureViewer struct{ m *Model }
+
+// view takes the mouse only when the picture has a menu to right-click for.
+func (v pictureViewer) view(w, h int) (string, tea.MouseMode, bool) {
+	m := v.m
+	mouse := tea.MouseModeNone
+	if m.pictureMouse() {
+		mouse = tea.MouseModeCellMotion
+	}
+	return m.pictureView(), mouse, !m.quitting && m.pictureExact(w, h)
+}
+
+func (v pictureViewer) detail() string {
+	m := v.m
+	if m.kind == "3mf" {
+		// Too large to draw, or a preview: the picture the file carries.
+		return "3MF · " + i18n.T("app.status.thumbnail", "thumbnail") + fmt.Sprintf(" · %dx", 1<<max(0, m.zoom))
+	}
+	detail := m.kind
+	if m.zoom >= 0 {
+		detail = fmt.Sprintf("%s · %dx", m.kind, 1<<m.zoom) // Zoom is in powers of two.
+	}
+	if m.animation != nil {
+		state := i18n.T("app.status.playing", "playing")
+		if m.animation.Status().Paused {
+			state = i18n.T("app.status.paused", "paused")
+		} else if m.animation.Status().Finished {
+			state = i18n.T("app.status.finished", "finished")
+		}
+		if m.animation.target != 0 {
+			state = i18n.Tf("app.status.seeking", "seeking %d", m.animation.target)
+		}
+		detail += " · " + i18n.Tf("app.status.speed", "%g× speed", m.animation.rate()) + " · " + i18n.Tf("app.status.frame", "frame %d/%d", m.animation.player().Frame(), m.animation.player().Frames()) + " · " + state
+	}
+	if m.kind == "pdf" {
+		detail += " · " + i18n.Tf("app.status.page", "page %d/%d", m.page, m.pages)
+	}
+	return detail
+}
+
+func (v pictureViewer) hints() keyRow {
+	if v.m.animation != nil {
+		return keyRow{i18n.T("app.keys.pause", "Space pause/play"), i18n.T("app.keys.speed", "</> speed"), i18n.T("app.keys.normalSpeed", "Backspace 1×"), zoomKey(), i18n.T("app.keys.exportFrame", "e export frame"), helpKey(), quitKey()}
+	}
+	return keyRow{quitKey(), helpKey(), menuKey(), filesKey(), i18n.T("app.keys.pages", "n/p pages"), zoomKey(), exportKey(), infoKey()}
+}
+
+// key steps and paces an animation, then zooms, pans and fits the picture.
+func (v pictureViewer) key(k string) (tea.Cmd, bool) {
+	m := v.m
+	if a := m.animation; a != nil {
+		switch k {
+		case ",":
+			return m.seekAnimation(a.position() - 1), true
+		case ".":
+			return m.seekAnimation(a.position() + 1), true
+		case "home":
+			return m.seekAnimation(1), true
+		case "end":
+			return m.seekAnimation(a.player().Frames()), true
+		case "space":
+			return m.toggleAnimation(), true
+		case "<":
+			return a.setSpeed(a.speed - 1), true
+		case ">":
+			return a.setSpeed(a.speed + 1), true
+		case "backspace":
+			return a.setSpeed(0), true
+		}
+	}
+	switch k {
+	case "+", "=":
+		m.zoom = min(6, m.zoom+1)
+	case "-", "_":
+		m.zoom = max(0, m.zoom-1)
+	case "h", "left":
+		m.panX -= .1 / float64(int(1)<<m.zoom)
+	case "l", "right":
+		m.panX += .1 / float64(int(1)<<m.zoom)
+	case "k", "up":
+		m.panY -= .1 / float64(int(1)<<m.zoom)
+	case "j", "down":
+		m.panY += .1 / float64(int(1)<<m.zoom)
+	case "0", "f":
+		m.zoom, m.panX, m.panY = 0, 0, 0
+	default:
+		return nil, false
+	}
+	return m.refreshImage(), true
+}
+
+func (v pictureViewer) passesKeys() bool { return false }
+
+// update turns the wheel into the up and down keys, once a picture with a
+// menu has taken the mouse and the terminal no longer sends them itself.
+func (v pictureViewer) update(msg tea.Msg) tea.Cmd {
+	m := v.m
+	wheel, ok := msg.(tea.MouseWheelMsg)
+	if !ok || !m.pictureMouse() {
+		return nil
+	}
+	var cmd tea.Cmd
+	switch wheel.Button {
+	case tea.MouseWheelUp:
+		cmd, _ = m.key(tea.KeyPressMsg{Code: tea.KeyUp})
+	case tea.MouseWheelDown:
+		cmd, _ = m.key(tea.KeyPressMsg{Code: tea.KeyDown})
+	}
+	return cmd
+}
+
+// The rest do nothing here: the pager resizes, keeps, clears and closes its
+// one picture whatever is on it (resizeStill, keepAnimationPicture,
+// clearGraphics, Close).
+func (v pictureViewer) resize() tea.Cmd { return nil }
+func (v pictureViewer) setAside()       {}
+func (v pictureViewer) keep() tea.Cmd   { return nil }
+func (v pictureViewer) clear() tea.Cmd  { return nil }
+func (v pictureViewer) close()          {}

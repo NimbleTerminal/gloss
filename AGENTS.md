@@ -99,17 +99,20 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   `Image`; the strict-mode test walks both levels. How an export looks at a
   mesh is `document.Pose`, an argument of `ExportPosed`, not a field of the
   result.
-  A mesh, a video, a map, a sheet, a page of text and a typeset page are
-  each a `viewer` (`viewer.go`): a document with a view of its own filling
-  the body. `Model.viewer()` is the one on show, and the body, status line,
-  key hints, keys, the wheel, resize, the menu, quit and clearing ask it
-  rather than testing `widget`, `video`, `mapView`, `sheet`, `markdown` and
-  `typeset` in turn; add a kind with its own view as another viewer. What
-  only one kind has (parts and paint, subtitles, place lookup, the column
-  picker, search and line numbers, a typeset page's selection, links, hover
-  and reflow) stays on the model. A typeset document is `pageViewer` or
-  `textViewer` by which is shown. A plain picture is not a viewer: it is
-  what the pager draws when `viewer()` is nil.
+  Every document on show is a `viewer` (`viewer.go`): a mesh, a video, a
+  map, a sheet, a page of text, a typeset page, or a picture.
+  `Model.viewer()` is the one on show, nil only with no files, and the body,
+  status line, key hints, keys, the wheel, resize, the menu, quit and
+  clearing ask it rather than testing `widget`, `video`, `mapView`, `sheet`,
+  `markdown`, `typeset` and `animation` in turn; add a kind with its own
+  view as another viewer, not as a branch in `body`, `detail`, `hints` or
+  `documentKey`. `pictureViewer` is the default: a still, a PDF page or a
+  GIF, and any file until it has loaded. A typeset document is `pageViewer`
+  or `textViewer` by which is shown. What only one kind has (parts and
+  paint, subtitles, place lookup, the column picker, search and line
+  numbers, a typeset page's selection, links, hover and reflow) stays on
+  the model, as do the pager's own states that come before any viewer:
+  help, the browser, the list, loading and a failed load.
 - The file chooser is `nimbleterminal.dev/ntfilepicker` (layouts: list,
   columns, places; ranked filter, tab completion, breadcrumbs, mouse), with
   its script harness and golden screens in that repo. `internal/app/opener.go`

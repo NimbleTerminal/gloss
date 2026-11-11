@@ -97,15 +97,10 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 		body = i18n.Tf("app.loading", "Loading %s…", safe(filepath.Base(m.files[m.index])))
 	case m.err != nil:
 		body = i18n.Tf("app.loadError", "Cannot open file\n\n%s\n\nR retry · ] next file · q quit", safe(m.err.Error()))
-	case m.viewer() != nil:
+	default:
+		// There are files, so something is on show, if only the picture.
 		body, mouse, exact = m.viewer().view(w, h)
 		plain = false
-	default:
-		body, plain = m.pictureView(), false
-		exact = !m.quitting && m.pictureExact(w, h)
-		if m.pictureMouse() {
-			mouse = tea.MouseModeCellMotion
-		}
 	}
 	if plain {
 		lines := strings.Split(body, "\n")
@@ -307,7 +302,7 @@ func (m *Model) documentStatus(w, h int) (bar, hint string) {
 			name = "stdin"
 		}
 	}
-	detail := m.detail(w, h)
+	detail := m.detail()
 	// A note comes before the detail: it is brief, and must not be cut.
 	if m.note != "" {
 		detail = m.note + " · " + detail
@@ -343,36 +338,11 @@ func counted(form string, n int) string { return fmt.Sprintf(form, grouped(n)) }
 
 // detail says what is shown of the document. How things are drawn, the
 // renderer and the transport, is the info box's to say.
-func (m *Model) detail(w, h int) string {
-	detail := m.kind
-	if m.typeset == nil && m.zoom >= 0 {
-		// Picture zoom uses powers of two. Typeset zoom uses signed steps
-		// around 100%, and gets its own status below.
-		detail = fmt.Sprintf("%s · %dx", m.kind, 1<<m.zoom)
+func (m *Model) detail() string {
+	if v := m.viewer(); v != nil {
+		return v.detail()
 	}
-	if m.animation != nil {
-		state := i18n.T("app.status.playing", "playing")
-		if m.animation.Status().Paused {
-			state = i18n.T("app.status.paused", "paused")
-		} else if m.animation.Status().Finished {
-			state = i18n.T("app.status.finished", "finished")
-		}
-		if m.animation.target != 0 {
-			state = i18n.Tf("app.status.seeking", "seeking %d", m.animation.target)
-		}
-		detail += " · " + i18n.Tf("app.status.speed", "%g× speed", m.animation.rate()) + " · " + i18n.Tf("app.status.frame", "frame %d/%d", m.animation.player().Frame(), m.animation.player().Frames()) + " · " + state
-	}
-	if m.kind == "pdf" {
-		detail += " · " + i18n.Tf("app.status.page", "page %d/%d", m.page, m.pages)
-	}
-	switch {
-	case m.viewer() != nil:
-		detail = m.viewer().detail()
-	case m.kind == "3mf":
-		// Too large to draw, or a preview: the picture the file carries.
-		detail = "3MF · " + i18n.T("app.status.thumbnail", "thumbnail") + fmt.Sprintf(" · %dx", 1<<max(0, m.zoom))
-	}
-	return detail
+	return "" // No files: the status line says so itself.
 }
 
 // keyRow is a row of key hints, drawn " a · b · c".
@@ -451,13 +421,7 @@ func (m *Model) hints() string {
 	case layerColor:
 		return " " + i18n.T("app.keys.colorLayer", "Tab mode · ↑/↓ ←/→ choose · Space apply · r file's colors · Enter keep · Esc undo")
 	}
-	keys := keyRow{quitKey(), helpKey(), menuKey(), filesKey(), i18n.T("app.keys.pages", "n/p pages"), zoomKey(), exportKey(), infoKey()}
-	switch {
-	case m.animation != nil:
-		keys = keyRow{i18n.T("app.keys.pause", "Space pause/play"), i18n.T("app.keys.speed", "</> speed"), i18n.T("app.keys.normalSpeed", "Backspace 1×"), zoomKey(), i18n.T("app.keys.exportFrame", "e export frame"), helpKey(), quitKey()}
-	case m.viewer() != nil:
-		keys = m.viewer().hints()
-	}
+	keys := m.viewer().hints()
 	if p, ok := m.viewPicture(); ok {
 		if len(m.pictureEntries(p)) > 0 {
 			keys = append(keys, actionsKey())
