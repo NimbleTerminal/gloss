@@ -34,9 +34,15 @@ const (
 	loaded   = drawn | modeText | modeGrep | modeInfo
 	anyMode  = loaded | modeApps | modeResume | modeStatus | modeCancel | modeRemote | modeRemotes
 	sessions = modeResume | modeStatus | modeCancel
+	// written are the modes that write a result and exit, and shown those
+	// that put a document before a person, in a terminal or on a page.
+	written = modePrint | modeExport | modeText | modeGrep
+	shown   = modeView | modeServe
 )
 
-// modeOf is the mode the options choose, in the order run acts on them.
+// modeOf is the mode the options choose. run switches on it, so this is the
+// one place that says which option wins where two could each choose;
+// checkModes then refuses the loser.
 func modeOf(o options) mode {
 	switch {
 	case o.Remotes:

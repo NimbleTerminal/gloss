@@ -855,8 +855,9 @@ carry it themselves). See DEVELOP.md; either rules out `go install …@latest`.
   options. Every visible option also has a line in `takes` in
   `cmd/gloss/modes.go`, naming the modes it goes with (viewer, `--serve`,
   `--print`, export, `--text`, `--grep`, `--info`, `--apps`, `--resume`,
-  `--status`, `--cancel`, `--remote`, `--remotes`; `modeOf` picks the mode in
-  the order `run` acts): `checkModes` refuses an option given to a mode that
+  `--status`, `--cancel`, `--remote`, `--remotes`; `modeOf` picks the mode, and
+  `run` switches on it, so a new mode is a case there, not another `if` on
+  its option): `checkModes` refuses an option given to a mode that
   does not take it, so none is silently ignored. Do not add a hand-written
   exclusion to `parse` for that; rules about values and pairs stay there.
 - Keep the README short and direct; anything for developers goes in DEVELOP.md.

@@ -469,16 +469,6 @@ func run(args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	if opts.Apps {
-		host, err := nativeOpenWith()
-		if host == nil {
-			return err
-		}
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "gloss: open-with preferences: %v\n", err)
-		}
-		return writeApps(os.Stdout, host, opts.JSON)
-	}
 	if opts.SkillKind != "" {
 		// The diagnostic already includes the path. Emit bare paths only
 		// when stdout is redirected for a script to consume.
@@ -491,21 +481,32 @@ func run(args []string) (err error) {
 		}
 		return installSkill(opts.SkillInstall, stdout, os.Stderr)
 	}
-	if opts.Cancel != "" {
-		return session.Cancel(opts.Cancel)
-	}
-	if opts.Status != "" {
-		return session.Status(opts.Status, os.Stdout)
-	}
-	if opts.Resume != "" {
-		return session.Resume(opts.Resume, sessionConfig(opts), os.Stdout, os.Stderr)
-	}
-	if opts.Remotes {
+	// What this run does is one mode, which modeOf names and checkModes has
+	// held the options to. These open no document.
+	mode := modeOf(opts)
+	switch mode {
+	case modeRemotes:
 		return listRemotes(os.TempDir(), opts.JSON, os.Stdout, os.Stderr)
-	}
-	if opts.Remote != "" {
+	case modeRemote:
 		return sendRemote(opts, os.Stdout, os.Stderr)
+	case modeCancel:
+		return session.Cancel(opts.Cancel)
+	case modeStatus:
+		return session.Status(opts.Status, os.Stdout)
+	case modeResume:
+		return session.Resume(opts.Resume, sessionConfig(opts), os.Stdout, os.Stderr)
+	case modeApps:
+		host, err := nativeOpenWith()
+		if host == nil {
+			return err
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "gloss: open-with preferences: %v\n", err)
+		}
+		return writeApps(os.Stdout, host, opts.JSON)
 	}
+	// The rest read documents: modeInfo, the modes that write a result and
+	// exit, and the two that show one.
 	if opts.Detached != "" {
 		// The server of a detached start: it answers through its state.
 		defer func() { session.Conclude(opts.Detached, err, picked.paths, opts.Pick, picked.message) }()
@@ -516,13 +517,12 @@ func run(args []string) (err error) {
 		return err
 	}
 	opts.Files = arguments(opts, stdinTTY)
-	exporting := opts.Output != "" || opts.OutputDir != "" || opts.Text || opts.Grep != nil || opts.Print
 	if opts.Output == "-" && term.IsTerminal(os.Stdout.Fd()) {
 		return fmt.Errorf("redirect PNG stdout to a file or pipe")
 	}
 	// With no terminal to answer, a pick or a page must not hold its
 	// caller: the server runs apart and the start says where it is.
-	if (opts.Pick || opts.Serve) && !stdinTTY && opts.Detached == "" && !exporting && !opts.Info {
+	if (opts.Pick || opts.Serve) && !stdinTTY && opts.Detached == "" && mode&shown != 0 {
 		if opts.Socket != "" {
 			return fmt.Errorf("--socket is the terminal viewer's: without a terminal on standard input, --pick runs --serve")
 		}
@@ -538,7 +538,7 @@ func run(args []string) (err error) {
 	// and draws on the terminal itself.
 	var screen *os.File
 	switch {
-	case exporting || opts.Info || opts.Serve || term.IsTerminal(os.Stdout.Fd()):
+	case mode != modeView || term.IsTerminal(os.Stdout.Fd()):
 	case opts.Pick:
 		if screen, err = os.OpenFile("/dev/tty", os.O_WRONLY, 0); err != nil {
 			return fmt.Errorf("--pick found no terminal to draw on; use --serve to show a page instead")
@@ -555,7 +555,7 @@ func run(args []string) (err error) {
 		}
 		defer remove()
 		qrPath, opts.Files = path, []string{path}
-		if !exporting && !opts.Info && opts.Prompt == "" {
+		if mode&shown != 0 && opts.Prompt == "" {
 			opts.Prompt = opts.QR // Say what the code holds, above it.
 		}
 	}
@@ -597,7 +597,7 @@ func run(args []string) (err error) {
 	downloads := fetchFolder{agent: opts.UserAgent, strict: opts.StrictMode}
 	defer func() { downloads.discard(picked.paths) }()
 	var failed func(address string, err error)
-	if opts.Info {
+	if mode == modeInfo {
 		failed = func(address string, err error) {
 			if opts.Failed == nil {
 				opts.Failed = map[string]string{}
@@ -616,7 +616,8 @@ func run(args []string) (err error) {
 			return err
 		}
 	}
-	if opts.Info {
+	if mode == modeInfo {
+		// Before the files are sifted: one that cannot be read is reported.
 		return describe(opts, os.Stdout, os.Stderr)
 	}
 	for _, path := range opts.Files {
@@ -627,50 +628,59 @@ func run(args []string) (err error) {
 			return fmt.Errorf("%q: %w", path, err)
 		}
 	}
-	opts.Browse, opts.Files, err = inputs(opts.Files, opts.Type, exporting, os.Stderr, opts.StrictMode)
+	opts.Browse, opts.Files, err = inputs(opts.Files, opts.Type, mode&written != 0, os.Stderr, opts.StrictMode)
 	if err != nil {
 		return err
 	}
 
-	if opts.Grep != nil {
+	switch mode {
+	case modeGrep:
 		return grepFiles(opts, os.Stdout, os.Stderr)
-	}
-	if opts.Text {
+	case modeText:
 		return textFiles(opts, os.Stdout, os.Stderr)
-	}
-	if opts.Print {
+	case modePrint:
 		w, h := printSize(opts, os.Stdout)
 		return printFiles(opts, os.Stdout, w, h)
-	}
-	if exporting {
+	case modeExport:
 		return exportFiles(opts, os.Stdout, os.Stderr)
 	}
 	if opts.FetchAllowed {
 		opts.Fetch = func(address string) (string, error) {
 			return downloads.fetch(context.Background(), address, opts.Accept)
 		}
-		if !opts.Serve {
-			if opts.Maps, err = mapProvider(os.Getenv, opts.UserAgent); err != nil {
-				return err
-			}
-		}
 	}
-	if opts.Serve {
+	if mode == modeServe {
 		picked, err = served(opts, os.Stdout, os.Stderr)
 		return err
 	}
-	var scratch scratchFolder
-	defer scratch.remove()
-	err = configureOpenWith(&opts, nativeOpenWith)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "gloss: open-with preferences: %v\n", err)
-	}
-	opts.IsTemporary = func(path string) bool {
+	temporary := func(path string) bool {
 		if path == stdinPath && stdinPath != "" || path == qrPath && qrPath != "" {
 			return true
 		}
-		return downloads.holds(path) || scratch.holds(path)
+		return downloads.holds(path)
 	}
+	picked, err = viewed(opts, screen, temporary, os.Stdout, os.Stderr)
+	return err
+}
+
+// viewed runs the terminal viewer, with what only it has: the user's apps
+// and saved choices, the clipboard, a scratch folder, a named map provider
+// and a socket to be steered by. screen is where it draws when standard
+// output is taken for a pick's answer; temporary says which files are the
+// session's own, not the user's.
+func viewed(opts options, screen *os.File, temporary func(string) bool, stdout, stderr io.Writer) (pickAnswer, error) {
+	var err error
+	if opts.FetchAllowed {
+		if opts.Maps, err = mapProvider(os.Getenv, opts.UserAgent); err != nil {
+			return pickAnswer{}, err
+		}
+	}
+	var scratch scratchFolder
+	defer scratch.remove()
+	if err := configureOpenWith(&opts, nativeOpenWith); err != nil {
+		fmt.Fprintf(stderr, "gloss: open-with preferences: %v\n", err)
+	}
+	opts.IsTemporary = func(path string) bool { return temporary(path) || scratch.holds(path) }
 	opts.OpenLink = browse
 	opts.CopyImage = func(png []byte) error { return clipimage.Copy(context.Background(), png) }
 	opts.Scratch = scratch.write
@@ -703,7 +713,7 @@ func run(args []string) (err error) {
 	if opts.Socket != "" {
 		server, err := listenRemote(opts.Socket, program.Send)
 		if err != nil {
-			return err
+			return pickAnswer{}, err
 		}
 		defer server.Close()
 	}
@@ -721,13 +731,12 @@ func run(args []string) (err error) {
 	case <-late:
 		program.Kill()
 		<-ended
-		return session.ErrTimeout
+		return pickAnswer{}, session.ErrTimeout
 	}
 	if err != nil {
-		return err
+		return pickAnswer{}, err
 	}
-	picked, err = finish(m, opts, os.Stdout, os.Stderr)
-	return err
+	return finish(m, opts, stdout, stderr)
 }
 
 // pickAnswer is what the user picked, which a fetched file may be among, and
