@@ -44,7 +44,7 @@ func TestGristIsKnownByItsCatalog(t *testing.T) {
 		if err := os.WriteFile(path, data, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if kind, err := Probe(path, ""); err != nil || kind != "grist" {
+		if kind, err := Probe(path, "", false); err != nil || kind != "grist" {
 			t.Errorf("Probe %s: kind=%q err=%v", name, kind, err)
 		}
 	}
@@ -71,7 +71,7 @@ func TestOtherDatabasesAreNotOpened(t *testing.T) {
 	if err := os.WriteFile(path, plain, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Probe(path, ""); !errors.Is(err, ErrNotGrist) {
+	if _, err := Probe(path, "", false); !errors.Is(err, ErrNotGrist) {
 		t.Fatalf("Probe: %v", err)
 	}
 	// Named for Grist, or forced, it is read, and refused for what it is.

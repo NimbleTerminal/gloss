@@ -106,7 +106,7 @@ func TestInputs(t *testing.T) {
 		{name: "an export skips folders", paths: []string{first, svg}, exporting: true, files: []string{svg}, skipped: first},
 	} {
 		var stderr bytes.Buffer
-		dir, files, err := inputs(tt.paths, "", tt.exporting, &stderr)
+		dir, files, err := inputs(tt.paths, "", tt.exporting, &stderr, false)
 		if dir != tt.dir || !slices.Equal(files, tt.files) {
 			t.Errorf("%s: dir=%q files=%q", tt.name, dir, files)
 		}

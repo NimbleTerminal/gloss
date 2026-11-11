@@ -137,6 +137,7 @@ type Server struct {
 	pick    bool
 	fetch   bool
 	accept  document.AcceptFilter
+	strict  bool     // Uploads are looked at only in a confined worker.
 	webPick *webPick // Present only for the experimental upload-only page.
 
 	token, secret string
@@ -179,7 +180,7 @@ var exportWait = 25 * time.Second
 
 func serve(ctx context.Context, opts app.Options) (*Server, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	s := &Server{fetch: opts.Fetch != nil, accept: opts.Accept, cancel: cancel, prompt: opts.Prompt, lang: opts.Lang, pick: opts.Pick, drops: make(chan []string, 16), started: make(chan struct{}), done: make(chan struct{}), exported: make(chan struct{})}
+	s := &Server{fetch: opts.Fetch != nil, accept: opts.Accept, strict: opts.StrictMode, cancel: cancel, prompt: opts.Prompt, lang: opts.Lang, pick: opts.Pick, drops: make(chan []string, 16), started: make(chan struct{}), done: make(chan struct{}), exported: make(chan struct{})}
 	s.lifetime = newViewerLifetime()
 	opts.OnQuit = func() { s.lifetime.finish("closed") }
 	// The browser carries the full request as accessible page text, outside
@@ -507,7 +508,7 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request) {
 		}
 		taken += size
 		paths = append(paths, kept)
-		if err := s.accept.CheckFile(nil, kept); err != nil {
+		if err := s.accept.CheckFile(nil, kept, s.strict); err != nil {
 			fail(http.StatusUnsupportedMediaType, err.Error())
 			return
 		}

@@ -21,8 +21,9 @@ import (
 // only http and https, follows redirects only to the same, reads no more
 // than a file may be, and keeps only what gloss can show. The request names
 // agent as its User-Agent. Nothing is fetched unless the user asked: gloss
-// does not reach the network on its own.
-func Fetch(ctx context.Context, address, dir, agent string, filters ...AcceptFilter) (string, error) {
+// does not reach the network on its own. With strict, what arrived is looked
+// at only in a confined worker, as every other file is in strict mode.
+func Fetch(ctx context.Context, address, dir, agent string, strict bool, filters ...AcceptFilter) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(address))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", fmt.Errorf("only http and https addresses are fetched")
@@ -50,12 +51,12 @@ func Fetch(ctx context.Context, address, dir, agent string, filters ...AcceptFil
 		os.Remove(kept)
 		return "", fmt.Errorf("%s: %w", svg.SanitizeForTerminal(name), ErrTooLarge)
 	}
-	if _, err := Probe(kept, ""); err != nil {
+	if _, err := Probe(kept, "", strict); err != nil {
 		os.Remove(kept)
 		return "", fmt.Errorf("%s: %s", svg.SanitizeForTerminal(name), SkipReason(err))
 	}
 	for _, accept := range filters {
-		if err := accept.CheckFile(nil, kept); err != nil {
+		if err := accept.CheckFile(nil, kept, strict); err != nil {
 			os.Remove(kept)
 			return "", err
 		}

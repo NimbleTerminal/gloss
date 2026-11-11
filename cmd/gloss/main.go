@@ -594,7 +594,7 @@ func run(args []string) (err error) {
 	// A web address among the arguments is downloaded first, and shown or
 	// exported as the file it became. Downloads last the session; an
 	// interrupt meanwhile ends the download, and so the session, in order.
-	downloads := fetchFolder{agent: opts.UserAgent}
+	downloads := fetchFolder{agent: opts.UserAgent, strict: opts.StrictMode}
 	defer func() { downloads.discard(picked.paths) }()
 	var failed func(address string, err error)
 	if opts.Info {
@@ -892,25 +892,25 @@ var errNoInputs = errors.New("no supported input files")
 // Given files, folders are skipped, as a glob needs. A folder is browsed only
 // when there is nothing else to show, and with no arguments at all the viewer
 // opens empty.
-func inputs(paths []string, forced string, exporting bool, stderr io.Writer, strict ...bool) (string, []string, error) {
+func inputs(paths []string, forced string, exporting bool, stderr io.Writer, strict bool) (string, []string, error) {
 	if exporting {
 		if len(paths) == 0 {
 			return "", nil, fmt.Errorf("no input: name a file to export")
 		}
-		files, err := supportedFiles(paths, forced, stderr, strict...)
+		files, err := supportedFiles(paths, forced, stderr, strict)
 		return "", files, err
 	}
 	if len(paths) == 0 {
 		return "", nil, nil
 	}
 	var skipped bytes.Buffer
-	files, err := supportedFiles(paths, forced, &skipped, strict...)
+	files, err := supportedFiles(paths, forced, &skipped, strict)
 	if errors.Is(err, errNoInputs) {
 		for i, path := range paths {
 			if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
 				// Report the rest, but not the folder that is put to use.
 				if rest := slices.Delete(slices.Clone(paths), i, i+1); len(rest) > 0 {
-					_, _ = supportedFiles(rest, forced, stderr, strict...)
+					_, _ = supportedFiles(rest, forced, stderr, strict)
 				}
 				return path, nil, nil
 			}
@@ -952,10 +952,10 @@ func expandGlobs(paths, patterns []string, stderr io.Writer) ([]string, error) {
 }
 
 // Unsupported arguments are skipped so shell globs can contain unrelated files.
-func supportedFiles(paths []string, forced string, stderr io.Writer, strict ...bool) ([]string, error) {
+func supportedFiles(paths []string, forced string, stderr io.Writer, strict bool) ([]string, error) {
 	files := make([]string, 0, len(paths))
 	for _, path := range paths {
-		_, err := document.Probe(path, forced, strict...)
+		_, err := document.Probe(path, forced, strict)
 		if errors.Is(err, document.ErrUnsupported) || errors.Is(err, document.ErrNotRegular) || errors.Is(err, document.ErrDirectory) {
 			fmt.Fprintln(stderr, document.Skipped(path, err))
 			continue

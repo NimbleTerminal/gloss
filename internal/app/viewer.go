@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"nimbleterminal.dev/gloss/internal/document"
 	"nimbleterminal.dev/gloss/internal/i18n"
 )
 
@@ -344,7 +345,7 @@ func (v textViewer) detail() string {
 	if m.markdown.raw {
 		mode = i18n.T("app.status.source", "source")
 	}
-	format := map[string]string{"docx": "Word", "json": "JSON", "html": "HTML"}[m.kind]
+	format := document.FormatName(m.kind)
 	switch m.kind {
 	case "ipynb":
 		format = i18n.T("app.status.notebook", "notebook")
@@ -444,7 +445,7 @@ func (v pageViewer) view(w, h int) (string, tea.MouseMode, bool) {
 
 func (v pageViewer) detail() string {
 	m := v.m
-	format := map[string]string{"markdown": "Markdown", "json": "JSON", "html": "HTML"}[m.kind]
+	format := document.FormatName(m.kind)
 	if m.kind == "text" {
 		format = i18n.T("app.status.textFormat", "Text")
 	}

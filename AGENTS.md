@@ -99,6 +99,9 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   `Image`; the strict-mode test walks both levels. How an export looks at a
   mesh is `document.Pose`, an argument of `ExportPosed`, not a field of the
   result.
+  `Result.KeepsWorker` is how the pager knows a document's page requests
+  must outlive one another (a PDF's worker); it does not go by kind. Names
+  people call formats by come from `document.FormatName`, the table's.
   Every document on show is a `viewer` (`viewer.go`): a mesh, a video, a
   map, a sheet, a page of text, a typeset page, or a picture.
   `Model.viewer()` is the one on show, nil only with no files, and the body,
@@ -132,6 +135,9 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   gloss owns Markdown parsing, assets, viewport policy and compositing.
   Opt-in `--strict` routes supported detection, metadata, text and rendering
   through OS-confined one-shot workers (`confined.go`); unsupported paths fail.
+  `strict` is a required argument of everything that identifies a file
+  (`Probe`, `ProbeFS`, `AcceptFilter.CheckFile`, `Fetch`): a caller says
+  which it means, and downloads and uploads pass the mode's as local files do.
   Native parser transport uses ntmediabox RGBA and validates metadata in
   `parser_render.go`. Browser workers retain JSON/PNG. Normal mode permits
   unavailable-OS subprocess fallback, never a broad retry after launch errors.

@@ -132,6 +132,16 @@ func formatOf(kind string) *format {
 	return nil
 }
 
+// FormatName is what people call a kind, as Word for docx, or "" for one
+// with no name of its own: plain text, a video, a picture known only as an
+// image.
+func FormatName(kind string) string {
+	if f := formatOf(kind); f != nil {
+		return f.name
+	}
+	return ""
+}
+
 // isRaster says whether kind is a picture decoded to pixels: one of the
 // decoders' words, or "image".
 func isRaster(kind string) bool {

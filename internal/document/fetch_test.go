@@ -77,7 +77,7 @@ func TestFetchSendsTheUserAgent(t *testing.T) {
 		w.Write(pngBytes(t))
 	}))
 	defer server.Close()
-	if _, err := Fetch(context.Background(), server.URL+"/photo.png", t.TempDir(), "probe/1.0"); err != nil {
+	if _, err := Fetch(context.Background(), server.URL+"/photo.png", t.TempDir(), "probe/1.0", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := <-agent; got != "probe/1.0" {
@@ -119,13 +119,13 @@ func TestFetch(t *testing.T) {
 	fetch := func(url string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		return Fetch(ctx, url, dir, "gloss/test")
+		return Fetch(ctx, url, dir, "gloss/test", false)
 	}
 	path, err := fetch(served.URL + "/photos/holiday.png")
 	if err != nil || filepath.Base(path) != "holiday.png" || filepath.Dir(path) != dir {
 		t.Fatalf("path=%q err=%v", path, err)
 	}
-	if kind, err := Probe(path, ""); err != nil || kind != "png" {
+	if kind, err := Probe(path, "", false); err != nil || kind != "png" {
 		t.Fatalf("what was fetched: %q %v", kind, err)
 	}
 	// A name is taken from the content where the address has none.
@@ -174,7 +174,7 @@ func TestFetchRequiredContentAndCleanup(t *testing.T) {
 	}))
 	defer server.Close()
 	dir := t.TempDir()
-	if _, err := Fetch(context.Background(), server.URL+"/photo.png", dir, "gloss/test", AcceptFilter("image/*")); err == nil || !strings.Contains(err.Error(), "received html") {
+	if _, err := Fetch(context.Background(), server.URL+"/photo.png", dir, "gloss/test", false, AcceptFilter("image/*")); err == nil || !strings.Contains(err.Error(), "received html") {
 		t.Fatalf("error: %v", err)
 	}
 	files, err := os.ReadDir(dir)

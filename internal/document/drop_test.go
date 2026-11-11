@@ -101,17 +101,17 @@ func TestOverlayKeepsBaseAndSessionFiles(t *testing.T) {
 func TestProbeFS(t *testing.T) {
 	o := &Overlay{Base: fstest.MapFS{"shapes.svg": {Data: []byte("<svg xmlns='http://www.w3.org/2000/svg'/>")}, "dir": {Mode: fs.ModeDir}}}
 	junk, _ := o.Add("notes.bin", []byte("\x00\x01\x02"))
-	if kind, err := ProbeFS(o, "shapes.svg", ""); err != nil || kind != "svg" {
+	if kind, err := ProbeFS(o, "shapes.svg", "", false); err != nil || kind != "svg" {
 		t.Fatalf("kind=%q err=%v", kind, err)
 	}
-	if _, err := ProbeFS(o, junk, ""); !errors.Is(err, ErrUnsupported) {
+	if _, err := ProbeFS(o, junk, "", false); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("junk: %v", err)
 	}
-	if _, err := ProbeFS(o, "dir", ""); err == nil {
+	if _, err := ProbeFS(o, "dir", "", false); err == nil {
 		t.Fatal("directory accepted")
 	}
 	// Without a filesystem, the host rules apply.
-	if _, err := ProbeFS(nil, t.TempDir(), ""); !errors.Is(err, ErrDirectory) {
+	if _, err := ProbeFS(nil, t.TempDir(), "", false); !errors.Is(err, ErrDirectory) {
 		t.Fatalf("host directory: %v", err)
 	}
 }
@@ -124,7 +124,7 @@ func TestSkippedWording(t *testing.T) {
 	if got := Skipped("dir", ErrDirectory); got != "gloss: dir: is a directory (skipped)" {
 		t.Fatalf("%q", got)
 	}
-	_, err := Probe(filepath.Join(t.TempDir(), "gone.png"), "")
+	_, err := Probe(filepath.Join(t.TempDir(), "gone.png"), "", false)
 	if got := Skipped("gone.png", err); got != "gloss: gone.png: no such file or directory (skipped)" {
 		t.Fatalf("%q", got)
 	}

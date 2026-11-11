@@ -124,7 +124,7 @@ func (m *Model) open(address string) tea.Cmd {
 func (m *Model) fetchedFile(r fetchResult) tea.Cmd {
 	m.fetching = false
 	if r.err == nil {
-		r.err = m.opts.Accept.CheckFile(m.opts.FilesFS, r.path)
+		r.err = m.opts.Accept.CheckFile(m.opts.FilesFS, r.path, m.opts.StrictMode)
 		if r.err != nil && m.opts.FilesFS == nil {
 			os.Remove(r.path)
 		}
@@ -157,7 +157,7 @@ func (m *Model) saveLink(address string) tea.Cmd {
 		return nil
 	}
 	m.fetching = true
-	fetch, accept, files, save := m.opts.Fetch, m.opts.Accept, m.opts.FilesFS, m.opts.Save
+	fetch, accept, files, save, strict := m.opts.Fetch, m.opts.Accept, m.opts.FilesFS, m.opts.Save, m.opts.StrictMode
 	if save == nil {
 		save = func(name string, data []byte) (string, error) { return saveFile(".", name, data) }
 	}
@@ -171,7 +171,7 @@ func (m *Model) saveLink(address string) tea.Cmd {
 		if files == nil {
 			defer os.Remove(path)
 		}
-		if err := accept.CheckFile(files, path); err != nil {
+		if err := accept.CheckFile(files, path, strict); err != nil {
 			return linkSaved{address: address, err: err}
 		}
 		var data []byte

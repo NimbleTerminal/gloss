@@ -92,11 +92,11 @@ func TestLargeVideoIsNotRead(t *testing.T) {
 		t.Fatal("a large video is not known as one")
 	}
 	accept, _ := ParseAccept("video/*")
-	if err := accept.CheckFile(nil, path); err != nil {
+	if err := accept.CheckFile(nil, path, false); err != nil {
 		t.Fatalf("--accept video/*: %v", err)
 	}
 	accept, _ = ParseAccept("image/*")
-	if err := accept.CheckFile(nil, path); err == nil || !strings.Contains(err.Error(), "received video") {
+	if err := accept.CheckFile(nil, path, false); err == nil || !strings.Contains(err.Error(), "received video") {
 		t.Fatalf("--accept image/*: %v", err)
 	}
 }

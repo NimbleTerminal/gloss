@@ -42,6 +42,9 @@
   Nimble Terminal libraries; `NTPICTURE_KITTY` and `NTPICTURE_TMUX_PASSTHROUGH`
   are no longer read.
 - Building gloss needs Go 1.26.11 or later.
+- Fixed: under `--strict`, a downloaded address, a file fetched from inside a
+  document, and an upload checked against `--accept` are now identified only
+  in the confined worker, as files named on the command line already were.
 
 ## `v0.6.0` (2026-11-06)
 

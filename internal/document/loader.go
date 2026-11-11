@@ -42,8 +42,8 @@ var ErrEmpty = errors.New("empty input")
 
 // Probe identifies files using a bounded prefix before applying the size limit.
 // The total size lets binary STL detection work without reading the whole mesh.
-func Probe(path, forced string, strict ...bool) (string, error) {
-	if len(strict) > 0 && strict[0] {
+func Probe(path, forced string, strict bool) (string, error) {
+	if strict {
 		return confinedProbe(nil, path, forced, "")
 	}
 	// Check before opening: a FIFO would otherwise block waiting for a writer.
@@ -178,8 +178,14 @@ type TypesetRequest struct {
 type Result struct {
 	// Typeset is the page a typeset request was answered with; its Source is
 	// nil for every other document.
-	Typeset     TypesetPage
-	Theme       string // The theme it was drawn in, to tell drawings apart.
+	Typeset TypesetPage
+	Theme   string // The theme it was drawn in, to tell drawings apart.
+	// KeepsWorker says the loader holds a worker open on this document that
+	// answers for each part of it, as a PDF's does for its pages. A request
+	// for more of the document must then run under a context that lasts as
+	// long as the document is shown: ending an earlier request's would stop
+	// the worker the next one needs.
+	KeepsWorker bool
 	Generation  uint64
 	Kind        string
 	Page, Pages int
@@ -661,7 +667,7 @@ func (s *pdfSession) render(q Request) Result {
 	// The worker that has the document open answers for the page, its text
 	// too when that is wanted; PDFium is asked only for a picture.
 	reply, err := s.reader.page(q.Context, page, q.TextOnly)
-	out := Result{Generation: q.Generation, Kind: "pdf", Page: page, Pages: s.pages}
+	out := Result{Generation: q.Generation, Kind: "pdf", Page: page, Pages: s.pages, KeepsWorker: true}
 	if err != nil {
 		out.Err = err
 		return out

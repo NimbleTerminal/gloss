@@ -96,7 +96,7 @@ func TestDetect3MF(t *testing.T) {
 	data := simple3MF(t)
 	for _, name := range []string{"part.3mf", "part", "part.zip"} {
 		path := write(t, name, data)
-		if kind, err := Probe(path, ""); err != nil || kind != "3mf" {
+		if kind, err := Probe(path, "", false); err != nil || kind != "3mf" {
 			t.Errorf("Probe(%s) = %q, %v", name, kind, err)
 		}
 		if kind, err := Detect(path, data, ""); err != nil || kind != "3mf" {
@@ -109,7 +109,7 @@ func TestDetect3MF(t *testing.T) {
 	f, _ := w.Create("ppt/presentation.xml")
 	fmt.Fprint(f, "<p:presentation/>")
 	w.Close()
-	if kind, err := Probe(write(t, "talk.pptx", b.Bytes()), ""); err == nil {
+	if kind, err := Probe(write(t, "talk.pptx", b.Bytes()), "", false); err == nil {
 		t.Errorf("a PowerPoint deck was taken for %q", kind)
 	}
 	fields := loadInfo(t, write(t, "part.3mf", data))

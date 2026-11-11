@@ -116,7 +116,7 @@ func TestHEICDetectionAndExport(t *testing.T) {
 		if err := os.WriteFile(path, data, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if kind, err := Probe(path, ""); err != nil || kind != "heic" {
+		if kind, err := Probe(path, "", false); err != nil || kind != "heic" {
 			t.Fatalf("probe %s: %s %v", name, kind, err)
 		}
 		l := &Loader{}

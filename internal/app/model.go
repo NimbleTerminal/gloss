@@ -244,6 +244,7 @@ type Model struct {
 	generation               uint64 // The loader request in force: every load and typeset redraw takes the next.
 	epoch                    uint64 // The document as loaded: what was asked of it is answered until it is loaded again.
 	kind                     string
+	keepsWorker              bool // The loader holds a worker open on the document shown; see Result.KeepsWorker.
 	loading, help, autoKitty bool
 	theme                    string
 	detectedTheme            string
@@ -452,9 +453,9 @@ func (m *Model) load(reload bool) tea.Cmd {
 		m.documentCtx, m.documentCancel = context.WithCancel(context.Background())
 	}
 	q.Context, m.typesetCancel = context.WithCancel(m.documentCtx)
-	if same && m.kind == "pdf" {
-		// The worker that has the PDF open answers for every page: turning
-		// a page must not stop the worker the next page needs.
+	if same && m.keepsWorker {
+		// The worker that has the document open answers for every page of
+		// it: turning a page must not stop the worker the next page needs.
 		m.typesetCancel()
 		q.Context, m.typesetCancel = m.documentCtx, nil
 	}
@@ -498,7 +499,7 @@ func (m *Model) show(i int) tea.Cmd { return m.showRestoring(i, nil) }
 // cleared and before the new one is asked for, to set what it starts from.
 func (m *Model) showRestoring(i int, restore func()) tea.Cmd {
 	m.clearSearch()
-	m.index, m.page, m.pages, m.kind = i, 1, 1, ""
+	m.index, m.page, m.pages, m.kind, m.keepsWorker = i, 1, 1, "", false
 	m.source, m.zoom, m.panX, m.panY = nil, 0, 0, 0
 	m.savedCamera, m.savedMarkdown, m.savedLine, m.savedFocus, m.fields = nil, nil, 0, 0, nil
 	m.partsShown = nil // A choice of parts is for one file.
@@ -921,7 +922,7 @@ func (m *Model) loaded(v document.Result) tea.Cmd {
 		}
 		m.savedFocus = 0
 	}
-	m.kind, m.page, m.pages = v.Kind, v.Page, v.Pages
+	m.kind, m.page, m.pages, m.keepsWorker = v.Kind, v.Page, v.Pages, v.KeepsWorker
 	if v.Sheet != nil {
 		m.source, m.sheet = nil, newSheetView(v.Sheet)
 		m.sheet.setHidden(m.settings.Columns.Hidden(v.Sheet))

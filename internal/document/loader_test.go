@@ -210,7 +210,7 @@ func TestProbeExtensionless(t *testing.T) {
 			if err := os.WriteFile(path, data, 0600); err != nil {
 				t.Fatal(err)
 			}
-			got, err := Probe(path, "")
+			got, err := Probe(path, "", false)
 			if err != nil || got != kind {
 				t.Fatalf("got %q, %v", got, err)
 			}
@@ -221,7 +221,7 @@ func TestProbeExtensionless(t *testing.T) {
 		if err := os.WriteFile(path, []byte("unrecognized\x00content"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := Probe(path, ""); !errors.Is(err, ErrUnsupported) {
+		if _, err := Probe(path, "", false); !errors.Is(err, ErrUnsupported) {
 			t.Fatalf("%s: %v", suffix, err)
 		}
 	}

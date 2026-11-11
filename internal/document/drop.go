@@ -198,12 +198,12 @@ func SkipReason(err error) string {
 }
 
 // ProbeFS is Probe for an embedded filesystem; nil probes the host.
-func ProbeFS(files fs.FS, path, forced string, strict ...bool) (string, error) {
-	if len(strict) > 0 && strict[0] {
+func ProbeFS(files fs.FS, path, forced string, strict bool) (string, error) {
+	if strict {
 		return confinedProbe(files, path, forced, "")
 	}
 	if files == nil {
-		return Probe(path, forced)
+		return Probe(path, forced, false)
 	}
 	data, err := readFileFrom(files, path)
 	if err != nil {

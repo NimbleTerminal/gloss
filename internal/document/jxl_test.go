@@ -53,7 +53,7 @@ func TestJXLDetectionAndExport(t *testing.T) {
 		if err := os.WriteFile(path, file, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if kind, err := Probe(path, ""); err != nil || kind != "jxl" {
+		if kind, err := Probe(path, "", false); err != nil || kind != "jxl" {
 			t.Fatalf("probe %s: %s %v", name, kind, err)
 		}
 		l := &Loader{}

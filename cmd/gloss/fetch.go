@@ -86,6 +86,8 @@ type fetchFolder struct {
 	mu    sync.Mutex
 	dir   string
 	agent string // What downloads send as their User-Agent.
+	// strict has what arrives looked at only in a confined worker.
+	strict bool
 }
 
 // path makes the folder if it does not yet exist.
@@ -134,7 +136,7 @@ func (f *fetchFolder) fetch(ctx context.Context, address string, accept document
 	}
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
-	return document.Fetch(ctx, address, dir, f.agent, accept)
+	return document.Fetch(ctx, address, dir, f.agent, f.strict, accept)
 }
 
 // downloadArguments puts, in the place of each web address among the

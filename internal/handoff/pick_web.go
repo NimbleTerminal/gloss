@@ -75,7 +75,7 @@ func serveWebPick(ctx context.Context, opts Config) (*Server, error) {
 	}
 	access := network.access(listener.Addr().(*net.TCPAddr).Port)
 	s := &Server{
-		token: token, prompt: opts.Prompt, lang: opts.Lang, accept: opts.Accept, pick: true,
+		token: token, prompt: opts.Prompt, lang: opts.Lang, accept: opts.Accept, strict: opts.StrictMode, pick: true,
 		cancel: cancel, done: make(chan struct{}),
 		webPick: &webPick{access: access, state: session.StatusWaiting, files: []webPickFile{}},
 	}

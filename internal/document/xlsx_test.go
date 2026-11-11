@@ -225,7 +225,7 @@ func TestWorkbookInfo(t *testing.T) {
 	if kind, err := Detect("book", data, ""); err != nil || kind != "xlsx" {
 		t.Fatalf("Detect = %q, %v", kind, err)
 	}
-	if kind, err := Probe(write(t, "book.xlsm", data), ""); err != nil || kind != "xlsx" {
+	if kind, err := Probe(write(t, "book.xlsm", data), "", false); err != nil || kind != "xlsx" {
 		t.Fatalf("Probe = %q, %v", kind, err)
 	}
 }

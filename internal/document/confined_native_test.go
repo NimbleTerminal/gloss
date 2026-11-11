@@ -4,10 +4,13 @@ package document
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/color"
 	"image/gif"
+	"net/http"
+	"net/http/httptest"
 	"nimbleterminal.dev/ntmediabox"
 	"nimbleterminal.dev/ntpicture/animation"
 	"os"
@@ -39,6 +42,44 @@ func TestStrictRefusesUnavailableConfinement(t *testing.T) {
 	}
 	if _, err := ProbeFS(l.Files, "a.png", "", true); err == nil || calls != 2 {
 		t.Fatalf("probe: %v calls=%d", err, calls)
+	}
+}
+
+// Strict mode looks at a download, and at a file checked against --accept,
+// only in the confined worker: neither is sniffed in this process first.
+func TestStrictConfinesDownloadsAndAcceptChecks(t *testing.T) {
+	old := parserCommand
+	t.Cleanup(func() { parserCommand = old })
+	calls := 0
+	parserCommand = func(_ string, required bool) (*exec.Cmd, error) {
+		calls++
+		if !required {
+			t.Fatal("strict check requested fallback")
+		}
+		return nil, errors.New("confinement unavailable")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(encodeTestPNG(t, image.NewRGBA(image.Rect(0, 0, 4, 4))))
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	if _, err := Fetch(context.Background(), server.URL+"/photo.png", dir, "gloss/test", true); err == nil || calls != 1 {
+		t.Fatalf("a strict download was not confined: %v calls=%d", err, calls)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Fatalf("a refused download was kept: %v", left)
+	}
+	path := filepath.Join(dir, "still.png")
+	if err := os.WriteFile(path, encodeTestPNG(t, image.NewRGBA(image.Rect(0, 0, 4, 4))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := AcceptFilter("image/*").CheckFile(nil, path, true); err == nil || calls != 2 {
+		t.Fatalf("a strict accept check was not confined: %v calls=%d", err, calls)
+	}
+	// Not strict, both are looked at here, and pass.
+	if err := AcceptFilter("image/*").CheckFile(nil, path, false); err != nil || calls != 2 {
+		t.Fatalf("an ordinary accept check: %v calls=%d", err, calls)
 	}
 }
 

@@ -27,7 +27,7 @@ func TestProbeTakesLargeVideoAndPMTiles(t *testing.T) {
 		if want == "mp4" {
 			want = "video"
 		}
-		if kind, err := Probe(path, ""); err != nil || kind != want {
+		if kind, err := Probe(path, "", false); err != nil || kind != want {
 			t.Errorf("Probe(%s) = %q, %v; want %q", name, kind, err, want)
 		}
 	}
@@ -39,7 +39,7 @@ func TestProbeTakesLargeVideoAndPMTiles(t *testing.T) {
 	if err := os.Truncate(path, MaxFileBytes+1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Probe(path, ""); err != ErrTooLarge {
+	if _, err := Probe(path, "", false); err != ErrTooLarge {
 		t.Errorf("Probe(big.txt) err = %v, want ErrTooLarge", err)
 	}
 }

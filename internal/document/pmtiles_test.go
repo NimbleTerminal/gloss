@@ -111,7 +111,7 @@ func TestAcceptPMTiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := a.CheckFile(nil, islands); (err == nil) != ok {
+		if err := a.CheckFile(nil, islands, false); (err == nil) != ok {
 			t.Errorf("--accept %s: %v", accept, err)
 		}
 	}

@@ -38,3 +38,24 @@ func TestSettingsPredicates(t *testing.T) {
 		t.Error("TypesetOn")
 	}
 }
+
+// The names people call formats by come from the one table.
+func TestFormatName(t *testing.T) {
+	for kind, want := range map[string]string{"docx": "Word", "json": "JSON", "html": "HTML", "markdown": "Markdown", "xlsx": "Excel", "text": "", "video": "", "nonsense": ""} {
+		if got := FormatName(kind); got != want {
+			t.Errorf("FormatName(%q) = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+// Only a document the loader keeps a worker on says so.
+func TestOnlyAPDFKeepsAWorker(t *testing.T) {
+	l := &Loader{}
+	defer l.Close()
+	if r := l.Load(Request{Path: "../../examples/field-guide.pdf", Page: 1, DPI: 36, Generation: 1}); r.Err != nil || !r.KeepsWorker {
+		t.Fatalf("a PDF page: KeepsWorker %v, err %v", r.KeepsWorker, r.Err)
+	}
+	if r := l.Load(Request{Path: "../../examples/shapes.svg", Generation: 2}); r.Err != nil || r.KeepsWorker {
+		t.Fatalf("an SVG: KeepsWorker %v, err %v", r.KeepsWorker, r.Err)
+	}
+}

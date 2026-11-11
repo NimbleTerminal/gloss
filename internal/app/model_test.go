@@ -172,13 +172,23 @@ func TestHelpLinksToTheDocs(t *testing.T) {
 }
 
 // A PDF's worker serves all its pages, so turning a page leaves the loads'
-// context alone; leaving the document, or closing, ends it.
+// context alone; leaving the document, or closing, ends it. The loader says
+// which documents it keeps a worker on: the pager does not go by their kind.
 func TestPDFLoadsEndWithTheDocument(t *testing.T) {
 	m := New(Options{Files: []string{"a.pdf", "b.svg"}, Render: "glyph", Settings: document.Settings{Page: 1, DPI: 72}})
 	defer m.Close()
 	m.load(false)
 	opened := m.documentCtx
-	m.kind, m.pages, m.page = "pdf", 3, 2
+	// A page of a document with no worker kept is asked for under a context
+	// of its own, which the next request ends.
+	m.loaded(document.Result{Generation: m.generation, Kind: "pdf", Page: 1, Pages: 3, Image: image.NewRGBA(image.Rect(0, 0, 4, 4))})
+	m.page = 2
+	m.load(false)
+	if m.documentCtx != opened || m.typesetCancel == nil {
+		t.Fatal("a page of a document with no worker kept cannot be cancelled alone")
+	}
+	m.loaded(document.Result{Generation: m.generation, Kind: "pdf", Page: 2, Pages: 3, KeepsWorker: true, Image: image.NewRGBA(image.Rect(0, 0, 4, 4))})
+	m.page = 3
 	m.load(false)
 	if m.documentCtx != opened || opened.Err() != nil || m.typesetCancel != nil {
 		t.Fatal("turning a page can end the load in flight")
