@@ -19,7 +19,7 @@ a version published after the migration. Existing tags are unchanged.
 
 ## Build and run
 
-Requires Go **1.26.10+** and [Task](https://taskfile.dev/) for the development
+Requires Go **1.26.11+** and [Task](https://taskfile.dev/) for the development
 commands. Without Task, build with `go build -o gloss ./cmd/gloss`. Go's
 automatic toolchain selection can download that version. Dependencies are
 pinned in `go.mod`, including published releases of ntpicture, ntsvg, ntpdf,
@@ -29,7 +29,11 @@ Gloss checkout. Bubble Tea's renderer, `github.com/charmbracelet/ultraviolet`, i
 taken from the `perf/consolidated` branch of `github.com/neomantra/ultraviolet`
 by a `replace` directive pinned to a commit, until that branch's renderer
 changes are upstream (a Kitty placeholder grid frame costs about 40% less;
-`BenchmarkTerminalFrame` in `internal/app` measures it). A module with a
+`BenchmarkTerminalFrame` in `internal/app` measures it). The SVG rasterizer
+`github.com/srwiley/rasterx` is replaced by `github.com/neomantra/rasterx`,
+which fills even-odd paths with holes as SVG asks; ntsvg and nttypeset are
+built against it, and since Go does not apply a dependency's `replace`, `go.mod` and
+`examples/demo/go.mod` both name it. A module with a
 `replace` cannot be installed with `go install …@latest`, so install from a
 clone. Clone with `--recurse-submodules` (or run `git submodule update
 --init`) to get the documentation theme.

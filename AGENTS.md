@@ -5,7 +5,7 @@
 A visual pager for the terminal: like `less`, for images, SVGs, PDFs, STL, 3MF, OBJ and PLY
 meshes, Markdown, Mermaid diagrams, HTML, plain text, JSON, Jupyter notebooks, Word, Excel,
 Grist, and CSV files.
-Written in Go (module `nimbleterminal.dev/gloss`, Go 1.26.10+) on Bubble
+Written in Go (module `nimbleterminal.dev/gloss`, Go 1.26.11+) on Bubble
 Tea, ntsvg, ntpdf, ntpicture, and nt3d. The README is the
 short introduction; the user reference is the guide on the documentation site
 (`docs/hugo/content/guide`); DEVELOP.md is for working on gloss. Keep them and
@@ -776,8 +776,10 @@ Uses [Task](https://taskfile.dev/); without it, `go build -o gloss ./cmd/gloss`.
 Version is stamped via `-ldflags "-X main.version=$VERSION"`. Dependencies are
 pinned in `go.mod`; builds use `-mod=readonly`. Bubble Tea's renderer,
 `github.com/charmbracelet/ultraviolet`, is replaced by the `neomantra` fork's
-`perf/consolidated` branch (see DEVELOP.md), which rules out
-`go install …@latest`.
+`perf/consolidated` branch, and `github.com/srwiley/rasterx` by
+`github.com/neomantra/rasterx` (ntsvg and nttypeset draw even-odd SVG holes
+with it; a dependency's `replace` is not inherited, so gloss and the demo module
+carry it themselves). See DEVELOP.md; either rules out `go install …@latest`.
 
 ## Conventions
 

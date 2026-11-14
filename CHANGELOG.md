@@ -31,6 +31,17 @@
 - An option given to a mode that does not take it is an error naming both,
   where some were silently ignored: `--info --fetch`, `--grep --text`,
   `--remote NAME --type pdf`, among others.
+- HTML pages are laid out by nthtml v0.7.0: CSS nesting, `@layer`,
+  `@supports`, `light-dark()` and range media queries, grid tracks sized from
+  their items, rounded corners, inline SVG icons, progress and meter bars,
+  closed popovers hidden, and large sites keep their stylesheets. SVG paths
+  with even-odd holes are filled correctly.
+- Meshes use nt3d v0.9.0: better depth precision (geometry very close to the
+  camera is clipped a little sooner), and a fix for a crash on Vulkan.
+- The Kitty and tmux overrides are now `NT_KITTY` and `NT_TMUX`, shared by the
+  Nimble Terminal libraries; `NTPICTURE_KITTY` and `NTPICTURE_TMUX_PASSTHROUGH`
+  are no longer read.
+- Building gloss needs Go 1.26.11 or later.
 
 ## `v0.6.0` (2026-11-06)
 
