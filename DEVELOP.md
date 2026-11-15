@@ -797,7 +797,9 @@ task web-check                     # browser helper tests; Node 18+
 this replacement does not affect the native CLI. Samples are compiled into the
 app with `go:embed` and read through the same document loaders. User files are never uploaded to the public site. URL drops and app `?src=`
 links fetch directly in the browser with CORS, credentials omitted, no referrer,
-a one-minute deadline, and a streamed byte limit. `--accept` (or `?accept=`
+a one-minute deadline, and a streamed byte limit; the app's **Open URL…**
+dialog uses the same `fetchDocument` (`web/remote.mjs`), whose failures are
+`FetchProblem`s by `kind`. A refused request is followed by one opaque `HEAD` request to the same address, whose answer the page cannot read, to tell a server that does not allow other sites (CORS) from one that cannot be reached. `--accept` (or `?accept=`
 in the public app) validates content using the Go document code before adding it.
 There is no public fetch proxy. Browser PDF rendering uses the ntpdf PDFium bridge,
 which loads PDFium from the `@embedpdf/pdfium` npm package. The generated shim

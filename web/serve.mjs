@@ -87,6 +87,8 @@ installDrop(window, hint, chosen, notice, document.body.dataset.fetch === 'true'
   try {
     const [name, data] = await fetchDocument(address);
     await chosen([name], [data]);
+  } catch (error) {
+    throw error.advice ? new Error(`${error.message} ${error.advice}`) : error;
   } finally { fetching = false; }
 } : null);
 choose.addEventListener('click', async () => {

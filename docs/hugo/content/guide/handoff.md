@@ -211,7 +211,15 @@ use their filename hint; document loaders still validate the format itself.
 `--fetch` enables dropping one http(s) URL at a time. Browser URL drops fetch
 directly from the remote server with CORS, without cookies or a referrer, with
 a one-minute deadline and the same file size limit. They never use a site proxy
-or bypass CORS. In the public app and landing-page demo, URL drops are enabled;
+or bypass CORS. In the public app and landing-page demo, URL drops are enabled,
+and the app's **Open URL…** button takes an address typed or pasted (without a
+scheme it is `https://`), with its progress and a Cancel. When a server does not
+allow other websites to read its files (CORS), the app says so and offers what
+still works: the address in a new tab to save and drop, or the `gloss` command
+that opens it in a terminal. To tell that apart from a server out of reach, a
+refused request is followed by one `HEAD` request to the same address whose
+answer the page cannot read. An `http://` address is refused from the https
+app, with a button to try its `https://` address.
 `app.html?accept=image%2F*` restricts an app session to images. Fetched documents
 are not saved in the public app's persistent library.
 

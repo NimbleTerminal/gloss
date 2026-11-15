@@ -12,11 +12,35 @@
     <div class="actions">
       <button id="open-files" type="button">Open files…</button>
       <button id="open-folder" type="button">Open folder…</button>
+      <button id="open-url" type="button">Open URL…</button>
     </div>
     <div class="library"><span id="library">Nothing kept yet</span><button id="forget" type="button" hidden title="Remove every kept file from this browser">Forget all</button></div>
     <span class="assurance" title="Files are read by your browser and shown by gloss running in it. They are kept in this browser's storage for this site, and nowhere else.">Nothing is uploaded</span>
   </header>
   <div id="notice" role="status" hidden></div>
+  <dialog id="url-dialog" aria-labelledby="url-title">
+    <form id="url-form" novalidate>
+      <h2 id="url-title">Open a web address</h2>
+      <p class="hint">Your browser fetches it directly from its server, which must allow other websites to read it. It is shown, not kept, and nothing is uploaded.</p>
+      <input id="url-input" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://example.com/report.pdf" aria-describedby="url-progress url-problem">
+      <div id="url-progress" role="status" aria-live="polite"></div>
+      <div id="url-problem" role="alert" hidden>
+        <p id="url-problem-text"></p>
+        <div id="url-blocked" hidden>
+          <p>You can still open it:</p>
+          <ol>
+            <li><a id="url-download" target="_blank" rel="noopener noreferrer">Open the address in a new tab</a>, save the file, then drop it here or use <b>Open files…</b></li>
+            <li>Or, in a terminal with gloss installed: <code id="url-command"></code> <button id="url-copy" type="button">Copy</button></li>
+          </ol>
+        </div>
+        <button id="url-https" type="button" hidden>Try https://</button>
+      </div>
+      <div class="buttons">
+        <button id="url-cancel" type="button">Cancel</button>
+        <button id="url-open" type="submit" class="primary">Open</button>
+      </div>
+    </form>
+  </dialog>
   <main>
     <div id="terminal" aria-label="Interactive terminal"></div>
     <div id="status" role="status">Loading gloss…</div>

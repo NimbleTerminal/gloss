@@ -520,7 +520,12 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   drops directly in the browser: CORS is enforced, credentials and referrers
   are omitted, and no site proxy is used. Browser downloads have a one-minute
   deadline and a streamed 128 MiB limit; URL documents are not saved in the
-  public app's persistent library.
+  public app's persistent library. The app's **Open URL…** dialog
+  (`installURLDialog` in `web/runtime.js`) fetches through `fetchDocument`
+  (`web/remote.mjs`), whose failures are `FetchProblem`s by `kind`
+  (`blocked` for CORS, told from `unreachable` by one opaque `no-cors` `HEAD`
+  request; `insecure` for http from https, refused before any request); a
+  blocked one offers the address in a new tab and the `gloss` command.
 
 Languages: English, Spanish (`es`) and Simplified Chinese (`zh-Hans`), drafts
 awaiting native review. The viewer resolves `--lang` > `GLOSS_LANG` > saved

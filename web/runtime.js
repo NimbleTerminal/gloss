@@ -4,7 +4,7 @@ import { saveFile } from './save.mjs';
 import { bootConfig, emptied } from './boot.mjs';
 import { openLibrary } from './library.mjs';
 import { pickFiles, pickFolder, inputPicker } from './pickers.mjs';
-import { fetchDocument } from './remote.mjs';
+import { fetchDocument, addressFrom } from './remote.mjs';
 import { parserWorkers } from './parser-worker.mjs';
 
 const config = bootConfig(document.querySelector('#gloss-boot')?.textContent, location.href);
@@ -69,9 +69,82 @@ async function openURL(address) {
   try {
     const [name, data] = await fetchDocument(address);
     await open([name], [data], { keep: false, required: true });
+  } catch (error) {
+    throw error.advice ? new Error(`${error.message} ${error.advice}`) : error;
   } finally { fetching = false; }
 }
 installDrop(window, hint, open, notice, openURL);
+
+// installURLDialog makes Open URL… ask for an address and open it. The
+// dialog stays open on a failure, saying why and what still works: for a
+// server that does not let other sites read it, the address in a new tab to
+// save and drop, or the command that opens it in a terminal.
+function installURLDialog() {
+  const dialog = $('#url-dialog');
+  if (!dialog) return;
+  const input = $('#url-input'), progress = $('#url-progress'), problem = $('#url-problem');
+  const openButton = $('#url-open');
+  let stop = null;
+  const reset = () => {
+    problem.hidden = true;
+    $('#url-blocked').hidden = true;
+    $('#url-https').hidden = true;
+    progress.textContent = '';
+  };
+  const busy = on => { openButton.disabled = on; input.readOnly = on; };
+  $('#open-url').addEventListener('click', () => {
+    reset();
+    busy(false);
+    dialog.showModal();
+    input.select();
+  });
+  const close = () => { stop?.abort(); dialog.close(); };
+  $('#url-cancel').addEventListener('click', close);
+  dialog.addEventListener('close', () => { stop?.abort(); focus(); });
+  input.addEventListener('input', reset);
+  $('#url-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#url-command').textContent); $('#url-copy').textContent = 'Copied'; } catch { $('#url-copy').textContent = 'Select and copy it'; }
+  });
+  $('#url-https').addEventListener('click', () => {
+    input.value = input.value.trim().replace(/^http:/i, 'https:');
+    $('#url-form').requestSubmit();
+  });
+  $('#url-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (stop) return;
+    const address = addressFrom(input.value);
+    if (!address) { input.focus(); return; }
+    input.value = address;
+    reset();
+    if (typeof window.gloss_validate !== 'function') { progress.textContent = 'gloss is still loading.'; return; }
+    busy(true);
+    stop = new AbortController();
+    progress.textContent = 'Connecting…';
+    try {
+      const [name, data] = await fetchDocument(address, fetch, {
+        signal: stop.signal,
+        progress: (got, total) => { progress.textContent = total ? `Fetching… ${sizeText(got)} of ${sizeText(total)} (${Math.floor(got / total * 100)}%)` : `Fetching… ${sizeText(got)}`; },
+      });
+      await open([name], [data], { keep: false, required: true });
+      dialog.close();
+    } catch (error) {
+      if (error.kind === 'cancelled') return;
+      progress.textContent = '';
+      $('#url-problem-text').textContent = error.message || String(error);
+      if (error.kind === 'blocked') {
+        $('#url-download').href = address;
+        $('#url-command').textContent = `gloss '${address.replaceAll("'", "'\\''")}'`;
+        $('#url-copy').textContent = 'Copy';
+        $('#url-blocked').hidden = false;
+      }
+      $('#url-https').hidden = error.kind !== 'insecure';
+      problem.hidden = false;
+    } finally {
+      stop = null;
+      busy(false);
+    }
+  });
+}
 // The landing page forwards an explicit URL drop from beside its iframe.
 window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'gloss-url-drop' || typeof event.data.url !== 'string') return;
@@ -91,6 +164,7 @@ if (config.mode === 'app') {
   // Forgetting is of everything: gloss holds what it was given in its own
   // memory, so the page starts again, with nothing to open.
   $('#forget')?.addEventListener('click', async () => { await library.forget(); location.replace(emptied(location.href)); });
+  installURLDialog();
   await tellLibrary();
   if (config.src && $('#notice')) {
     // The bar takes its room before the terminal measures what is left.
@@ -143,7 +217,7 @@ try {
         await open([name], [data], { keep: false, required: true });
         if (where) { where.textContent = `Opened ${name} from ${new URL(config.src).host}: fetched by your browser at this link's request, and not kept. Nothing else was fetched, and nothing was uploaded.`; where.hidden = false; }
       } catch (error) {
-        if (where) { where.textContent = `${error.message} (${config.src})`; where.hidden = false; }
+        if (where) { where.textContent = `${error.message}${error.advice ? ` ${error.advice}` : ''} (${config.src})`; where.hidden = false; }
       }
     }
   }

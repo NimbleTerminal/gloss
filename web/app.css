@@ -22,3 +22,22 @@ main{position:relative;flex:1;min-height:0}
 #status button{margin-top:1rem;padding:10px}
 #drop{position:absolute;inset:8px;display:grid;place-content:center;padding:2rem;border:2px dashed #E24F36;border-radius:8px;font:600 17px/1.6 "Nimble Body",system-ui,sans-serif;text-align:center;background:#1e1e1ee6;pointer-events:none}
 #drop[hidden]{display:none}
+dialog#url-dialog{width:min(36rem,calc(100vw - 32px));padding:20px 24px;border:1px solid #4495AA;border-radius:10px;background:#2a2550;color:#fff;font:14px/1.5 "Nimble Body",system-ui,sans-serif}
+dialog#url-dialog::backdrop{background:#0008}
+#url-dialog h2{margin:0 0 6px;font:700 20px/1.2 "Nimble Head",system-ui,sans-serif;color:#FBF4A5}
+#url-dialog .hint{margin:0 0 12px;color:#cfcbe8;font-size:13px}
+#url-input{width:100%;padding:8px 10px;border:1px solid #655BA7;border-radius:6px;background:#1e1e1e;color:#fff;font:14px/1.4 ui-monospace,Menlo,monospace}
+#url-input:focus{outline:2px solid #A7D7B1;outline-offset:1px}
+#url-progress{min-height:1.5em;margin-top:6px;color:#A7D7B1;font-size:13px}
+#url-problem{margin-top:4px;padding:10px 12px;border-left:3px solid #E24F36;background:#1e1e1e;border-radius:4px}
+#url-problem[hidden],#url-blocked[hidden],#url-https[hidden]{display:none}
+#url-problem p{margin:0 0 6px}
+#url-problem ol{margin:0;padding-left:1.4em}
+#url-problem li{margin:4px 0}
+#url-problem a{color:#A7D7B1}
+#url-problem code{padding:1px 6px;border-radius:4px;background:#3F3080;font:13px ui-monospace,Menlo,monospace;word-break:break-all}
+#url-problem button{padding:1px 10px;margin-left:4px}
+#url-dialog .buttons{display:flex;justify-content:flex-end;gap:.5rem;margin-top:14px}
+#url-dialog button.primary{background:#4495AA;border-color:#4495AA}
+#url-dialog button.primary:hover{background:#56a9be}
+#url-dialog button:disabled{opacity:.5;cursor:default}

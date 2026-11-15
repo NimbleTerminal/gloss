@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The web app has **Open URL…**: type or paste an address and it opens, with
+  progress and Cancel. When the server does not let other websites read its
+  files (CORS), the app says so and offers to open the address in a new tab
+  to save and drop, or the `gloss` command for a terminal.
 - A web address given on the command line shows a progress line on the
   terminal while it downloads, once it takes longer than a second.
 - `gloss --remotes` lists viewers already listening on a named socket, one
