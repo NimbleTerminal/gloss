@@ -89,6 +89,10 @@ type fetchFolder struct {
 	agent string // What downloads send as their User-Agent.
 	// strict has what arrives looked at only in a confined worker.
 	strict bool
+	// meter, when set, shows each download's progress until done is called:
+	// only for the command line's downloads, before the viewer owns the
+	// terminal, never for those it makes itself.
+	meter func(address string) (progress download.Progress, done func())
 }
 
 // path makes the folder if it does not yet exist.
@@ -137,7 +141,13 @@ func (f *fetchFolder) fetch(ctx context.Context, address string, accept document
 	}
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
-	return download.Fetch(ctx, address, dir, f.agent, f.strict, accept)
+	var progress download.Progress
+	if f.meter != nil {
+		var done func()
+		progress, done = f.meter(address)
+		defer done()
+	}
+	return download.FetchWithProgress(ctx, address, dir, f.agent, f.strict, progress, accept)
 }
 
 // downloadArguments puts, in the place of each web address among the

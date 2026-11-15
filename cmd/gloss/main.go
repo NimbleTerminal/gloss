@@ -23,6 +23,7 @@ import (
 	"nimbleterminal.dev/gloss/internal/app"
 	"nimbleterminal.dev/gloss/internal/clipimage"
 	"nimbleterminal.dev/gloss/internal/document"
+	"nimbleterminal.dev/gloss/internal/download"
 	"nimbleterminal.dev/gloss/internal/handoff"
 	"nimbleterminal.dev/gloss/internal/handoff/session"
 	"nimbleterminal.dev/gloss/internal/i18n"
@@ -606,7 +607,17 @@ func run(args []string) (err error) {
 		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	if term.IsTerminal(os.Stderr.Fd()) {
+		downloads.meter = func(address string) (download.Progress, func()) {
+			width, _, err := term.GetSize(os.Stderr.Fd())
+			if err != nil || width < 1 {
+				width = 80
+			}
+			return startMeter(os.Stderr, width, address, meterDelay)
+		}
+	}
 	opts.Files, opts.Origins, err = downloadArguments(ctx, opts.Files, &downloads, opts.Accept, failed)
+	downloads.meter = nil // The viewer's own downloads must not write over its screen.
 	stop()
 	if err != nil {
 		return err

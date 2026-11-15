@@ -125,6 +125,10 @@ menu, `--serve`, and the headless modes `--info`, `--text`, `--grep`, and
 download has one minute and the 128 MiB file limit, follows at most ten
 redirects and never from https to http, sends no cookies or stored credentials,
 and must be a format gloss shows; `--type` and `--accept` apply to it as to a file.
+A download that takes longer than a second shows its progress on
+one line of the terminal (a bar when the server gives the size, else what has
+arrived), cleared when it is done; nothing is drawn when standard error is not
+a terminal, so output that is piped or captured is unchanged.
 Other schemes, such as `ftp://`, are errors, and so is a download that fails,
 exactly as a file that cannot be opened, except that `--info` reports it among
 the others, under its address, and goes on. The file is named after the end of

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -210,5 +211,46 @@ func TestStrictDownloadsAreNotIdentifiedInProcess(t *testing.T) {
 	}
 	if _, err := Fetch(context.Background(), server.URL+"/parts.csv", dir, "gloss/test", false); err != nil {
 		t.Fatalf("the same download, not strict: %v", err)
+	}
+}
+
+func TestFetchReportsProgress(t *testing.T) {
+	body := []byte(strings.Repeat("A readable line of text.\n", 4000))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		w.Write(body)
+	}))
+	defer server.Close()
+	var last, total int64 = -1, -2
+	calls := 0
+	progress := func(got, size int64) {
+		if got < last {
+			t.Errorf("progress went back from %d to %d", last, got)
+		}
+		last, total = got, size
+		calls++
+	}
+	if _, err := FetchWithProgress(context.Background(), server.URL+"/notes.txt", t.TempDir(), "probe/1.0", false, progress); err != nil {
+		t.Fatal(err)
+	}
+	if calls == 0 || last != int64(len(body)) || total != int64(len(body)) {
+		t.Fatalf("progress ended at %d of %d after %d calls, want %d of %d", last, total, calls, len(body), len(body))
+	}
+}
+
+func TestFetchProgressWithoutLength(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.(http.Flusher).Flush() // chunked: no Content-Length
+		w.Write([]byte("hello\n"))
+	}))
+	defer server.Close()
+	var total int64
+	if _, err := FetchWithProgress(context.Background(), server.URL+"/notes.txt", t.TempDir(), "probe/1.0", false, func(_, size int64) { total = size }); err != nil {
+		t.Fatal(err)
+	}
+	if total != -1 {
+		t.Fatalf("total = %d, want -1 for an unknown length", total)
 	}
 }

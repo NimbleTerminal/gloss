@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A web address given on the command line shows a progress line on the
+  terminal while it downloads, once it takes longer than a second.
 - `gloss --remotes` lists viewers already listening on a named socket, one
   name a line (`--json` for the file each is showing).
 - The agent skill tells a turn-based caller to show a detached page's address

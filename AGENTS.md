@@ -50,6 +50,10 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   before it is kept. It imports `document`, never the reverse: a test in
   `internal/document` fails if a loader file imports `net`, `net/http` or
   this package. `cmd/gloss/fetch.go` owns the session's folder and timeout.
+  `FetchWithProgress` reports bytes received and the size (-1 unknown);
+  command-line downloads draw it on stderr after 1 s when stderr is a
+  terminal (`startMeter`, `cmd/gloss/progress.go`, `fetchFolder.meter`),
+  cleared when done; the viewer's own `--fetch` downloads never do.
 - `internal/remote`: the Unix domain socket a viewer run with `--socket NAME`
   answers on (`gloss-NAME.sock` in the temporary folder, or a path; 0600; a
   stale socket is replaced, a live one refused), one line of JSON each way
