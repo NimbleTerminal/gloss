@@ -108,7 +108,7 @@ func TestItemsMergeWrappedLinkAndLinkedPicture(t *testing.T) {
 	}
 	m.opts.OpenLink = func(string) error { return nil }
 	got := entryLabels(m.itemEntries(items[0]))
-	if len(got) < 2 || got[len(got)-2] != "Open link" || got[len(got)-1] != "Copy address" {
+	if len(got) < 3 || got[len(got)-3] != "Open link" || got[len(got)-2] != "Copy address" || got[len(got)-1] != "Find QR codes" {
 		t.Fatalf("entries %q", got)
 	}
 }

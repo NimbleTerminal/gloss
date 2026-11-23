@@ -44,9 +44,9 @@ func TestActionMenusSpeakTheLanguage(t *testing.T) {
 		picture, table   []string
 		pathNote, copied string
 	}{
-		{"es", []string{"Abrir con…", "Editar con…", "Copiar imagen", "Copiar ruta"},
+		{"es", []string{"Abrir con…", "Editar con…", "Copiar imagen", "Copiar ruta", "Buscar códigos QR"},
 			[]string{"Abrir tabla con…", "Copiar como TSV", "Copiar como Markdown"}, "Ruta copiada", "Tabla copiada"},
-		{"zh-Hans", []string{"打开方式…", "选择编辑应用…", "复制图片", "复制路径"},
+		{"zh-Hans", []string{"打开方式…", "选择编辑应用…", "复制图片", "复制路径", "查找二维码"},
 			[]string{"用应用打开表格…", "复制为 TSV", "复制为 Markdown"}, "路径已复制", "表格已复制"},
 	} {
 		t.Run(c.tag, func(t *testing.T) {
@@ -60,7 +60,7 @@ func TestActionMenusSpeakTheLanguage(t *testing.T) {
 			if got := labels(m.actions.entries); !reflect.DeepEqual(got, c.picture) {
 				t.Errorf("picture entries = %q, want %q", got, c.picture)
 			}
-			if got, want := entryIDs(m.actions.entries), []string{"open-with", "edit-with", "copy-image", "copy-path"}; !reflect.DeepEqual(got, want) {
+			if got, want := entryIDs(m.actions.entries), []string{"open-with", "edit-with", "copy-image", "copy-path", "find-qr"}; !reflect.DeepEqual(got, want) {
 				t.Errorf("picture IDs = %q, want %q", got, want)
 			}
 			box := ansi.Strip(m.actionsView(80, 22))

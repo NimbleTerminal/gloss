@@ -1869,3 +1869,35 @@ other = " (la app guardada no está disponible)"
 
 [app.actions.picture]
 other = "imagen"
+
+[app.actions.findQR]
+other = "Buscar códigos QR"
+
+[app.actions.qrCode]
+other = "Código QR"
+
+[app.actions.qrCodes]
+one = "{{.Count}} código QR"
+other = "{{.Count}} códigos QR"
+
+[app.actions.copyText]
+other = "Copiar texto"
+
+[app.note.qrLooking]
+other = "Buscando códigos QR…"
+
+[app.note.qrNone]
+other = "No se encontró ningún código QR"
+
+[app.note.qrFailed]
+other = "buscar códigos QR: %s"
+
+[app.note.qrFound]
+other = "Código QR: %s"
+
+[app.note.qrFoundN]
+one = "{{.Count}} código QR encontrado"
+other = "{{.Count}} códigos QR encontrados"
+
+[app.note.textCopied]
+other = "Texto copiado"

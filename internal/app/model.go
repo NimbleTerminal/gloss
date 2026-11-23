@@ -822,6 +822,8 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		return m.imageCopied(v)
 	case shownSaved:
 		return m.shownSaved(v)
+	case qrFound:
+		return m.qrFoundCodes(v)
 	case tableSaved:
 		return m.tableSaved(v)
 	case openResult:

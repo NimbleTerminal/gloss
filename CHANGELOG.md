@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Find QR codes** in any picture's `a` menu reads the codes in it: an image,
+  a PDF page, a video frame, a picture in a document, in the terminal and the
+  web app. A web address gets a link's entries, other text **Copy text**.
 - The web app has **Open URL…**: type or paste an address and it opens, with
   progress and Cancel. When the server does not let other websites read its
   files (CORS), the app says so and offers to open the address in a new tab

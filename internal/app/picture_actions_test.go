@@ -53,29 +53,29 @@ func TestPictureEntriesByHost(t *testing.T) {
 	}{
 		{"everything", func(m *Model) {
 			m.opts.OpenWith, m.opts.CopyImage = &fakeOpenHost{}, func([]byte) error { return nil }
-		}, pictureItem{name: "a.png", path: "a.png", shown: shown}, []string{"Open with…", "Edit with…", "Copy image", "Copy path"}},
+		}, pictureItem{name: "a.png", path: "a.png", shown: shown}, []string{"Open with…", "Edit with…", "Copy image", "Copy path", "Find QR codes"}},
 		{"no open with", func(m *Model) {
 			m.opts.CopyImage = func([]byte) error { return nil }
-		}, pictureItem{name: "a.png", path: "a.png", shown: shown}, []string{"Copy image", "Copy path"}},
+		}, pictureItem{name: "a.png", path: "a.png", shown: shown}, []string{"Copy image", "Copy path", "Find QR codes"}},
 		{"a temporary file is not edited", func(m *Model) {
 			m.opts.OpenWith = &fakeOpenHost{}
 			m.opts.IsTemporary = func(string) bool { return true }
-		}, pictureItem{name: "a.png", path: "/tmp/a.png", shown: shown}, []string{"Open with…", "Copy path"}},
+		}, pictureItem{name: "a.png", path: "/tmp/a.png", shown: shown}, []string{"Open with…", "Copy path", "Find QR codes"}},
 		{"standard input is not edited", func(m *Model) {
 			m.opts.OpenWith, m.settings.Stdin = &fakeOpenHost{}, "/tmp/in"
-		}, pictureItem{name: "stdin", path: "/tmp/in", shown: shown}, []string{"Open with…", "Copy path"}},
+		}, pictureItem{name: "stdin", path: "/tmp/in", shown: shown}, []string{"Open with…", "Copy path", "Find QR codes"}},
 		{"no file, no way to write one", func(m *Model) {
 			m.opts.OpenWith = &fakeOpenHost{}
-		}, pictureItem{name: "page", shown: shown}, nil},
+		}, pictureItem{name: "page", shown: shown}, []string{"Find QR codes"}},
 		{"no file, scratch", func(m *Model) {
 			m.opts.OpenWith, m.opts.Scratch = &fakeOpenHost{}, scratch
-		}, pictureItem{name: "page", shown: shown}, []string{"Open with…"}},
+		}, pictureItem{name: "page", shown: shown}, []string{"Open with…", "Find QR codes"}},
 		{"a video", func(m *Model) {
 			m.opts.OpenWith = &fakeOpenHost{}
-		}, pictureItem{name: "v.mp4", path: "v.mp4", shown: shown, video: true}, []string{"Copy path", "Save frame as PNG"}},
+		}, pictureItem{name: "v.mp4", path: "v.mp4", shown: shown, video: true}, []string{"Copy path", "Save frame as PNG", "Find QR codes"}},
 		{"a video's frame", func(m *Model) {
 			m.opts.OpenWith, m.opts.Scratch = &fakeOpenHost{}, scratch
-		}, pictureItem{name: "v.mp4", path: "v.mp4", shown: shown, video: true}, []string{"Open with…", "Copy path", "Save frame as PNG"}},
+		}, pictureItem{name: "v.mp4", path: "v.mp4", shown: shown, video: true}, []string{"Open with…", "Copy path", "Save frame as PNG", "Find QR codes"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestPictureMenuFromKey(t *testing.T) {
 	if m.layer != layerActions || m.actions == nil || m.actions.title != "landscape.png" {
 		t.Fatalf("a: layer=%v actions=%+v", m.layer, m.actions)
 	}
-	if got := labels(m.actions.entries); !reflect.DeepEqual(got, []string{"Open with…", "Edit with…", "Copy image", "Copy path"}) {
+	if got := labels(m.actions.entries); !reflect.DeepEqual(got, []string{"Open with…", "Edit with…", "Copy image", "Copy path", "Find QR codes"}) {
 		t.Fatalf("entries = %q", got)
 	}
 	send(m, press("j"), press("j"), tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -186,7 +186,7 @@ func TestVideoRightClickLeavesTheScrubber(t *testing.T) {
 	if m.layer != layerActions {
 		t.Fatalf("a right-click on the video opened no menu")
 	}
-	if got := labels(m.actions.entries); got[len(got)-1] != "Save frame as PNG" {
+	if got := labels(m.actions.entries); got[len(got)-2] != "Save frame as PNG" {
 		t.Fatalf("entries = %q", got)
 	}
 }
@@ -198,7 +198,7 @@ func TestPDFPageOpensATemporary(t *testing.T) {
 	m.opts.CopyImage = nil
 	send(m, document.Result{Generation: m.generation, Kind: "pdf", Page: 1, Pages: 3, Image: m.source})
 	send(m, press("a"))
-	if got := labels(m.actions.entries); !reflect.DeepEqual(got, []string{"Open with…"}) {
+	if got := labels(m.actions.entries); !reflect.DeepEqual(got, []string{"Open with…", "Find QR codes"}) {
 		t.Fatalf("a PDF page offers %q", got)
 	}
 	send(m, tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -235,7 +235,7 @@ func TestVideoMenuHasSaveFrame(t *testing.T) {
 	m := loaded(t, "photos/landscape.png")
 	pictureHosts(m, t.TempDir())
 	got := labels(m.pictureEntries(pictureItem{name: "v.mp4", path: "v.mp4", video: true, shown: func() image.Image { return m.source }}))
-	if len(got) == 0 || got[len(got)-1] != "Save frame as PNG" {
+	if len(got) < 2 || got[len(got)-2] != "Save frame as PNG" {
 		t.Fatalf("entries = %q", got)
 	}
 }
@@ -283,11 +283,12 @@ func TestPictureTakesTheMouse(t *testing.T) {
 	if got := m.View().MouseMode; got != tea.MouseModeNone {
 		t.Fatalf("no picture: mouse mode %v", got)
 	}
-	// In the browser with no clipboard and no apps, a picture has no entries.
+	// In the browser with no clipboard and no apps, a picture still has
+	// Find QR codes.
 	m = loaded(t, "photos/landscape.png")
 	m.opts.FilesFS = fstest.MapFS{}
-	if got := m.View().MouseMode; got != tea.MouseModeNone {
-		t.Fatalf("nothing to offer: mouse mode %v", got)
+	if got := m.View().MouseMode; got != tea.MouseModeCellMotion {
+		t.Fatalf("browser: mouse mode %v", got)
 	}
 }
 
@@ -313,7 +314,7 @@ func TestVideoOpensItsFrame(t *testing.T) {
 	host, _ := pictureHosts(m, dir)
 	p := pictureItem{name: "v.mp4", path: "clips/v.mp4", video: true, shown: func() image.Image { return m.source }}
 	entries := m.pictureEntries(p)
-	if got := labels(entries); !reflect.DeepEqual(got, []string{"Open with…", "Copy image", "Copy path", "Save frame as PNG"}) {
+	if got := labels(entries); !reflect.DeepEqual(got, []string{"Open with…", "Copy image", "Copy path", "Save frame as PNG", "Find QR codes"}) {
 		t.Fatalf("entries = %q", got)
 	}
 	m.openActions(p.name, entries, image.Pt(1, 1))
@@ -337,7 +338,7 @@ func TestNoCopyPathInTheBrowser(t *testing.T) {
 	if !ok {
 		t.Fatal("no picture")
 	}
-	if got := labels(m.pictureEntries(p)); !reflect.DeepEqual(got, []string{"Copy image"}) {
+	if got := labels(m.pictureEntries(p)); !reflect.DeepEqual(got, []string{"Copy image", "Find QR codes"}) {
 		t.Fatalf("entries = %q", got)
 	}
 }
@@ -371,7 +372,7 @@ func TestActionsHintOnlyWithEntries(t *testing.T) {
 		t.Fatalf("hints lack a actions: %s", m.hints())
 	}
 	m = loaded(t, "photos/landscape.png")
-	m.opts.FilesFS = fstest.MapFS{}
+	m.source = nil
 	if strings.Contains(m.hints(), "a actions") {
 		t.Fatalf("hints offer an empty menu: %s", m.hints())
 	}

@@ -89,6 +89,10 @@ func (m *Model) pictureEntries(p pictureItem) []menuEntry {
 	if p.link != "" {
 		entries = append(entries, linkEntries(m, p.link, i18n.T("app.actions.openLink", "Open link"))...)
 	}
+	// Any picture may hold a QR code, read only when asked (qr_find.go).
+	if p.shown != nil {
+		entries = append(entries, menuEntry{"find-qr", i18n.T("app.actions.findQR", "Find QR codes"), func(m *Model) tea.Cmd { return m.findQR(p) }})
+	}
 	return entries
 }
 

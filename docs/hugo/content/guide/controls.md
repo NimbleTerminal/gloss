@@ -96,7 +96,7 @@ What a menu offers:
 
 | On | Entries |
 | --- | --- |
-| A picture or video (an image in a document, an image file, a PDF page, an SVG, a diagram, a GIF) | **Open with…**, **Edit with…**, **Copy image**, **Copy path**; a video has no **Edit with…** and adds **Save frame as PNG** |
+| A picture or video (an image in a document, an image file, a PDF page, an SVG, a diagram, a GIF) | **Open with…**, **Edit with…**, **Copy image**, **Copy path**, **Find QR codes**; a video has no **Edit with…** and adds **Save frame as PNG** |
 | A link | **Open** (the default browser, as a click does) and **Copy address**. With `--fetch`, a web link also offers **Open in gloss**, which downloads it and shows it after the document (`Esc` closes it), and **Save linked file**, which downloads it into the current folder, numbering the name rather than replacing a file. Links that are not web addresses, such as a relative file, offer **Copy address** only. A picture that is also a link has the picture's entries, then these, with **Open** reading **Open link**. Footnote references keep their click jumps. On an HTML page as its CSS lays it out, a link to a place on the page (`#name`) offers **Go to** first |
 | A web address written out in text | The same as a link, whole even where it wraps: in plain text, source, JSON and Markdown, text or typeset, on a right-click. It is no Tab stop |
 | A Markdown table | **Open table with…** (gloss first, then the apps that open CSV), **Copy as TSV**, **Copy as Markdown** |
@@ -117,6 +117,15 @@ on macOS, `wl-copy` or `xclip` on Linux and BSD, and PowerShell on Windows; when
 none is there, a note says what to install. Over SSH it copies on the remote
 machine.
 
+**Find QR codes** reads the QR codes in what the picture shows, for when no
+phone can see the screen. It looks only when asked, and finds several codes at
+once, at any size, dark on light or light on dark; a picture over 12
+megapixels is scaled down to that first. One code opens its own menu: a web
+address has a link's entries, anything else **Copy text**. Several open a list
+to choose from; none says `No QR code found`. A code's text is shown with its
+control characters removed, and nothing is opened until you choose it: a code
+can say anything its maker wanted.
+
 **Open table with…** lists gloss first, which shows the table as a sheet, with
 its cells, columns and search; `Esc` returns to the same place in the document.
 Other apps get a temporary CSV. Where there is no Open with, the entry reads
@@ -126,7 +135,7 @@ removes when it exits.
 An entry that cannot work in the host is absent, not greyed out. In the browser
 demo and app and on `--serve` pages there is no **Open with…**, **Edit with…**,
 **Copy image** or table opening, and links offer **Copy address** only, because
-there is no browser opener to call. Previews and the file menu have no actions.
+there is no browser opener to call. **Find QR codes** works everywhere. Previews and the file menu have no actions.
 
 ## Line numbers, going to a line, and long lines
 

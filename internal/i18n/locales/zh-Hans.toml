@@ -1862,3 +1862,33 @@ other = "（已保存的应用不可用）"
 
 [app.actions.picture]
 other = "图片"
+
+[app.actions.findQR]
+other = "查找二维码"
+
+[app.actions.qrCode]
+other = "二维码"
+
+[app.actions.qrCodes]
+other = "{{.Count}} 个二维码"
+
+[app.actions.copyText]
+other = "复制文本"
+
+[app.note.qrLooking]
+other = "正在查找二维码…"
+
+[app.note.qrNone]
+other = "未找到二维码"
+
+[app.note.qrFailed]
+other = "查找二维码：%s"
+
+[app.note.qrFound]
+other = "二维码：%s"
+
+[app.note.qrFoundN]
+other = "找到 {{.Count}} 个二维码"
+
+[app.note.textCopied]
+other = "文本已复制"

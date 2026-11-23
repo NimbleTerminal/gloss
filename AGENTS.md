@@ -88,6 +88,14 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   socket name from the session and label; a test checks the Lua names only real
   flags. Rex's API is at superlogical.com/rex/docs (verified with `rex api
   describe METHOD`).
+- `internal/qrscan`: `Find`, which reads the QR codes in a picture
+  (gozxing, pure Go, so natively and in the browser): gray on white, scaled
+  to at most 12 MP, looked at plain, then harder, then inverted; at most 16
+  codes, each text once, with bounds in the picture's coordinates; a decoder
+  panic is an error. Only **Find QR codes** in a picture's `a` menu calls it
+  (`internal/app/qr_find.go`, `qrFound` by `epoch`), never on load: a code's
+  text goes through `plainNote`, a web address gets `linkEntries`, other text
+  Copy text, and a menu opens only while nothing is over the document.
 - `internal/i18n`: gloss's own words in English (source defaults), Spanish and
   Simplified Chinese (`locales/*.toml`, go-i18n): `T`/`Tf`/`Tn` with literal
   dotted IDs, `Parse`/`FromEnv`/`FromAcceptLanguage`/`Match`, `For` for a
