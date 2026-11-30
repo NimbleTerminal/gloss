@@ -5801,7 +5801,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## nimbleterminal.dev/ntopenwith v0.1.2
+## nimbleterminal.dev/ntopenwith v0.2.0
 
 ```
 MIT License

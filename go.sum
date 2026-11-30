@@ -229,8 +229,8 @@ nimbleterminal.dev/ntmediabox v0.2.0 h1:NTbk3DKZ+cD3fzQvEQ3qnF3ZxrlfXhY2ZV+P1tLD
 nimbleterminal.dev/ntmediabox v0.2.0/go.mod h1:uW9BF/dDszKo+QtOp7n1ZX7UzBqh/HCQ3G3J19CnAs0=
 nimbleterminal.dev/ntmediabox/pkg/mediabox v0.2.0 h1:ZgVXiPkIiXZT/S9NnjgfXhrceDKNbgTLsOF6JWgWUCE=
 nimbleterminal.dev/ntmediabox/pkg/mediabox v0.2.0/go.mod h1:xhqy84YnNQvoSKQjSvJSSku2mKCP4tzI44fgOu4NlgU=
-nimbleterminal.dev/ntopenwith v0.1.2 h1:b643uePG5e0hnS7/Mg2AOLggJ4dD94B1arsuB94xdrU=
-nimbleterminal.dev/ntopenwith v0.1.2/go.mod h1:MvWxw+kwx733Q23dTDoW2BHwSU3C29G2jxKQ/mS/DxE=
+nimbleterminal.dev/ntopenwith v0.2.0 h1:J5pDyl0KCZXAvqOKrFZ37vnLCaKkhr+fXOBEc2fhaS8=
+nimbleterminal.dev/ntopenwith v0.2.0/go.mod h1:O6U7rNC903Eks8GO/BIzdPx9cueSyv5EauzyOTOLjtQ=
 nimbleterminal.dev/ntpdf v0.6.1 h1:+EizALjPKORMaEuI+mvSoYU9r5onnZN07S0eZXkuWpg=
 nimbleterminal.dev/ntpdf v0.6.1/go.mod h1:LnXqtAepwyhTBT1+eNchahiBALx6w8Ydqr0d/dDwDWM=
 nimbleterminal.dev/ntpicture v0.2.0 h1:4YLXQuwaf1axKmQ9+uJd9RsQBh3vld0HqHczPTpRU6I=

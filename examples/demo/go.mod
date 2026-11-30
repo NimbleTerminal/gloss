@@ -82,7 +82,7 @@ require (
 	nimbleterminal.dev/ntmaps v0.6.3 // indirect
 	nimbleterminal.dev/ntmediabox v0.2.0 // indirect
 	nimbleterminal.dev/ntmediabox/pkg/mediabox v0.2.0 // indirect
-	nimbleterminal.dev/ntopenwith v0.1.2 // indirect
+	nimbleterminal.dev/ntopenwith v0.2.0 // indirect
 	nimbleterminal.dev/ntpdf v0.6.1 // indirect
 	nimbleterminal.dev/ntpicture v0.2.0 // indirect
 	nimbleterminal.dev/ntqrcode v0.4.0 // indirect

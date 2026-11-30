@@ -35,7 +35,7 @@ require (
 	nimbleterminal.dev/nthtml v0.7.0
 	nimbleterminal.dev/ntmaps v0.6.3
 	nimbleterminal.dev/ntmediabox v0.2.0
-	nimbleterminal.dev/ntopenwith v0.1.2
+	nimbleterminal.dev/ntopenwith v0.2.0
 	nimbleterminal.dev/ntpdf v0.6.1
 	nimbleterminal.dev/ntpicture v0.2.0
 	nimbleterminal.dev/ntqrcode v0.4.0
