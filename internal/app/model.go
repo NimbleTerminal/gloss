@@ -652,7 +652,12 @@ func (m *Model) handle(msg tea.Msg) tea.Cmd {
 		return cmd
 	}
 	if _, ok := msg.(tea.MouseMsg); ok && m.openWithPicker != nil {
-		return nil
+		// Only the chooser on show takes the mouse; a launch on its way
+		// lets nothing through.
+		if m.help || m.layer != layerOpenWith {
+			return nil
+		}
+		return m.openWithMouse(m.onBody(msg))
 	}
 	if mouse, ok := msg.(tea.MouseMsg); ok {
 		if cmd, took := m.scrubberMouse(mouse); took {

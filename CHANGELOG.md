@@ -7,6 +7,9 @@
   saves it for every link, and clicks and **Open** then use it; System
   default goes back to the system's browser. `--apps` has a `web` row, and
   `m` lists the browsers.
+- The **Open with** chooser takes the mouse: the wheel moves, a click on an
+  app opens with it (in Manage apps, shows or hides it), and a click outside
+  closes it.
 - **Find QR codes** in any picture's `a` menu reads the codes in it: an image,
   a PDF page, a video frame, a picture in a document, in the terminal and the
   web app. A web address gets a link's entries, other text **Copy text**.

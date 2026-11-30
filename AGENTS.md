@@ -609,6 +609,9 @@ the note when nothing can. In the chooser Tab switches between "Open with" and
 "Edit with", `d` saves the default for that kind and verb, `m` opens the global
 app checklist (terminal apps are not listed there), and Esc closes. Space saves
 visibility immediately, Enter/Esc returns, and hidden apps remain restorable.
+The chooser takes the mouse as the actions menu does (`openWithMouse`, the
+rows `openWithPicker.window` lists inside `openWithBox`): the wheel moves, a
+click on a row is Enter (Space in the checklist), a click outside is Esc.
 System default and Reveal cannot be hidden; Copy path is in Open only.
 Web links are a kind of their own, `openwith.Web` (http and https share one
 saved app; not in `Kinds`, which are formats): a link's or an address cell's

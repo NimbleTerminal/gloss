@@ -28,9 +28,11 @@ func (m *Model) View() tea.View {
 	body = m.layered(body, w, h)
 	if m.openWithPicker != nil {
 		// The chooser lies over the screen it was opened from, which keeps
-		// its pictures; the keys are the chooser's, and the mouse the
-		// terminal's.
+		// its pictures; the keys and the clicks are the chooser's.
 		body, mouse = m.overlayOpenWith(body, w, h), tea.MouseModeNone
+		if m.layer == layerOpenWith {
+			mouse = tea.MouseModeCellMotion
+		}
 	}
 	bar, hint := m.statusLine(w, h)
 	if m.scrubberVisible() {

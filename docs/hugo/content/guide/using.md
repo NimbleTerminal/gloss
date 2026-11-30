@@ -253,11 +253,11 @@ Enter and press `W`, or configure the terminal's key binding.
 
 The chooser lists System default, the apps your system knows for this kind of
 file, Reveal in Finder/Explorer (the containing folder on Linux), and Copy path.
-Use arrows to choose and Enter to open. Press `d` on an app to save it as the
+Use arrows or the wheel to choose, and Enter or a click to open. Press `d` on an app to save it as the
 default for this kind of file and verb; this does not launch it. On Linux an app
 registered for a general type is offered for its subtypes too, so a plain-text
-editor appears for source files, Markdown and JSON. Esc closes the chooser; a
-saved choice stays saved.
+editor appears for source files, Markdown and JSON. Esc or a click outside
+closes the chooser; a saved choice stays saved.
 
 `E` edits with the app resolved for editing. For text, Markdown, JSON, HTML,
 SVG, CSV, Mermaid, OBJ and notebook files that is `$VISUAL`, falling back to
@@ -278,8 +278,8 @@ possible. The menu and browser return to their existing selection. Use an editor
 that stays in the foreground until you finish.
 
 Press `m` in the chooser to manage installed apps across all formats: arrows
-select, Space hides or restores an app and saves immediately, and Enter or Esc
-returns to the chooser. Hidden apps remain in this checklist. System default and
+select, Space or a click hides or restores an app and saves immediately, and
+Enter, Esc or a click outside returns to the chooser. Hidden apps remain in this checklist. System default and
 Reveal cannot be hidden, and terminal apps are not listed. Hiding a saved
 default uses the system default until that app is restored.
 

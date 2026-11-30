@@ -68,9 +68,10 @@ Native app handoff: `w` opens the current or highlighted file with its default a
 `W` opens the app chooser on **Open with**, and `E` edits with the default editor
 (text files use `$VISUAL` or `$EDITOR`, other files the system's default editor;
 with neither, the **Edit with** chooser opens).
-In the file browser use Alt+Enter. In the chooser, arrows select, Enter opens,
-Tab switches between **Open with** and **Edit with**, `d` saves the default for
-that kind and verb, and Esc closes. A link's **Open link with…** opens the same
+In the file browser use Alt+Enter. In the chooser, arrows or the wheel select,
+Enter or a click opens, Tab switches between **Open with** and **Edit with**,
+`d` saves the default for that kind and verb, and Esc or a click outside
+closes. A link's **Open link with…** opens the same
 chooser on its address, where `d` saves the app every web link opens in.
 See [Open in another app](../using/#open-in-another-app).
 

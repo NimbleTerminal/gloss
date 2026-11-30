@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/charmbracelet/x/ansi"
+	"image"
 	"nimbleterminal.dev/gloss/internal/i18n"
 	"nimbleterminal.dev/gloss/internal/openwith"
 	"nimbleterminal.dev/ntopenwith"
@@ -328,30 +329,21 @@ func (m *Model) openWithKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "ctrl+c":
 		return m.quit()
 	case "esc", "q":
-		if p.managing {
-			if p.busy {
-				return nil
-			}
-			return m.loadOpenWithApps(false, "", false)
-		}
-		return m.closeOpenWith()
+		return m.openWithBack()
 	}
-	if p.busy || m.width < 24 || m.bodyHeight() < 6 {
+	if !m.openWithReady() {
 		return nil
 	}
 	if p.managing {
 		switch msg.String() {
 		case "up", "k":
-			p.cursor = max(0, p.cursor-1)
+			m.openWithMove(-1)
 		case "down", "j":
-			p.cursor = min(len(p.apps)-1, p.cursor+1)
+			m.openWithMove(1)
 		case "enter":
 			return m.loadOpenWithApps(false, "", false)
 		case " ", "space":
-			if p.cursor >= 0 && p.cursor < len(p.apps) {
-				a := p.apps[p.cursor]
-				return m.loadOpenWithApps(true, a.ID, !a.Enabled)
-			}
+			return m.openWithToggle()
 		}
 		return nil
 	}
@@ -363,35 +355,120 @@ func (m *Model) openWithKey(msg tea.KeyPressMsg) tea.Cmd {
 	case "tab":
 		return m.switchOpenWithVerb()
 	case "up", "k":
-		p.cursor = max(0, p.cursor-1)
+		m.openWithMove(-1)
 	case "down", "j":
-		p.cursor = min(len(p.choices)-1, p.cursor+1)
+		m.openWithMove(1)
 	case "enter", "d":
-		if p.cursor < 0 || p.cursor >= len(p.choices) {
+		return m.openWithPick(msg.String() == "d")
+	}
+	return nil
+}
+
+// openWithReady says the chooser takes a choice: it is not waiting on the
+// host, and it has room to be drawn.
+func (m *Model) openWithReady() bool {
+	return !m.openWithPicker.busy && m.width >= 24 && m.bodyHeight() >= 6
+}
+
+// openWithBack is Esc: from Manage apps back to the chooser, from the
+// chooser closed.
+func (m *Model) openWithBack() tea.Cmd {
+	p := m.openWithPicker
+	if p.managing {
+		if p.busy {
 			return nil
 		}
-		c := p.choices[p.cursor]
-		if !c.Available {
-			m.note = i18n.T("app.openWith.appUnavailable", "Application is unavailable")
+		return m.loadOpenWithApps(false, "", false)
+	}
+	return m.closeOpenWith()
+}
+
+// openWithMove moves the cursor by delta rows, within the list on show.
+func (m *Model) openWithMove(delta int) {
+	p := m.openWithPicker
+	n := len(p.choices)
+	if p.managing {
+		n = len(p.apps)
+	}
+	p.cursor = max(0, min(n-1, p.cursor+delta))
+}
+
+// openWithToggle shows or hides the app under the cursor in Manage apps.
+func (m *Model) openWithToggle() tea.Cmd {
+	p := m.openWithPicker
+	if p.cursor < 0 || p.cursor >= len(p.apps) {
+		return nil
+	}
+	a := p.apps[p.cursor]
+	return m.loadOpenWithApps(true, a.ID, !a.Enabled)
+}
+
+// openWithPick does the row under the cursor (Enter), or saves it as the
+// default (d).
+func (m *Model) openWithPick(save bool) tea.Cmd {
+	p := m.openWithPicker
+	if p.cursor < 0 || p.cursor >= len(p.choices) {
+		return nil
+	}
+	c := p.choices[p.cursor]
+	if !c.Available {
+		m.note = i18n.T("app.openWith.appUnavailable", "Application is unavailable")
+		return nil
+	}
+	if save && (c.ID == "copy" || c.ID == "reveal" || c.ID == "gloss" || p.target.Kind == "") {
+		m.note = i18n.T("app.openWith.noDefault", "This action cannot be a default")
+		return nil
+	}
+	if c.ID == "copy" {
+		target := p.target.Path
+		m.closeOpenWith()
+		m.note = i18n.T("app.note.pathCopied", "Path copied")
+		return tea.SetClipboard(target)
+	}
+	if c.ID == "gloss" {
+		path := p.target.Path
+		m.closeOpenWith()
+		return m.openTableInGloss(path)
+	}
+	return m.openWithLaunch(c.ID, save)
+}
+
+// openWithMouse answers the mouse while the chooser is open, in the body's
+// cells: the wheel moves the cursor, a click on a row does what Enter does
+// there (in Manage apps, what Space does), and a click outside the box does
+// what Esc does. The screen beneath sees none of it.
+func (m *Model) openWithMouse(msg tea.Msg) tea.Cmd {
+	p := m.openWithPicker
+	switch v := msg.(type) {
+	case tea.MouseWheelMsg:
+		if !m.openWithReady() {
 			return nil
 		}
-		save := msg.String() == "d"
-		if save && (c.ID == "copy" || c.ID == "reveal" || c.ID == "gloss" || p.target.Kind == "") {
-			m.note = i18n.T("app.openWith.noDefault", "This action cannot be a default")
+		switch v.Button {
+		case tea.MouseWheelUp:
+			m.openWithMove(-1)
+		case tea.MouseWheelDown:
+			m.openWithMove(1)
+		}
+	case tea.MouseClickMsg:
+		h := m.bodyHeight()
+		box := m.openWithBox(max(1, m.width), h)
+		if !image.Pt(v.X, v.Y).In(box) {
+			return m.openWithBack()
+		}
+		if v.Button != tea.MouseLeft || !m.openWithReady() {
 			return nil
 		}
-		if c.ID == "copy" {
-			target := p.target.Path
-			m.closeOpenWith()
-			m.note = i18n.T("app.note.pathCopied", "Path copied")
-			return tea.SetClipboard(target)
+		// Rows start under the border, the heading and the gap beneath it,
+		// and lie between the side borders.
+		first, count := p.window(h)
+		if i := v.Y - box.Min.Y - 3; i >= 0 && i < count && v.X > box.Min.X && v.X < box.Max.X-1 {
+			p.cursor = first + i
+			if p.managing {
+				return m.openWithToggle()
+			}
+			return m.openWithPick(false)
 		}
-		if c.ID == "gloss" {
-			path := p.target.Path
-			m.closeOpenWith()
-			return m.openTableInGloss(path)
-		}
-		return m.openWithLaunch(c.ID, save)
 	}
 	return nil
 }
@@ -442,6 +519,18 @@ func (m *Model) openWithLaunch(id string, save bool) tea.Cmd {
 	}
 }
 
+// window is the first row the chooser lists, and how many, in a body h rows
+// high: as many as fit, with the cursor kept near the middle.
+func (p *openWithPicker) window(h int) (first, count int) {
+	n := len(p.choices)
+	if p.managing {
+		n = len(p.apps)
+	}
+	rows := max(1, h-6) // The border, the heading and the gap under it.
+	first = max(0, min(p.cursor-rows/2, n-rows))
+	return first, min(n, first+rows) - first
+}
+
 // openWithView is the chooser as a box to lay over the screen, w by h: at
 // most 60 columns of text and as many rows as fit.
 func (m *Model) openWithView(w, h int) string {
@@ -453,14 +542,13 @@ func (m *Model) openWithView(w, h int) string {
 	inner := min(60, w-4)
 	header := title + " — " + safe(p.subject())
 	var lines []string
-	rows := max(1, h-6) // The border, the heading and the gap under it.
+	first, count := p.window(h)
 	switch {
 	case p.busy && len(p.choices) == 0 && !p.managing:
 		header, lines = title+"…", nil
 	case p.managing:
 		header = i18n.T("app.openWith.manageTitle", "Manage apps — all formats")
-		start := max(0, min(p.cursor-rows/2, len(p.apps)-rows))
-		for i := start; i < min(len(p.apps), start+rows); i++ {
+		for i := first; i < first+count; i++ {
 			a := p.apps[i]
 			mark, check := "  ", "[ ] "
 			if i == p.cursor {
@@ -475,8 +563,7 @@ func (m *Model) openWithView(w, h int) string {
 			lines = append(lines, i18n.T("app.openWith.noApps", "No installed apps to manage"))
 		}
 	default:
-		start := max(0, min(p.cursor-rows/2, len(p.choices)-rows))
-		for i := start; i < min(len(p.choices), start+rows); i++ {
+		for i := first; i < first+count; i++ {
 			c := p.choices[i]
 			mark := "  "
 			if i == p.cursor {
@@ -522,9 +609,16 @@ func (m *Model) openWithView(w, h int) string {
 // overlayOpenWith lays the chooser over the screen beneath, in the middle
 // across and a third of the way down.
 func (m *Model) overlayOpenWith(body string, w, h int) string {
+	box := m.openWithBox(w, h)
+	return overlayAt(body, m.openWithView(w, h), w, box.Min.X, box.Min.Y)
+}
+
+// openWithBox is where the chooser lies over a body w by h.
+func (m *Model) openWithBox(w, h int) image.Rectangle {
 	box := m.openWithView(w, h)
 	bw, bh := lipgloss.Width(box), lipgloss.Height(box)
-	return overlayAt(body, box, w, max(0, (w-bw)/2), max(0, (h-bh)/3))
+	x, y := max(0, (w-bw)/2), max(0, (h-bh)/3)
+	return image.Rect(x, y, x+bw, y+bh)
 }
 
 func (m *Model) openWithStatus(w int) (string, string) {
