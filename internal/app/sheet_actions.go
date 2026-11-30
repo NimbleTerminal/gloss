@@ -28,10 +28,8 @@ func (m *Model) cellEntries() []menuEntry {
 	}
 	entries = append(entries, fetchEntries(m, address)...)
 	if m.opts.OpenLink != nil && webLink(address) != "" {
-		entries = append(entries, menuEntry{"open-browser", i18n.T("app.actions.openBrowser", "Open in browser"), func(m *Model) tea.Cmd {
-			open, generation := m.opts.OpenLink, m.epoch
-			return func() tea.Msg { return linkOpened{generation, open(address)} }
-		}})
+		entries = append(entries, menuEntry{"open-browser", i18n.T("app.actions.openBrowser", "Open in browser"), func(m *Model) tea.Cmd { return m.openLink(address) }})
 	}
+	entries = append(entries, openLinkWithEntry(m, address)...)
 	return append(entries, menuEntry{"show-qr", i18n.T("app.actions.showQR", "Show QR"), func(m *Model) tea.Cmd { return m.openQR(address) }})
 }

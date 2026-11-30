@@ -354,7 +354,10 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   fall back to the embedded thumbnail.
 - **Markdown**: native text/typeset views open HTTP(S) links and linked figures
   in the default browser on click, preserving wheel scrolling. The host supplies
-  `Options.OpenLink`; browser/serve hosts leave it nil. Local `file://` links
+  `Options.OpenLink`; browser/serve hosts leave it nil. Where there is
+  open-with, a web link goes through it instead (`internal/app/link_open.go`:
+  `openLink`, a `Target{URL, Kind: openwith.Web}` launched by `startOpenWith`
+  as `w` launches a file), and back to `OpenLink` when nothing is offered. Local `file://` links
   (`document.FileURL`: empty or `localhost` host, no credentials or query,
   absolute path, optional `#L<n>` or `#L<n>-L<m>` fragment) open inside gloss
   itself in the native viewer (`FilesFS == nil`, not previews) on click or
@@ -607,6 +610,12 @@ the note when nothing can. In the chooser Tab switches between "Open with" and
 app checklist (terminal apps are not listed there), and Esc closes. Space saves
 visibility immediately, Enter/Esc returns, and hidden apps remain restorable.
 System default and Reveal cannot be hidden; Copy path is in Open only.
+Web links are a kind of their own, `openwith.Web` (http and https share one
+saved app; not in `Kinds`, which are formats): a link's or an address cell's
+**Open link with…** (`openLinkWith`) opens the chooser on the address, Open
+only, with no Reveal or Copy path; `d` saves the app plain **Open** and clicks
+use. The adapter asks about `https://example.com/` for the kind alone
+(`webSample`: `--apps`, Manage apps).
 Terminal apps (terminal editors, Linux `Terminal=true` desktop entries) run
 attached through `tea.ExecProcess`, which owns terminal suspension/restoration;
 graphics are cleared before handoff and file contents reloaded afterward, even
@@ -617,7 +626,7 @@ correction, the terminal editors), Reveal and Copy path, and preferences in
 `open-with.json` is read while `open-with-v1.json` does not exist yet, and never written; a corrupt `open-with-v1.json`
 is reported and saving is refused until it is repaired. `Options.OpenWith` is
 nil in browser/serve hosts, previews, and every headless mode. `--apps [--json]`
-only lists choices, one row per kind and verb (`verb`, `terminal`; `available`
+only lists choices, one row per kind and verb and a last `web` open row (`verb`, `terminal`; `available`
 is always true; `default` is `system` (open rows only), an app ID such as `mac:…`/`xdg:…`, a bare terminal-app ID such as `vim`, or empty when there is no default: `E` opens the chooser, or nothing can edit it; `apps` can also hold `reveal` on open rows and `terminal-editor` or terminal apps on edit rows of text kinds);
 its result is included in `gloss skill schema`. Temporary files retain their
 original lifetime. No headless launch option.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Open link with…** in a link's `a` menu (a Markdown link, an address in
+  text or a table cell, a QR code) chooses the app a web link opens in. `d`
+  saves it for every link, and clicks and **Open** then use it; System
+  default goes back to the system's browser. `--apps` has a `web` row, and
+  `m` lists the browsers.
 - **Find QR codes** in any picture's `a` menu reads the codes in it: an image,
   a PDF page, a video frame, a picture in a document, in the terminal and the
   web app. A web address gets a link's entries, other text **Copy text**.

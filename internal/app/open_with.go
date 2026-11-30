@@ -111,6 +111,14 @@ func appName(id, name string) string {
 	return name
 }
 
+// subject is what the chooser is about: a file's name, or a link's address.
+func (p *openWithPicker) subject() string {
+	if p.target.URL != "" {
+		return p.target.URL
+	}
+	return filepath.Base(p.target.Path)
+}
+
 // listed is the host's rows as the chooser shows them: for a table's CSV,
 // gloss first and no Copy path.
 func (p *openWithPicker) listed(choices []openwith.Choice) []openwith.Choice {
@@ -125,10 +133,10 @@ func (p *openWithPicker) listed(choices []openwith.Choice) []openwith.Choice {
 }
 
 // openWithChoices are the chooser's rows: the host's, and Copy path for a
-// file being opened.
+// file being opened. A link has Copy address in its own menu.
 func openWithChoices(host openwith.Host, target openwith.Target, v openwith.Verb) ([]openwith.Choice, error) {
 	choices, err := host.Choices(target, v)
-	if err == nil && v == openwith.Open && !target.Directory {
+	if err == nil && v == openwith.Open && !target.Directory && target.URL == "" {
 		choices = append(choices, openwith.Choice{ID: "copy", Name: "Copy path", Available: true})
 	}
 	return choices, err
@@ -168,6 +176,19 @@ func (m *Model) requestOpenWith(path, kind string, directory, chooser bool, verb
 		m.note = i18n.T("app.openWith.noFile", "No file selected")
 		return nil
 	}
+	strict := m.opts.StrictMode
+	temporary := m.settings.IsStdin(path) || (m.opts.IsTemporary != nil && m.opts.IsTemporary(path))
+	return m.startOpenWith(chooser, verb, func() (openwith.Target, error) {
+		target, err := openWithTarget(path, kind, directory, strict)
+		target.Temporary = temporary
+		return target, err
+	})
+}
+
+// startOpenWith asks the host about the target resolve names, off the event
+// loop: the chooser at once, or a launch of the app it resolves, which opens
+// the chooser only when there is none to resolve.
+func (m *Model) startOpenWith(chooser bool, verb openwith.Verb, resolve func() (openwith.Target, error)) tea.Cmd {
 	if m.openWithPicker != nil {
 		return nil
 	}
@@ -178,11 +199,8 @@ func (m *Model) requestOpenWith(path, kind string, directory, chooser bool, verb
 		m.layer = layerOpenWith
 	}
 	host, op, generation := m.opts.OpenWith, p.operation, p.generation
-	strict := m.opts.StrictMode
-	temporary := m.settings.IsStdin(path) || (m.opts.IsTemporary != nil && m.opts.IsTemporary(path))
 	return func() tea.Msg {
-		target, err := openWithTarget(path, kind, directory, strict)
-		target.Temporary = temporary
+		target, err := resolve()
 		if err != nil {
 			return openWithLoaded{operation: op, generation: generation, verb: verb, err: err}
 		}
@@ -192,7 +210,7 @@ func (m *Model) requestOpenWith(path, kind string, directory, chooser bool, verb
 				return editorReady{p, launched.Cmd, target}
 			}
 			if !errors.Is(err, ntopenwith.ErrChoose) {
-				return openWithFinished{operation: op, generation: generation, target: target, name: launched.Name, temporary: temporary, err: err}
+				return openWithFinished{operation: op, generation: generation, target: target, name: launched.Name, temporary: target.Temporary, err: err}
 			}
 		}
 		choices, err := openWithChoices(host, target, verb)
@@ -227,6 +245,11 @@ func (m *Model) openWithLoaded(v openWithLoaded) tea.Cmd {
 			return nil
 		}
 		return m.closeOpenWith()
+	}
+	if v.choose && v.target.URL != "" && len(v.choices) == 0 {
+		// The system offers nothing for links: its browser opens it, as before.
+		m.closeOpenWith()
+		return m.hostOpenLink(v.target.URL)
 	}
 	if v.switching && len(v.choices) == 0 {
 		p.busy = false
@@ -265,6 +288,9 @@ func (m *Model) openWithFinished(v openWithFinished) tea.Cmd {
 	}
 	if v.err != nil {
 		m.note = i18n.Tf("app.openWith.failed", "%s: %s", verbTitle(p.verb), noteError(v.err))
+		if v.target.URL != "" {
+			m.note = i18n.Tf("app.note.openLink", "open link: %s", noteError(v.err))
+		}
 		if m.layer != layerOpenWith {
 			return m.closeOpenWith()
 		}
@@ -272,6 +298,9 @@ func (m *Model) openWithFinished(v openWithFinished) tea.Cmd {
 	}
 	if v.saved {
 		m.note = i18n.Tf("app.openWith.defaultSaved", "Default saved for %s (%s)", p.target.Kind, string(p.verb))
+		if p.target.URL != "" {
+			m.note = i18n.T("app.openWith.linkDefaultSaved", "Default saved for web links")
+		}
 		for i := range p.choices {
 			p.choices[i].Default = i == p.cursor
 		}
@@ -374,6 +403,10 @@ func (m *Model) switchOpenWithVerb() tea.Cmd {
 		m.note = i18n.T("app.openWith.folder", "Folders cannot be edited")
 		return nil
 	}
+	if p.target.URL != "" {
+		m.note = i18n.T("app.openWith.linkOpenOnly", "Links can only be opened")
+		return nil
+	}
 	verb := openwith.Edit
 	if p.verb == openwith.Edit {
 		verb = openwith.Open
@@ -418,7 +451,7 @@ func (m *Model) openWithView(w, h int) string {
 		return ansi.Truncate(i18n.Tf("app.openWith.enlarge", "%s: enlarge terminal", title), w, "")
 	}
 	inner := min(60, w-4)
-	header := title + " — " + safe(filepath.Base(p.target.Path))
+	header := title + " — " + safe(p.subject())
 	var lines []string
 	rows := max(1, h-6) // The border, the heading and the gap under it.
 	switch {
@@ -498,6 +531,9 @@ func (m *Model) openWithStatus(w int) (string, string) {
 	hint := " " + i18n.T("app.openWith.openKeys", "↑/↓ choose · Enter open · Tab edit with · d default")
 	if m.openWithPicker != nil && m.openWithPicker.verb == openwith.Edit {
 		hint = " " + i18n.T("app.openWith.editKeys", "↑/↓ choose · Enter edit · Tab open with · d default")
+	}
+	if m.openWithPicker != nil && m.openWithPicker.target.URL != "" {
+		hint = " " + i18n.T("app.openWith.linkKeys", "↑/↓ choose · Enter open · d default")
 	}
 	if _, ok := m.opts.OpenWith.(openwith.Manager); ok {
 		hint += " · " + i18n.T("app.openWith.manageKey", "m manage")

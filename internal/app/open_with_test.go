@@ -24,10 +24,17 @@ type fakeOpenHost struct {
 	saved     string
 	launchErr map[openwith.Verb]error // what Launch with no app returns
 	launch    *openwith.Launched      // what Launch returns, if not the Editor
+	noLinks   bool                    // nothing is offered for a link
 }
 
 func (h *fakeOpenHost) Choices(t openwith.Target, v openwith.Verb) ([]openwith.Choice, error) {
 	h.asked = append(h.asked, v)
+	if t.URL != "" {
+		if v == openwith.Edit || h.noLinks {
+			return nil, nil
+		}
+		return []openwith.Choice{{ID: "system", Name: "System default", Available: true, Default: true}, {ID: "browser", Name: "Browser", Available: true}}, nil
+	}
 	if t.Directory {
 		return []openwith.Choice{{ID: "reveal", Name: "Reveal", Available: true}}, nil
 	}

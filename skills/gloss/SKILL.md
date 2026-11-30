@@ -690,7 +690,8 @@ across formats; Enter/Esc returns to the chooser. Hidden apps can be restored
 there. This changes visibility, not which apps the system knows.
 
 `gloss --apps` lists compatible native actions and the effective default for
-each file kind and verb (`open`, then `edit`). `gloss --apps --json` emits an
+each file kind and verb (`open`, then `edit`), then one `web` row (`open` only)
+for http and https links. `gloss --apps --json` emits an
 array of `{kind, verb, default, apps: [{id, name, available, terminal}]}`, one
 row per kind and verb, so a consumer that keyed rows by kind alone now sees two
 rows per kind; `gloss skill schema` includes this shape. `default` is the app a plain `w` or `E` would use: `system` (open rows only),

@@ -283,6 +283,16 @@ returns to the chooser. Hidden apps remain in this checklist. System default and
 Reveal cannot be hidden, and terminal apps are not listed. Hiding a saved
 default uses the system default until that app is restored.
 
+Web links use the same lists. **Open link with…**, in a link's `a` menu (a
+Markdown link, an address written in text or in a table cell, a QR code), opens
+the chooser on the address: System default and the apps your system has for web
+addresses, mostly browsers. Press `d` on one to save it for every web link,
+http or https; from then on a click on a link, or its **Open** entry, opens it
+there. Choose System default and press `d` to go back to the system's browser.
+Links are only opened, so Tab does nothing and there is no Reveal or Copy path
+(**Copy address** is in the link's menu). Browser profiles belong to the
+browser and are not listed. The `m` checklist includes the browsers.
+
 Preferences live in `gloss/open-with-v1.json` under your OS user-config
 directory. They contain app IDs, never executable commands. An unavailable
 saved app falls back to the system default. If that file is missing, gloss reads
@@ -292,7 +302,7 @@ If `open-with-v1.json` is damaged, gloss reports it and does not save until you
 repair or delete it. On Linux avoid making gloss its own default opener.
 
 `gloss --apps` lists the available apps by format and verb, with the effective
-default; `--apps --json` provides the same listing for scripts without opening
+default, and a last `web` row for links; `--apps --json` provides the same listing for scripts without opening
 anything. Custom GUI commands are not supported. The browser demo, served
 viewer, and web picker cannot launch host apps.
 

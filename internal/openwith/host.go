@@ -18,6 +18,9 @@ const (
 	revealID = "reveal"
 	// copyID is the pager's Copy path row, never an app.
 	copyID = "copy"
+	// webSample stands for any web address where there is none to ask
+	// about: --apps, and Manage apps.
+	webSample = "https://example.com/"
 )
 
 type nativeHost struct {
@@ -41,8 +44,19 @@ func (h *nativeHost) resolver() *ntopenwith.Resolver {
 	return h.r
 }
 
-// target is t as ntopenwith sees it; a kind alone is asked about by extension.
+// link says t is a web address, or the kind of one.
+func (t Target) link() bool { return t.URL != "" || t.Kind == Web }
+
+// target is t as ntopenwith sees it; a kind alone is asked about by
+// extension, and a link by its address, under the one kind all links share.
 func target(t Target) ntopenwith.Target {
+	if t.link() {
+		address := t.URL
+		if address == "" {
+			address = webSample
+		}
+		return ntopenwith.Target{URL: address, Kind: Web}
+	}
 	nt := ntopenwith.Target{Path: t.Path, Kind: t.Kind, Directory: t.Directory, Text: Editable(t.Kind)}
 	if t.Path == "" {
 		nt.Ext = ExtOf(t.Kind)
@@ -71,14 +85,14 @@ func (h *nativeHost) Choices(t Target, v Verb) ([]Choice, error) {
 			out = append(out, Choice{ID: a.ID, Name: a.Name, Default: a.Default, Available: true, Terminal: a.Terminal})
 		}
 	}
-	if v == Open {
+	if v == Open && !t.link() {
 		out = append(out, Choice{ID: revealID, Name: revealName(), Available: true})
 	}
 	return out, nil
 }
 
 func (h *nativeHost) Launch(t Target, v Verb, id string) (Launched, error) {
-	if id == revealID && v == Open {
+	if id == revealID && v == Open && !t.link() {
 		if err := ntopenwith.Reveal(t.Path); err != nil {
 			return Launched{}, err
 		}
@@ -139,9 +153,9 @@ func (h *nativeHost) change(edit func(*ntopenwith.Resolver) error) error {
 
 // SetDefault saves id under t.Kind, after checking that it is offered for t
 // itself: the file the chooser listed, which can be offered apps its kind's
-// stand-in extension is not.
+// stand-in extension is not. A link's is saved under Web, for every link.
 func (h *nativeHost) SetDefault(t Target, v Verb, id string) error {
-	if !slices.Contains(Kinds, t.Kind) || t.Directory || id == revealID || id == copyID {
+	if !(slices.Contains(Kinds, t.Kind) || t.link()) || t.Directory || id == revealID || id == copyID {
 		return fmt.Errorf("app cannot be the default for %s", t.Kind)
 	}
 	return h.change(func(r *ntopenwith.Resolver) error {
@@ -151,10 +165,11 @@ func (h *nativeHost) SetDefault(t Target, v Verb, id string) error {
 
 func (h *nativeHost) Apps() []AppPreference {
 	r := h.resolver()
-	types := make(map[string]string, len(Kinds))
+	types := make(map[string]string, len(Kinds)+1)
 	for _, kind := range Kinds {
 		types[kind] = ExtOf(kind)
 	}
+	types[Web] = webSample
 	apps, err := r.AllApps(context.Background(), types)
 	if err != nil {
 		return nil

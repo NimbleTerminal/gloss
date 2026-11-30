@@ -70,7 +70,8 @@ Native app handoff: `w` opens the current or highlighted file with its default a
 with neither, the **Edit with** chooser opens).
 In the file browser use Alt+Enter. In the chooser, arrows select, Enter opens,
 Tab switches between **Open with** and **Edit with**, `d` saves the default for
-that kind and verb, and Esc closes.
+that kind and verb, and Esc closes. A link's **Open link with…** opens the same
+chooser on its address, where `d` saves the app every web link opens in.
 See [Open in another app](../using/#open-in-another-app).
 
 ## Actions
@@ -97,10 +98,10 @@ What a menu offers:
 | On | Entries |
 | --- | --- |
 | A picture or video (an image in a document, an image file, a PDF page, an SVG, a diagram, a GIF) | **Open with…**, **Edit with…**, **Copy image**, **Copy path**, **Find QR codes**; a video has no **Edit with…** and adds **Save frame as PNG** |
-| A link | **Open** (the default browser, as a click does) and **Copy address**. With `--fetch`, a web link also offers **Open in gloss**, which downloads it and shows it after the document (`Esc` closes it), and **Save linked file**, which downloads it into the current folder, numbering the name rather than replacing a file. Links that are not web addresses, such as a relative file, offer **Copy address** only. A picture that is also a link has the picture's entries, then these, with **Open** reading **Open link**. Footnote references keep their click jumps. On an HTML page as its CSS lays it out, a link to a place on the page (`#name`) offers **Go to** first |
+| A link | **Open** (the app saved for links, else the default browser, as a click does), **Open link with…** (choose the app, and `d` to keep it for every web link) and **Copy address**. With `--fetch`, a web link also offers **Open in gloss**, which downloads it and shows it after the document (`Esc` closes it), and **Save linked file**, which downloads it into the current folder, numbering the name rather than replacing a file. Links that are not web addresses, such as a relative file, offer **Copy address** only. A picture that is also a link has the picture's entries, then these, with **Open** reading **Open link**. Footnote references keep their click jumps. On an HTML page as its CSS lays it out, a link to a place on the page (`#name`) offers **Go to** first |
 | A web address written out in text | The same as a link, whole even where it wraps: in plain text, source, JSON and Markdown, text or typeset, on a right-click. It is no Tab stop |
 | A Markdown table | **Open table with…** (gloss first, then the apps that open CSV), **Copy as TSV**, **Copy as Markdown** |
-| A spreadsheet cell | **Copy value**, **Copy row** (TSV); on a cell with an address also **Open in gloss** and **Save linked file** (with `--fetch`), **Open in browser**, and **Show QR** |
+| A spreadsheet cell | **Copy value**, **Copy row** (TSV); on a cell with an address also **Open in gloss** and **Save linked file** (with `--fetch`), **Open in browser**, **Open link with…**, and **Show QR** |
 
 **Open with…** works on the picture's own file, not the document it is in; an
 SVG or Mermaid file opens as its source. A PDF page, a picture inside a Word
@@ -134,7 +135,7 @@ removes when it exits.
 
 An entry that cannot work in the host is absent, not greyed out. In the browser
 demo and app and on `--serve` pages there is no **Open with…**, **Edit with…**,
-**Copy image** or table opening, and links offer **Copy address** only, because
+**Open link with…**, **Copy image** or table opening, and links offer **Copy address** only, because
 there is no browser opener to call. **Find QR codes** works everywhere. Previews and the file menu have no actions.
 
 ## Line numbers, going to a line, and long lines

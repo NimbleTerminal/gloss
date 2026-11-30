@@ -51,8 +51,12 @@ func TestAppsListing(t *testing.T) {
 	if err := json.Unmarshal(b.Bytes(), &rows); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 2*len(openwith.Kinds) || rows[0].Verb != "open" || rows[0].Default != "system" || len(rows[0].Apps) != 2 {
+	if len(rows) != 2*len(openwith.Kinds)+1 || rows[0].Verb != "open" || rows[0].Default != "system" || len(rows[0].Apps) != 2 {
 		t.Fatalf("%+v", rows)
+	}
+	// Links come last, in one row: they are only opened, and have no folder.
+	if web := rows[len(rows)-1]; web.Kind != "web" || web.Verb != "open" || web.Default != "system" || len(web.Apps) != 1 || web.Apps[0].ID != "system" {
+		t.Fatalf("web row %+v", web)
 	}
 }
 
@@ -76,8 +80,11 @@ func TestAppsJSONHasVerbs(t *testing.T) {
 	if err := json.Unmarshal(b.Bytes(), &rows); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 2*len(openwith.Kinds) {
-		t.Fatalf("%d rows for %d kinds", len(rows), len(openwith.Kinds))
+	if len(rows) != 2*len(openwith.Kinds)+1 {
+		t.Fatalf("%d rows for %d kinds and links", len(rows), len(openwith.Kinds))
+	}
+	if web := rows[len(rows)-1]; web.Kind != openwith.Web || web.Verb != "open" {
+		t.Fatalf("last row %+v", web)
 	}
 	for i, kind := range openwith.Kinds {
 		open, edit := rows[2*i], rows[2*i+1]

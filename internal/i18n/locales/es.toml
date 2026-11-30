@@ -1070,6 +1070,12 @@ other = "Esta acción no puede ser la predeterminada"
 [app.openWith.folder]
 other = "Las carpetas no se pueden editar"
 
+[app.openWith.linkOpenOnly]
+other = "Los enlaces solo se pueden abrir"
+
+[app.openWith.linkDefaultSaved]
+other = "App predeterminada guardada para los enlaces web"
+
 [app.openWith.manageFailed]
 other = "Gestionar apps: %s"
 
@@ -1221,6 +1227,9 @@ other = "Abrir en gloss"
 
 [app.actions.openLink]
 other = "Abrir enlace"
+
+[app.actions.openLinkWith]
+other = "Abrir enlace con…"
 
 [app.actions.openTableGloss]
 other = "Abrir tabla en gloss"
@@ -1479,6 +1488,9 @@ other = "No hay apps instaladas que gestionar"
 
 [app.openWith.openKeys]
 other = "↑/↓ elegir · Enter abrir · Tab editar con · d por defecto"
+
+[app.openWith.linkKeys]
+other = "↑/↓ elegir · Enter abrir · d por defecto"
 
 [app.openWith.openTitle]
 other = "Abrir con"

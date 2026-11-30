@@ -7,6 +7,7 @@ import (
 	"nimbleterminal.dev/gloss/internal/openwith"
 	"nimbleterminal.dev/gloss/internal/termsafe"
 	"nimbleterminal.dev/gloss/internal/theme"
+	"slices"
 	"strings"
 )
 
@@ -17,7 +18,7 @@ type listedApp struct {
 	Terminal  bool   `json:"terminal" doc:"Runs in the terminal, which it takes over until it exits."`
 }
 type appsListing struct {
-	Kind    string      `json:"kind" doc:"Canonical gloss format name."`
+	Kind    string      `json:"kind" doc:"Canonical gloss format name, or web for http and https links, which have an open row only."`
 	Verb    string      `json:"verb" doc:"Which action the row is for." enum:"open,edit"`
 	Default string      `json:"default" doc:"Effective default app identifier: system (open rows only), an app ID such as mac:…, xdg:… or win:…, a bare terminal-app ID such as vim, or empty when there is no default: E opens the chooser, or nothing can edit it."`
 	Apps    []listedApp `json:"apps" doc:"Visible compatible apps in chooser order; open rows end with reveal, and edit rows of text kinds can hold terminal-editor or other terminal apps."`
@@ -37,9 +38,12 @@ func nativeOpenWith() (openwith.Host, error) {
 }
 func writeApps(out io.Writer, host openwith.Host, jsonOutput bool) error {
 	verbs := []openwith.Verb{openwith.Open, openwith.Edit}
-	rows := make([]appsListing, 0, len(verbs)*len(openwith.Kinds))
-	for _, kind := range openwith.Kinds {
+	rows := make([]appsListing, 0, len(verbs)*len(openwith.Kinds)+1)
+	for _, kind := range append(slices.Clone(openwith.Kinds), openwith.Web) {
 		for _, verb := range verbs {
+			if kind == openwith.Web && verb == openwith.Edit {
+				continue // A link is only opened.
+			}
 			choices, err := host.Choices(openwith.Target{Kind: kind}, verb)
 			if err != nil {
 				return err

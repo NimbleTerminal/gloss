@@ -166,8 +166,7 @@ func (m *Model) linkMouse(msg tea.Msg) (tea.Cmd, bool) {
 		if m.canOpenFileLink(address) {
 			return m.openFileLink(address), true
 		}
-		open, generation := m.opts.OpenLink, m.epoch
-		return func() tea.Msg { return linkOpened{generation, open(address)} }, true
+		return m.openLink(address), true
 	}
 	return nil, false
 }
@@ -268,11 +267,9 @@ func linkEntries(m *Model, url string, label string) []menuEntry {
 		entries = append(entries, menuEntry{"open-gloss", i18n.T("app.actions.openGloss", "Open in gloss"), func(m *Model) tea.Cmd { return m.openFileLink(url) }})
 	}
 	if webLink(url) != "" && m.opts.OpenLink != nil {
-		entries = append(entries, menuEntry{"open-link", label, func(m *Model) tea.Cmd {
-			open, generation := m.opts.OpenLink, m.epoch
-			return func() tea.Msg { return linkOpened{generation, open(url)} }
-		}})
+		entries = append(entries, menuEntry{"open-link", label, func(m *Model) tea.Cmd { return m.openLink(url) }})
 	}
+	entries = append(entries, openLinkWithEntry(m, url)...)
 	entries = append(entries, fetchEntries(m, url)...)
 	return append(entries, menuEntry{"copy-address", i18n.T("app.actions.copyAddress", "Copy address"), func(m *Model) tea.Cmd {
 		m.note = i18n.T("app.note.addressCopied", "Address copied")

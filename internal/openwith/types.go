@@ -16,9 +16,10 @@ const (
 	Edit = ntopenwith.Edit
 )
 
-// Target is a snapshot of the file selected by the human.
+// Target is a snapshot of the file selected by the human, or a web address
+// to open: URL set, Path empty, and Kind [Web]. A link is only opened.
 type Target struct {
-	Path, Kind           string
+	Path, URL, Kind      string
 	Directory, Temporary bool
 }
 

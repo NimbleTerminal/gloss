@@ -3,6 +3,10 @@ package openwith
 // Kinds are the canonical preference keys, in listing order.
 var Kinds = []string{"image/*", "svg", "pdf", "stl", "3mf", "obj", "ply", "docx", "xlsx", "grist", "csv", "json", "ipynb", "html", "text", "markdown", "mermaid", "geojson", "gpx", "pmtiles"}
 
+// Web is the kind of a web address, http or https: every link shares one
+// saved app. It is not among Kinds, which are formats of files.
+const Web = "web"
+
 // Kind maps loader image kinds to their shared preference key.
 func Kind(kind string) string {
 	switch kind {
