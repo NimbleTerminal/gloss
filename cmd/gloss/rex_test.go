@@ -366,3 +366,86 @@ func TestGrexTakesAPipe(t *testing.T) {
 		t.Fatalf("oversize still split: %v", err)
 	}
 }
+
+// grex anchors to a pane Rex still has: the one REX_BLOCK names, or the one
+// --block names. A shell that inherited a closed pane's REX_BLOCK (an agent's
+// command shell can) gets no split, and is told how to name the pane, rather
+// than a guess at Rex's focused pane.
+func TestGrexAnchorsToALivePane(t *testing.T) {
+	bin := t.TempDir()
+	calls := filepath.Join(bin, "calls")
+	// whoami knows block:live only, as Rex knows only the panes it has.
+	fake := "#!/bin/sh\n" +
+		"if [ \"$1\" = whoami ]; then\n" +
+		"  case \"${REX_BLOCK:-}\" in\n" +
+		"    block:live) printf '%s\\n' '{\"session_id\":\"session:live\",\"window_id\":\"window:4\",\"block_id\":\"block:live\"}' ;;\n" +
+		"    *) printf '%s\\n' '{\"account\":\"test\"}' ;;\n" +
+		"  esac\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"printf '%s\\n' \"$*\" >> " + calls + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "rex"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	grex := filepath.Join(bin, "grex")
+	if err := os.WriteFile(grex, []byte(skills.RexGrex), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wd := t.TempDir()
+	env := []string{"PWD=" + wd, "PATH=" + bin + ":/usr/bin:/bin", "HOME=" + t.TempDir(), "REX=" + filepath.Join(bin, "rex"), "GLOSS=/custom/gloss"}
+	run := func(block string, args ...string) (string, string, error) {
+		t.Helper()
+		_ = os.Remove(calls)
+		cmd := exec.Command(grex, args...)
+		cmd.Dir = wd
+		cmd.Env = env
+		if block != "" {
+			cmd.Env = append(cmd.Env, "REX_BLOCK="+block)
+		}
+		out, err := cmd.CombinedOutput()
+		got, _ := os.ReadFile(calls)
+		return strings.TrimSpace(string(got)), string(out), err
+	}
+	beside := "split --split=right --focus=false -s session:live -b block:live -c " + wd + " -- /custom/gloss shot.png"
+
+	// A live inherited pane, however many sessions Rex has.
+	if got, out, err := run("block:live", "right", "shot.png"); err != nil || got != beside {
+		t.Errorf("inherited: got %q, %v\n%s", got, err, out)
+	}
+	// A closed inherited pane and a live one named: the named one, in any
+	// of the forms, before or after the direction.
+	for _, args := range [][]string{
+		{"--block", "block:live", "right", "shot.png"},
+		{"-b", "block:live", "shot.png"},
+		{"--block=block:live", "shot.png"},
+		{"right", "--block", "block:live", "shot.png"},
+	} {
+		if got, out, err := run("block:gone", args...); err != nil || got != beside {
+			t.Errorf("%v: got %q, %v\n%s", args, got, err, out)
+		}
+	}
+	// A closed inherited pane and none named: nothing is split, and the
+	// message says how to name the pane.
+	got, out, err := run("block:gone", "right", "shot.png")
+	if err == nil || got != "" {
+		t.Errorf("closed pane: split %q, %v", got, err)
+	}
+	for _, want := range []string{"block:gone", "--block", "rex block ls -A --short=false"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("closed pane: message lacks %q:\n%s", want, out)
+		}
+	}
+	// A named pane Rex does not have is refused, even with a live REX_BLOCK.
+	got, out, err = run("block:live", "--block", "block:nope", "shot.png")
+	if err == nil || got != "" || !strings.Contains(out, "block:nope") {
+		t.Errorf("unknown pane: split %q, %v\n%s", got, err, out)
+	}
+	if got, out, err := run("", "--block"); err == nil || got != "" || !strings.Contains(out, "--block") {
+		t.Errorf("--block alone: split %q, %v\n%s", got, err, out)
+	}
+	// Outside a Rex pane (no REX_BLOCK), Rex's own default: its focused pane,
+	// or its error when that is ambiguous.
+	if got, out, err := run("", "shot.png"); err != nil || got != "split --split=right --focus=false -c "+wd+" -- /custom/gloss shot.png" {
+		t.Errorf("no pane: got %q, %v\n%s", got, err, out)
+	}
+}

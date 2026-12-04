@@ -500,15 +500,31 @@ once; gloss is in the new pane. Do not choose a session by its label, and do
 not give the new pane focus: focus raises that session's window.
 
 ```sh
+grex right screenshot.png
 git diff | grex below
 rex split -s SESSION -b BLOCK --split=below --focus=false -c "$PWD" -- gloss FILE
 ```
 
 `grex` does the same. A pipe and no file is the document, kept so a reload
 still has it, at most 128 MiB. The split is beside the pane `rex whoami`
-names. From a pipe, or any shell that is not a terminal, focus stays where it
-is. A person who types `grex` at a prompt gets the new pane focused. Outside
-Rex, use `--serve`.
+names, the one in `REX_BLOCK`. From a pipe, or any shell that is not a
+terminal, focus stays where it is. A person who types `grex` at a prompt gets
+the new pane focused. Outside Rex, use `--serve`.
+
+Your shell can inherit a `REX_BLOCK` whose pane has since closed. Then
+`whoami` names no pane, and `grex` exits 1 and opens nothing. Do not open the
+file in a session picked by its label: the human will not see it there. Name
+the pane this conversation runs in, by its full ID:
+
+```sh
+rex block ls -A --short=false                       # sessions, windows, full block IDs
+grex --block block:01a2… right screenshot.png       # beside that pane; exit 1 if Rex lacks it
+```
+
+Take the ID from the human, or from the `REX_BLOCK` of the process that runs
+this conversation, and check that `rex block ls` lists it. A pane's working
+folder is only a clue: two conversations can share a checkout. When you
+cannot tell, ask the human which pane.
 
 ### Show it in the viewer the human already has open: `--remote`
 

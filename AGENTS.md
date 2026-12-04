@@ -80,9 +80,13 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   --socket`, follows `terminal.pwd_changed`/`terminal.title_changed` with
   `gloss --remote`, reopens the split when the viewer is gone, stops on
   `block_closed`), and `grex` (`skills/rex/grex`, 0755, also installed into
-  `~/.local/bin/grex` on default installs: `grex [right|left|above|below]
-  [GLOSS_ARGS...]` wrapping `rex split`, beside the pane `rex whoami` names;
-  a pipe and no file is the document, and a non-terminal does not take focus)
+  `~/.local/bin/grex` on default installs: `grex [--block BLOCK]
+  [right|left|above|below] [GLOSS_ARGS...]` wrapping `rex split`, beside the
+  pane `rex whoami` names for `REX_BLOCK` or `--block`; when Rex no longer has
+  that pane (an agent's shell can inherit a closed pane's `REX_BLOCK`) it
+  exits 1 and splits nothing, never Rex's focused pane; with no `REX_BLOCK`,
+  Rex's own default; a pipe and no file is the document, and a non-terminal
+  does not take focus)
   into `$REX_CONFIG`'s folder,
   `$XDG_CONFIG_HOME/rex` or `~/.config/rex`. Both Lua files derive the same
   socket name from the session and label; a test checks the Lua names only real

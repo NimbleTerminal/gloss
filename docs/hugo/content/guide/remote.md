@@ -113,6 +113,16 @@ still has it, and it has to fit gloss's 128 MiB input cap. From a prompt the
 new pane takes focus. From a pipe, or any shell that is not a terminal, focus
 stays where it is.
 
+`--block BLOCK` opens it beside another pane, named by its full ID from
+`rex block ls -A --short=false`. A shell can outlive its pane's ID: a program
+started in one pane may run its commands with that pane's `REX_BLOCK` after
+the pane has closed. Then `grex` opens nothing, rather than a split in some
+other window, and says how to name the pane.
+
+```sh
+grex --block block:01a2… right screenshot.png
+```
+
 `gloss.lua` defines three actions and binds one key:
 
 - `grex` (**gloss: open in a split** in the command palette, or

@@ -1,47 +1,70 @@
 #!/bin/sh
 # grex: open gloss in a Rex split, written by `gloss skill install rex`.
 #
-# Usage: grex [right | left | above | below] [GLOSS_ARGS...]
+# Usage: grex [--block BLOCK] [right | left | above | below] [GLOSS_ARGS...]
 #
 # A pipe, and no file named, is the document: git diff | grex below.
-# The split sits beside the pane that ran grex. From a pipe, or any shell
-# that is not a terminal, the new pane does not take focus.
+# The split sits beside the pane that ran grex (REX_BLOCK), or the one
+# --block names. When that pane is closed, grex splits nothing and says how
+# to name one. From a pipe, or any shell that is not a terminal, the new pane
+# does not take focus.
 
 case "${1:-}" in
   -h|--help)
     cat <<'EOF'
-Usage: grex [right | left | above | below] [GLOSS_ARGS...]
+Usage: grex [--block BLOCK] [right | left | above | below] [GLOSS_ARGS...]
 
-Open gloss in a Rex split (right by default) and pass the remaining
-arguments to gloss. With no file named, a pipe is the document:
+Open gloss in a Rex split (right by default) beside the pane that ran grex,
+and pass the remaining arguments to gloss. With no file named, a pipe is the
+document:
 
   git diff | grex below
+
+  -b, --block BLOCK  open beside BLOCK, a full ID from
+                     rex block ls -A --short=false, not this shell's pane
 EOF
     exit 0
     ;;
 esac
 
+# grex's own words come first, in either order: --block and a direction.
 dir="right"
-case "${1:-}" in
-  right|left|above|below)
-    if [ "$#" -gt 1 ] || [ ! -e "$1" ]; then
-      dir="$1"
+dir_set=""
+named=""
+while [ "$#" -gt 0 ]; do
+  case $1 in
+    -b|--block)
+      if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+        echo "grex: $1 needs a block ID from rex block ls -A --short=false" >&2
+        exit 2
+      fi
+      named=$2
+      shift 2
+      ;;
+    --block=*)
+      named=${1#--block=}
+      if [ -z "$named" ]; then
+        echo "grex: --block needs a block ID from rex block ls -A --short=false" >&2
+        exit 2
+      fi
       shift
-    fi
-    ;;
-  up)
-    if [ "$#" -gt 1 ] || [ ! -e "$1" ]; then
-      dir="above"
+      ;;
+    right|left|above|below|up|down)
+      # A lone word that is a file on disk is the file.
+      if [ -n "$dir_set" ] || { [ "$#" -eq 1 ] && [ -e "$1" ]; }; then
+        break
+      fi
+      case $1 in
+        up) dir="above" ;;
+        down) dir="below" ;;
+        *) dir="$1" ;;
+      esac
+      dir_set=1
       shift
-    fi
-    ;;
-  down)
-    if [ "$#" -gt 1 ] || [ ! -e "$1" ]; then
-      dir="below"
-      shift
-    fi
-    ;;
-esac
+      ;;
+    *) break ;;
+  esac
+done
 
 rex_bin="${REX:-}"
 if [ -z "$rex_bin" ]; then
@@ -73,13 +96,39 @@ if [ -z "$gloss_bin" ]; then
   : "${gloss_bin:=${gloss_old:-gloss}}"
 fi
 
-# The pane that ran grex, not whichever pane happens to be focused, and not a
-# session chosen by its label. whoami must not read the pipe.
+# The pane that ran grex (REX_BLOCK), or the one named, not whichever pane
+# happens to be focused, and not a session chosen by its label. whoami says
+# where a pane Rex still has is, and nothing for a closed one: an agent's
+# command shell can inherit a REX_BLOCK that outlived its pane. whoami must
+# not read the pipe.
+target=${named:-${REX_BLOCK:-}}
 session=""
 block=""
-loc=$("$rex_bin" whoami --json </dev/null 2>/dev/null) || loc=""
+if [ -n "$named" ]; then
+  loc=$(REX_BLOCK=$named "$rex_bin" whoami --json </dev/null 2>/dev/null) || loc=""
+else
+  loc=$("$rex_bin" whoami --json </dev/null 2>/dev/null) || loc=""
+fi
 session=$(printf '%s\n' "$loc" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 block=$(printf '%s\n' "$loc" | sed -n 's/.*"block_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+
+# A pane was meant, and Rex does not have it: split nothing rather than guess.
+if [ -n "$target" ] && { [ -z "$session" ] || [ -z "$block" ]; }; then
+  if [ -n "$named" ]; then
+    echo "grex: Rex has no pane $named, so nothing was opened." >&2
+  else
+    echo "grex: this shell's REX_BLOCK, $target, is a pane Rex no longer has, so nothing was opened." >&2
+  fi
+  cat >&2 <<'EOF'
+Name the pane to open beside, a full ID from rex block ls -A --short=false:
+
+  grex --block BLOCK right FILE
+
+An agent's pane is the one its conversation runs in. A pane's working folder
+is only a clue: two panes can share a checkout.
+EOF
+  exit 1
+fi
 
 # A pipe and no file is the document. It is kept: the split returns at once,
 # and a reload still needs the path. The cap is gloss's own input cap.

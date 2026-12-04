@@ -244,8 +244,9 @@ func TestSkillMatchesTheFlags(t *testing.T) {
 			t.Errorf("the skill's %s is not a flag", flag)
 		}
 	}
-	// The one Rex split command the skill shows names Rex's own options.
-	rexFlag := map[string]bool{"--split": true, "--focus": true}
+	// The Rex commands the skill shows name Rex's own options (rex split,
+	// rex block ls), and grex its --block.
+	rexFlag := map[string]bool{"--split": true, "--focus": true, "--short": true, "--block": true}
 	for _, flag := range regexp.MustCompile(`--[a-z][a-z-]+`).FindAll(skill, -1) {
 		if rexFlag[string(flag)] {
 			continue

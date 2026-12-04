@@ -23,9 +23,12 @@
   name a line (`--json` for the file each is showing).
 - The agent skill tells a turn-based caller to show a detached page's address
   and stop, look later with `--status`, and `--resume` only once it has settled.
-- `grex` opens beside the pane that ran it. A pipe with no file is the
-  document (`git diff | grex below`). From a pipe, or a shell that is not a
-  terminal, the new pane does not take focus.
+- `grex` opens beside the pane that ran it, or the one `--block` names. When
+  that pane has closed (an agent's shell can keep a closed pane's
+  `REX_BLOCK`), it opens nothing and says how to name one, rather than
+  splitting some other window. A pipe with no file is the document
+  (`git diff | grex below`). From a pipe, or a shell that is not a terminal,
+  the new pane does not take focus.
 - Local `file://` links (including `#L123` and `#L123-L145` line fragments) open
   inside gloss in the terminal viewer; `Esc` returns to the document.
 - Fixed: videos and PMTiles archives over 128 MiB open again; `gloss view
