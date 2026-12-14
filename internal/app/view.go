@@ -93,6 +93,9 @@ func (m *Model) body(w, h int) (string, tea.MouseMode) {
 			mouse = tea.MouseModeCellMotion
 		}
 	case m.loading && m.hasPictureFront():
+		if v, ok := m.viewer().(interface{ loadingMouse() tea.MouseMode }); ok {
+			mouse = v.loadingMouse()
+		}
 		body, plain = m.pictureView(), false
 		exact = !m.quitting && m.pictureExact(w, h)
 	case m.loading:

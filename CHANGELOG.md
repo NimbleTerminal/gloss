@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open uncompressed 16-bit grayscale DICOM slices and press `v` to rotate a stack by dragging, project its brightest pixels or step through the slices.
 - **Open link with…** in a link's `a` menu (a Markdown link, an address in
   text or a table cell, a QR code) chooses the app a web link opens in. `d`
   saves it for every link, and clicks and **Open** then use it; System

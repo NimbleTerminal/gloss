@@ -298,6 +298,11 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   `ntpicture/animation`; preflight counts a WebP's canvas plus the complete
   retained compressed container. Delays under 20 ms use 100 ms. Previews and headless PNG exports stay on the first composited frame. Frames are not
   pages; file navigation is unchanged except Space while an animation is open.
+- **DICOM**: `nimbleterminal.dev/ntdicom` owns decoding, geometry and
+  projection. The loader calls `Decode`. Native `v` passes only open local
+  .dcm paths to `Open`. `internal/app/dicom.go` routes keys and drags to
+  `ntdicom/widget` and presents frames through the pager's still picture.
+  Never scan siblings or expose patient tags. Outside strict mode.
 - **SVG**: rasterized by ntsvg’s pure-Go renderer (oksvg feature set), up to
   a 2400-pixel edge.
 - **Mermaid** (`.mmd`, `.mermaid`, by name only): one diagram, drawn as the

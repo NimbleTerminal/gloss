@@ -8,6 +8,28 @@ bookToC: false
 
 - PNG, JPEG, WebP, BMP, TIFF: first frame/page, up to 32 megapixels.
   AVIF isn't supported.
+- DICOM (`.dcm`) supports one uncompressed MONOCHROME2 frame per file,
+  signed or unsigned 16-bit allocation, explicit VR little endian, Part 10
+  header, up to 32 MP. The first window or the observed intensity range
+  gives an 8-bit display image. Headless exports save one slice per input.
+  Strict mode does not support DICOM.
+
+  Open `gloss scans/*.dcm` locally. Wheel up or down over the picture to open
+  the previous or next file, just like `[` and `]`. Press `v` to group the open DICOM files
+  by study, series, frame of reference, orientation, size and pixel spacing.
+  The viewer keeps stacks of at least two parallel, evenly spaced slices
+  with position data, largest first. It reads up to 1,024 files and 128 MiB
+  total. An unsupported file stops the load. Missing or inconsistent geometry
+  excludes a slice or stack. No neighboring files are opened automatically.
+
+  In 3D and MIP views, drag with the left mouse button or use the arrow keys
+  to rotate the volume. Use `,` and `.` to switch stacks, `<` and `>` to
+  change the intensity threshold, and `0` to reset the camera and threshold.
+  `v` cycles through opacity rendering, maximum intensity projection (MIP)
+  and individual slices. `j` and `k` step through slices in physical order.
+  The 320 × 320 projections interpolate between windowed slices. Use them
+  for exploration only. They can hide detail. Scans and exports may contain
+  identifying information.
 - GIF and animated WebP: automatic playback with transparency, partial frames,
   disposal, and the file's loop count. **Space** pauses/resumes (or restarts after the last loop);
   `<`/`>` select 0.25×, 0.5×, 1×, 2×, or 4× speed; Backspace restores 1×.

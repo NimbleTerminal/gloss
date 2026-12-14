@@ -85,7 +85,7 @@ func TestLandingPageSpeaksTheLanguage(t *testing.T) {
 
 func TestLandingPageEnglishFormats(t *testing.T) {
 	want := []string{
-		"Images: PNG, JPEG, GIF, WebP, BMP, TIFF, HEIC, JPEG XL",
+		"Images: PNG, JPEG, GIF, WebP, BMP, TIFF, HEIC, JPEG XL, DICOM",
 		"Doc:    SVG, Mermaid, PDF, Word, Excel, Grist, Jupyter",
 		"Text:   Markdown, HTML, JSON, CSV, plain text and source",
 		"3D:     STL, 3MF, OBJ and PLY meshes",

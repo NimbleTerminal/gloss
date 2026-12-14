@@ -60,6 +60,8 @@ func (m *Model) viewer() viewer {
 		return textViewer{m}
 	case m.showingTypesetPage():
 		return pageViewer{m}
+	case m.kind == "dicom" && !m.isPreview && !m.opts.StrictMode && m.opts.FilesFS == nil:
+		return dicomViewer{pictureViewer{m}}
 	case len(m.files) > 0:
 		return pictureViewer{m}
 	}

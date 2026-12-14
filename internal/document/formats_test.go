@@ -40,7 +40,7 @@ func TestHEICBrandsArePicturesNotVideo(t *testing.T) {
 // The lists derived from the formats table say what the hand-written ones
 // said.
 func TestFormatListsAreWhatTheyWere(t *testing.T) {
-	want := strings.Fields(".md .markdown .mdown .mmd .mermaid .pdf .svg .stl .3mf .obj .ply .geojson .gpx .pmtiles .xlsx .xlsm .grist .docx .docm .csv .tsv .json .jsonl .ndjson .ipynb .html .htm .txt .text .log .heic .heif .hif .jxl .png .jpg .jpeg .gif .webp .bmp .tif .tiff .mp4 .m4v .mov .webm .mkv .ogv .avi .mpg .mpeg .wmv .flv")
+	want := strings.Fields(".md .markdown .mdown .mmd .mermaid .pdf .svg .stl .3mf .obj .dcm .ply .geojson .gpx .pmtiles .xlsx .xlsm .grist .docx .docm .csv .tsv .json .jsonl .ndjson .ipynb .html .htm .txt .text .log .heic .heif .hif .jxl .png .jpg .jpeg .gif .webp .bmp .tif .tiff .mp4 .m4v .mov .webm .mkv .ogv .avi .mpg .mpeg .wmv .flv")
 	got := slices.Clone(Extensions)
 	sort.Strings(want)
 	sort.Strings(got)
@@ -49,7 +49,7 @@ func TestFormatListsAreWhatTheyWere(t *testing.T) {
 	}
 
 	groups := []FormatGroup{
-		{"Images", []string{"PNG", "JPEG", "GIF", "WebP", "BMP", "TIFF", "HEIC", "JPEG XL"}},
+		{"Images", []string{"PNG", "JPEG", "GIF", "WebP", "BMP", "TIFF", "HEIC", "JPEG XL", "DICOM"}},
 		{"Doc", []string{"SVG", "Mermaid", "PDF", "Word", "Excel", "Grist", "Jupyter"}},
 		{"Text", []string{"Markdown", "HTML", "JSON", "CSV"}},
 		{"3D", []string{"STL", "3MF", "OBJ", "PLY"}},

@@ -22,6 +22,7 @@ import (
 
 	"github.com/gen2brain/h265/heic"
 	"github.com/gen2brain/jxl"
+	"nimbleterminal.dev/ntdicom"
 	"nimbleterminal.dev/ntpdf"
 	"nimbleterminal.dev/ntpdf/pdfdoc"
 	"nimbleterminal.dev/ntpicture/animation"
@@ -414,6 +415,15 @@ func (l *Loader) Load(q Request) (out Result) {
 		if !q.TextOnly {
 			out.Image, _, _, out.Err = renderMermaid(q.Context, string(data), q.MaxEdge, q.Theme.Dark)
 		}
+	case "dicom":
+		img, err := ntdicom.Decode(data)
+		out.Err = err
+		if err == nil {
+			out.Image = img
+			details = func() []Field {
+				return Section("Document", Field{"Format", "DICOM"}, Field{"Dimensions", fmt.Sprintf("%d × %d", img.Bounds().Dx(), img.Bounds().Dy())})
+			}
+		}
 	case "stl":
 		out.Mesh, out.Err = ParseSTLUp(data, upAxis(q.Up, "z"))
 		details = func() []Field { return meshFields(data, out.Mesh, q.Locale) }
@@ -802,6 +812,9 @@ func Detect(path string, data []byte, forced string) (string, error) {
 	}
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("%PDF-")) {
 		return "pdf", nil
+	}
+	if ntdicom.HasMagic(data) {
+		return "dicom", nil
 	}
 	if sniffVideo(data) {
 		return "video", nil

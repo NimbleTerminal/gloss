@@ -39,6 +39,7 @@ func (m *Model) showStill(img image.Image) tea.Cmd {
 		m.still.pic = ntpicture.New(ntpicture.Options{
 			Session:      m.terminal,
 			HostGeometry: true,
+			StableID:     m.kind == "dicom",
 			Render:       ntpicture.Config{KittyZ: -1, Background: background, KittyFormat: ntpicture.KittyFormatZlib},
 		})
 	}

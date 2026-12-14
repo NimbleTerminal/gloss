@@ -1904,3 +1904,12 @@ other = "找到 {{.Count}} 个二维码"
 
 [app.note.textCopied]
 other = "文本已复制"
+
+[app.scan.loading]
+other = "正在加载 DICOM 图像组…"
+
+[app.scan.start]
+other = "v 构建三维图像"
+
+[app.scan.keys]
+other = "拖动或用 ←↑↓→ 旋转 · ,/. 图像组 · v 3D/MIP/2D · j/k 切片 · </> 阈值"

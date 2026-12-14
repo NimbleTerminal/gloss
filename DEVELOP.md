@@ -524,6 +524,15 @@ To try a chooser change in gloss before it is released, add the clone to a
 `go.work` (`go work use ../ntfilepicker`); `task ci` sets `GOWORK=off`, so the
 pin in `go.mod` is what is checked.
 
+## DICOM volumes
+
+`nimbleterminal.dev/ntdicom` decodes slices, assembles physical stacks and
+renders projections. Its `widget` package owns orbit, slice navigation and
+frame scheduling. Gloss owns file selection, stale load rejection, overlays,
+terminal presentation and export. Keep patient files out of fixtures.
+For local development include the sibling ntdicom checkout in your ignored
+Go workspace with `go work use ../ntdicom`.
+
 ## Internationalization
 
 gloss's own words are in English, Spanish (`es`) and Simplified Chinese

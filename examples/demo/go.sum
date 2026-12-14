@@ -34,8 +34,8 @@ github.com/charmbracelet/harmonica v0.2.0 h1:8NxJWRWg/bzKqqEaaeFNipOu77YR5t8aSwG
 github.com/charmbracelet/harmonica v0.2.0/go.mod h1:KSri/1RMQOZLbw7AHqgcBycp8pgJnQMYYT8QZRqZ1Ao=
 github.com/charmbracelet/ultraviolet v0.0.0-20261023060817-a45b7c86333f h1:D2JpB65eehsnkEwEG401dMBSNYtTDgvKXZZSl7ZCxWI=
 github.com/charmbracelet/ultraviolet v0.0.0-20261023060817-a45b7c86333f/go.mod h1:aJDVk+WOVM1K04rdc/71PMPoUGfjxjhvXfP3Pjz1Zio=
-github.com/charmbracelet/x/ansi v0.11.9 h1:kIrqLBxtTVbLyyHO2Evoi93EjQo1mylWmpNEsfPxXAM=
-github.com/charmbracelet/x/ansi v0.11.9/go.mod h1:DG/hpOnaI2QJ/KMMqLL2h0KVhluuJLazf8973P+Vy5w=
+github.com/charmbracelet/x/ansi v0.12.0 h1:jnU2i7TOTBWrXQdkkQ8JUEDUkQDIR+ED2zRlh+XqcC0=
+github.com/charmbracelet/x/ansi v0.12.0/go.mod h1:DG/hpOnaI2QJ/KMMqLL2h0KVhluuJLazf8973P+Vy5w=
 github.com/charmbracelet/x/exp/golden v0.1.0 h1:qgUxGaHX4I8Fg077vD+54+qFmDWrgO19lTCQLblHWko=
 github.com/charmbracelet/x/exp/golden v0.1.0/go.mod h1:6fMpcW6iwN/kX+xJ52eqVWsDiBTe0UJD24JLoHFe+P0=
 github.com/charmbracelet/x/exp/slice v0.1.0 h1:m46dwuDf3M5SFYMRhxYkLC6z9WnENGVKbcbJlp13/og=
@@ -193,6 +193,8 @@ nimbleterminal.dev/ntconfine v0.2.0 h1:0dzxECIzGetgDSsJnWNdAC6B8JgZhX3kScDDeRLYG
 nimbleterminal.dev/ntconfine v0.2.0/go.mod h1:gm6zp6vX0vmhMeZSPZsvyh2vqlCU5/6r+9eHBhpRtfc=
 nimbleterminal.dev/ntconfine/pkg/confine v0.2.0 h1:uL4ze06dk/MK/WT2Mzt3k/9SDYBXLlD++bvdOdSYGpE=
 nimbleterminal.dev/ntconfine/pkg/confine v0.2.0/go.mod h1:SZhYAR6sFLohqY8Uu57x3M6rzuzsMd2E9D5agF3XR20=
+nimbleterminal.dev/ntdicom v0.0.0-20261214204008-3d2709cb35c4 h1:Zp36wDc9pXpKpa4PeNQyZkwi/6nsdTQ7CWFRYruNtQo=
+nimbleterminal.dev/ntdicom v0.0.0-20261214204008-3d2709cb35c4/go.mod h1:bNC73PvWW0W66YvSRQ3PRp4NhVF06fS17yY94NEKBk0=
 nimbleterminal.dev/ntfilepicker v0.2.1 h1:iBl3eE8ClODmRpo0QxYjzuloxRYzWgDUK8tRFuE8EnI=
 nimbleterminal.dev/ntfilepicker v0.2.1/go.mod h1:0hU9UIKfK+NbX23fssWJh+1CbKBVz+jgj0BK9EbE0Ac=
 nimbleterminal.dev/ntfonts v0.3.1 h1:edPKRRMG3mJDGEEiqYNXRSakYnx9cSr2KpVLpmzPi5o=

@@ -97,6 +97,8 @@ saved preferences. See [Markdown, fonts, and themes](https://nimbleterminal.gith
 gloss works without a terminal too: it prints a static view into command output,
 exports PNGs sized for vision models,
 extracts text and metadata, and can ask a person for files and a reply.
+Open local DICOM slices with `gloss scans/*.dcm` and press `v` to rotate a volume.
+
 For 3D inspection, export named views as a contact sheet or isolate parts of a
 3MF assembly.
 

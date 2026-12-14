@@ -254,6 +254,7 @@ type Model struct {
 	fontPicker               *fontPicker
 	err                      error
 	source                   image.Image
+	scan                     *scanView
 	animation                *animation
 	playback                 *playback.Controller
 	still                    *stillPicture
@@ -498,12 +499,20 @@ func (m *Model) show(i int) tea.Cmd { return m.showRestoring(i, nil) }
 // showRestoring is show, with restore run after the old file's state is
 // cleared and before the new one is asked for, to set what it starts from.
 func (m *Model) showRestoring(i int, restore func()) tea.Cmd {
+	// Keep wheel reporting and the displayed slice alive through consecutive
+	// DICOM loads. A failed or non-picture result retires it in loaded.
+	keepSlice := restore == nil && m.kind == "dicom" && m.still != nil && dicomPath(m.files[i])
 	m.clearSearch()
 	m.index, m.page, m.pages, m.kind, m.keepsWorker = i, 1, 1, "", false
 	m.source, m.zoom, m.panX, m.panY = nil, 0, 0, 0
 	m.savedCamera, m.savedMarkdown, m.savedLine, m.savedFocus, m.fields = nil, nil, 0, 0, nil
 	m.partsShown = nil // A choice of parts is for one file.
-	cleared := m.clearGraphics()
+	cleared := m.clearDocumentGraphics()
+	if keepSlice {
+		m.kind = "dicom"
+	} else {
+		cleared = tea.Batch(cleared, m.clearStill())
+	}
 	if restore != nil {
 		restore()
 	}
@@ -524,6 +533,12 @@ func (m *Model) clearWidget() tea.Cmd {
 }
 
 func (m *Model) clearGraphics() tea.Cmd {
+	return tea.Batch(m.clearDocumentGraphics(), m.clearStill())
+}
+
+// The still picture can outlive the document while a replacement loads.
+func (m *Model) clearDocumentGraphics() tea.Cmd {
+	m.scan = nil
 	m.stopTypeset()
 	if m.typeset != nil || m.zoom < 0 {
 		m.zoom = 0
@@ -550,7 +565,7 @@ func (m *Model) clearGraphics() tea.Cmd {
 		// A new file, a reload or a drop leaves no menu holding the mouse.
 		m.closeLayer()
 	}
-	return tea.Batch(stopped, m.clearStandalone(), m.clearStill(), m.clearFontPicker(), overlayCleanup, m.clearQR(), m.clearViewer(), m.clearMarkdown())
+	return tea.Batch(stopped, m.clearStandalone(), m.clearFontPicker(), overlayCleanup, m.clearQR(), m.clearViewer(), m.clearMarkdown())
 }
 
 func (m *Model) clearMarkdown() tea.Cmd {

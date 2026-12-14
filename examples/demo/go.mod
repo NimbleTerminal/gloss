@@ -3,7 +3,7 @@ module nimbleterminal.dev/gloss/examples/demo
 go 1.26.11
 
 require (
-	charm.land/bubbletea/v2 v2.1.1
+	charm.land/bubbletea/v2 v2.2.0
 	github.com/spf13/pflag v1.1.0
 	nimbleterminal.dev/booba v0.13.0
 	nimbleterminal.dev/gloss v0.0.0
@@ -23,7 +23,7 @@ require (
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect
 	github.com/charmbracelet/harmonica v0.2.0 // indirect
 	github.com/charmbracelet/ultraviolet v0.0.0-20261023060817-a45b7c86333f // indirect
-	github.com/charmbracelet/x/ansi v0.11.9 // indirect
+	github.com/charmbracelet/x/ansi v0.12.0 // indirect
 	github.com/charmbracelet/x/exp/slice v0.1.0 // indirect
 	github.com/charmbracelet/x/term v0.2.2 // indirect
 	github.com/charmbracelet/x/termios v0.1.1 // indirect
@@ -75,6 +75,7 @@ require (
 	nimbleterminal.dev/ntcanvas v0.1.4 // indirect
 	nimbleterminal.dev/ntconfine v0.2.0 // indirect
 	nimbleterminal.dev/ntconfine/pkg/confine v0.2.0 // indirect
+	nimbleterminal.dev/ntdicom v0.0.0-20261214204008-3d2709cb35c4 // indirect
 	nimbleterminal.dev/ntfilepicker v0.2.1 // indirect
 	nimbleterminal.dev/ntfonts v0.3.1 // indirect
 	nimbleterminal.dev/ntgpuimage v0.6.0 // indirect

@@ -1913,3 +1913,12 @@ other = "{{.Count}} códigos QR encontrados"
 
 [app.note.textCopied]
 other = "Texto copiado"
+
+[app.scan.loading]
+other = "Cargando series DICOM…"
+
+[app.scan.start]
+other = "v crear volúmenes 3D"
+
+[app.scan.keys]
+other = "Arrastrar o ←↑↓→ para girar · ,/. serie · v 3D/MIP/2D · j/k corte · </> umbral"

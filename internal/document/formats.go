@@ -89,6 +89,7 @@ var formats = []format{
 	}},
 	// JPEG XL is a bare codestream or that codestream boxed in an ISOBMFF container.
 	{kind: "jxl", globs: pictures, name: "JPEG XL", group: "Images", exts: []string{".jxl"}, types: types("image/jxl"), raster: true, sniff: prefixed("\xff\x0a", "\x00\x00\x00\x0cJXL \r\n\x87\n")},
+	{kind: "dicom", name: "DICOM", group: "Images", exts: []string{".dcm"}, types: types("application/dicom")},
 
 	{kind: "svg", name: "SVG", group: "Doc", exts: []string{".svg"}, globs: []string{"svg"}, types: types("image/svg+xml"), confined: true},
 	{kind: "mermaid", name: "Mermaid", group: "Doc", exts: []string{".mmd", ".mermaid"}, globs: []string{"mermaid"}, byName: true, hinted: true, confined: true},
