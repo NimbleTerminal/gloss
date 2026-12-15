@@ -44,7 +44,7 @@ func TestTypesetDirect(t *testing.T) {
 		t.Fatal(r.Err)
 	}
 	if _, pdf := l.session.(*pdfSession); r.Image == nil || r.Typeset.Source == nil || r.Kind != "markdown" || pdf {
-		t.Fatal("typeset should draw without PDFium")
+		t.Fatal("typeset should draw without the PDF renderer")
 	}
 	if r.Image.Bounds().Dx() != 800 || r.Pages < 2 {
 		t.Fatalf("bad slices: %v %d", r.Image.Bounds(), r.Pages)

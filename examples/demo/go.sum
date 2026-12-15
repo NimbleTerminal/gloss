@@ -194,8 +194,6 @@ nimbleterminal.dev/ntpicture v0.3.2-0.20261213232530-5f25c959b63e h1:IQ6TLykt0ii
 nimbleterminal.dev/ntpicture v0.3.2-0.20261213232530-5f25c959b63e/go.mod h1:maBQxAMLnPM6fP+vvjHqK4eSMJJTubpbx16C2hqdClI=
 nimbleterminal.dev/ntqrcode v0.5.0 h1:M1gbVnXhz7BVuUK3G5jjupppj/h/Ji3jPgBN8EPjkl0=
 nimbleterminal.dev/ntqrcode v0.5.0/go.mod h1:fHH+rbw/+Qe1YMOlZnTU2M/6usS2YY2eSmDoxjW8D1c=
-nimbleterminal.dev/ntshim v0.6.1 h1:GYAop8H4nvIE2TJY1uberJuVRtyiqu+GD3pXdZtIGpk=
-nimbleterminal.dev/ntshim v0.6.1/go.mod h1:YGqe4ToSJoMe1aa8yFsR9vvc5Qdycjok2/pUg79q3/Q=
 nimbleterminal.dev/ntsvg v0.7.0 h1:LpfZ7n+JtnR9RDZZ5XW4OdABfx/FDbke7OqiRGl9ntk=
 nimbleterminal.dev/ntsvg v0.7.0/go.mod h1:u5xojzkFTW6YS4mjCwPeLvFmajr3L8WpYiMBQ3YfUOw=
 nimbleterminal.dev/nttypeset v0.4.0 h1:VHe+Mj4zAHPqiz8WBjm2rykoDI0C/QYLqghAxA+aBak=

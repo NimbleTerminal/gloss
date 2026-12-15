@@ -144,8 +144,8 @@ separate browser-demo module:
   detector the worker, which is the test binary run again, is several times
   slower, so `race.go` lengthens the deadline in all race builds, including
   importing packages; tests of the deadline itself set their own. The worker protocol
-  accepts bounded bytes, never paths to read or shell commands. PDFium rendering
-  retains its existing backend after stream preflight. The worker reads a PDF
+  accepts bounded bytes, never paths to read or shell commands. Pages are drawn
+  by ntpdf's pure-Go renderer after stream preflight. The worker reads a PDF
   only through ntpdf's `pdfdoc.Open`, which follows declared lengths, resolves
   unambiguous integer length objects, and budgets every supported filter stage
   before the PDF reader sees the input; unsupported filters and indirect
@@ -216,8 +216,8 @@ decode; `typeset_render.go` connects the cached layout to `Loader`.
 spans for source/JSON; only Markdown is parsed as Markdown.
 Each format retains its original kind.
 `--markdown typeset` is a compatibility alias; `--typeset` and `t` select the shared view mode.
-The production graph no longer uses goldmark-pdf/gopdf; PDF inputs still use
-PDFium. The comparison of the two that chose the direct renderer was the
+The production graph no longer uses goldmark-pdf/gopdf; PDF inputs are drawn
+by ntpdf. The comparison of the two that chose the direct renderer was the
 `experiments/typeset` module, removed after the move to nttypeset; it is in
 the history before that removal.
 
@@ -812,14 +812,10 @@ a one-minute deadline, and a streamed byte limit; the app's **Open URL…**
 dialog uses the same `fetchDocument` (`web/remote.mjs`), whose failures are
 `FetchProblem`s by `kind`. A refused request is followed by one opaque `HEAD` request to the same address, whose answer the page cannot read, to tell a server that does not allow other sites (CORS) from one that cannot be reached. `--accept` (or `?accept=`
 in the public app) validates content using the Go document code before adding it.
-There is no public fetch proxy. Browser PDF rendering uses the ntpdf PDFium bridge,
-which loads PDFium from the `@embedpdf/pdfium` npm package. The generated shim
-points at a CDN, so `scripts/build-site.sh` instead downloads that exact version
-from the npm registry, checks it against a pinned SHA-512, serves it from
-`vendor/embedpdf-pdfium` on the site, and rewrites the shim to match (and fails
-if a CDN address is left). To move to another version, change the version and
-hash together in that script. Every page then runs only code from its own
-origin, which its Content-Security-Policy (a `<meta>` tag in each page) enforces;
+There is no public fetch proxy. Browser PDF pages are drawn by the same pure-Go
+ntpdf renderer, inside the WebAssembly app, with no PDFium or shim to load.
+`scripts/build-site.sh` fails if a page would load from a CDN. Every page runs
+only code from its own origin, which its Content-Security-Policy (a `<meta>` tag in each page) enforces;
 requests to other hosts are limited to document addresses a visitor asks to open. Other
 runtime assets are served alongside the site. Meshes are drawn with WebGPU where the browser
 has it, and by the software renderer where it does not.

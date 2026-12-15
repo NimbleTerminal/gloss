@@ -61,7 +61,7 @@
   camera is clipped a little sooner), and a fix for a crash on Vulkan.
   Dragging a mesh sideways now turns it with the pointer, not away from it.
 - PDF pages are drawn by ntpdf's pure-Go renderer, in the terminal and the web
-  app, instead of PDFium.
+  app, instead of PDFium; the web app no longer downloads PDFium.
 - Inline code on a typeset page sits on a tinted chip.
 - The Kitty and tmux overrides are now `NT_KITTY` and `NT_TMUX`, shared by the
   Nimble Terminal libraries; `NTPICTURE_KITTY` and `NTPICTURE_TMUX_PASSTHROUGH`

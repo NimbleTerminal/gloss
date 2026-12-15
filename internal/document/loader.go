@@ -675,7 +675,7 @@ func (s *pdfSession) render(q Request) Result {
 	}
 	page := max(1, min(q.Page, s.pages))
 	// The worker that has the document open answers for the page, its text
-	// too when that is wanted; PDFium is asked only for a picture.
+	// too when that is wanted; the renderer is asked only for a picture.
 	reply, err := s.reader.page(q.Context, page, q.TextOnly)
 	out := Result{Generation: q.Generation, Kind: "pdf", Page: page, Pages: s.pages, KeepsWorker: true}
 	if err != nil {
@@ -700,7 +700,7 @@ func (s *pdfSession) render(q Request) Result {
 			return out
 		}
 	}
-	// Leaving the document stops PDFium mid-page too. A stopped renderer
+	// Leaving the document stops the renderer mid-page too. A stopped renderer
 	// cannot draw again, so it is closed, and the next page opens another.
 	out.Image, out.Err = ntpdf.RenderPageContext(q.Context, s.pdf, page, max(36, min(reply.dpi(q.MaxEdge, q.DPI), 600)))
 	if errors.Is(out.Err, ntpdf.ErrRendererStopped) || (out.Err != nil && q.Context != nil && q.Context.Err() != nil) {

@@ -186,7 +186,7 @@ func renderSVGWithin(ctx context.Context, name string, data []byte, edge int) (i
 }
 
 // Only the worker holds a PDF parser. The viewer keeps the validated bytes,
-// the open worker and the last page's metadata; PDFium draws the pictures.
+// the open worker and the last page's metadata; ntpdf's renderer draws the pictures.
 // The worker is opened on the first question and again after one is
 // stopped; closing the document stops it.
 type safePDF struct {

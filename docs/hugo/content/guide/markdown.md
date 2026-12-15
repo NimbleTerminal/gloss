@@ -180,8 +180,8 @@ Rendered Markdown and HTML retain their own limits. Exporting the current
 viewport with `e` works for long text too.
 
 Typeset Markdown uses Goldmark, go-text shaping and rasterization, repo-embedded
-paired font subsets, and theme-selected Chroma syntax colors. No PDF is generated and PDFium is
-not involved. The existing picture component displays one viewport image using
+paired font subsets, and theme-selected Chroma syntax colors. No PDF is generated or
+rendered. The existing picture component displays one viewport image using
 Kitty graphics or colored half-blocks. No terminal text/image layering is needed.
 In Kitty mode, scrolling and page changes keep the previous image visible until
 the next image is ready, without briefly switching to half-blocks.

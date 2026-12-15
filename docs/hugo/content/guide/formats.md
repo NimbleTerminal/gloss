@@ -94,8 +94,8 @@ bookToC: false
   name only: the same text in a `.txt` file stays text. The source is limited
   to 64 KiB. `--text` gives the source; a diagram that does not parse is an
   error that names the line.
-- PDF: PDFium via embedded WebAssembly; no Poppler, MuPDF, CGO, or external
-  runtime installation. Pages render at 150 DPI by default (`--dpi 36..600`),
+- PDF: drawn by ntpdf's pure-Go renderer, the same in the terminal and the
+  browser; no PDFium, Poppler, MuPDF, CGO, or external runtime installation. Pages render at 150 DPI by default (`--dpi 36..600`),
   with a 32-megapixel raster budget and a 10,000-page limit. Password-protected
   PDFs aren't supported. Decoded streams are limited to 256 MiB per decoding
   stage and 1 GiB of total decoding work. Stream lengths, chained filters, and

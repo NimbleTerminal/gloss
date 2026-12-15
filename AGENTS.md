@@ -174,8 +174,8 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   the current executable on native hosts, Web Workers in the browser. SVG and
   Mermaid get one worker per request. A PDF's worker (`safePDF`) is sent the
   bytes and `pdfLimits()` once, keeps the `pdfdoc.Document` open, and answers
-  page requests (fields, size, text) until `closeSession` stops it; PDFium is
-  asked only for pictures, and `Request.Describe` (`--info`) skips it. Each
+  page requests (fields, size, text) until `closeSession` stops it; ntpdf's
+  renderer is asked only for pictures, and `Request.Describe` (`--info`) skips it. Each
   request has a 15-second deadline and follows the request's context
   (`runParser` takes it, as do `renderSVG` and `renderMermaid`, and the
   pictures of Markdown, HTML, notebooks and Word through
@@ -311,7 +311,8 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   flip via `diagrams()`), shown and exported as a still picture; `--max-edge`
   sizes it, else twice reading size. `--text` gives the source (`.mmd`); a
   diagram that does not parse is an error.
-- **PDF**: PDFium over embedded WebAssembly; pages at 150 DPI default
+- **PDF**: ntpdf's pure-Go renderer (`ntpdf/native`, natively and in the
+  browser; no PDFium, WebAssembly runtime or shim); pages at 150 DPI default
   (`--dpi 36..600`), 32 MP budget, 10,000-page limit, no password-protected
   files. `/` searches extractable text, jumping to matching pages with excerpts
   (no OCR or on-image highlighting). `--text` extracts a page's text layer
@@ -421,7 +422,7 @@ limits" page, `docs/hugo/content/guide/formats.md`):
   whole-view picture with entries takes the mouse (`pictureMouse`), and the
   wheel then acts as the up/down keys.
   `--typeset` uses nttypeset (go-text, Chroma) and ntfonts' embedded OFL font subsets,
-  without PDF/PDFium. It scrolls continuously, reflows at a bounded viewport
+  without PDF. It scrolls continuously, reflows at a bounded viewport
   width after a 30 ms debounce, cancels stale jobs and keeps the old image
   visible. Fonts/images/shaped text are cached; layout advances by block as
   needed. `/` opens source search. `e` exports the visible viewport; headless

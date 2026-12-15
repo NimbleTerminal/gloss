@@ -151,7 +151,7 @@ func TestPDFDescribeDoesNotDraw(t *testing.T) {
 	defer loader.Close()
 	r := loader.Load(Request{Path: path, Page: 1, Describe: true, Generation: 1})
 	if r.Err != nil || r.Image != nil || loader.session.(*pdfSession).pdf != nil || !hasField(r.Info, "Page size", "200 × 200 pt (2.78 × 2.78 in)") {
-		t.Fatalf("described: %v, image %v, PDFium %v, %v", r.Err, r.Image != nil, loader.session.(*pdfSession).pdf != nil, r.Info)
+		t.Fatalf("described: %v, image %v, renderer %v, %v", r.Err, r.Image != nil, loader.session.(*pdfSession).pdf != nil, r.Info)
 	}
 }
 
@@ -164,7 +164,7 @@ func TestParserHangHelper(t *testing.T) {
 	}
 }
 
-// A load whose context is done stops PDFium too; the stopped renderer is
+// A load whose context is done stops the PDF renderer too; the stopped renderer is
 // closed and the next page opens another.
 func TestPDFRenderStopsWithTheContext(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "one.pdf")
@@ -178,7 +178,7 @@ func TestPDFRenderStopsWithTheContext(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	// The page's details are kept, so the cancelled context reaches PDFium.
+	// The page's details are kept, so the cancelled context reaches the renderer.
 	if r := loader.Load(Request{Path: path, Page: 1, DPI: 72, Generation: 2, Context: ctx}); !errors.Is(r.Err, context.Canceled) {
 		t.Fatalf("cancelled draw: %v", r.Err)
 	}

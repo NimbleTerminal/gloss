@@ -85,7 +85,6 @@ require (
 	nimbleterminal.dev/ntpdf v0.8.0 // indirect
 	nimbleterminal.dev/ntpicture v0.3.2-0.20261213232530-5f25c959b63e // indirect
 	nimbleterminal.dev/ntqrcode v0.5.0 // indirect
-	nimbleterminal.dev/ntshim v0.6.1 // indirect
 	nimbleterminal.dev/ntsvg v0.7.0 // indirect
 	nimbleterminal.dev/nttypeset v0.4.0 // indirect
 	nimbleterminal.dev/ntvideo v0.7.0 // indirect
@@ -95,7 +94,6 @@ replace nimbleterminal.dev/gloss => ../..
 
 tool (
 	nimbleterminal.dev/booba/cmd/booba-assets
-	nimbleterminal.dev/ntshim/cmd/ntshim-assets
 	nimbleterminal.dev/ntvideo/cmd/ntvideo-assets
 )
 
