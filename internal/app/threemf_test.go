@@ -183,7 +183,7 @@ func TestPartsChangesKeepTheChartDrawing(t *testing.T) {
 	drawing := func(step string) {
 		t.Helper()
 		camera := m.widget.Camera()
-		camera.Alpha += 5
+		camera.Elevation += 5
 		cmd := m.widget.SetCamera(camera)
 		if cmd == nil {
 			t.Fatalf("after %s, the chart no longer draws", step)
@@ -239,8 +239,8 @@ func TestMeshStartsFittedToTheFrame(t *testing.T) {
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	send(m, document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	d := nt3d.DefaultCamera()
-	want := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}.CameraFor(mesh, m.frameAspect())
-	if got := m.widget.Camera(); got.Distance != want.Distance || got.Alpha != d.Alpha {
+	want := document.View{Alpha: d.Elevation, Beta: d.Azimuth, Projection: d.Projection}.CameraFor(mesh, m.frameAspect())
+	if got := m.widget.Camera(); got.Distance != want.Distance || got.Elevation != d.Elevation {
 		t.Fatalf("start camera %+v, want fitted %+v", got, want)
 	}
 	// f goes back to that fitted start.
@@ -262,15 +262,15 @@ func TestFitFollowsTheFrameUntilTheCameraMoves(t *testing.T) {
 	send(m, document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	send(m, tea.WindowSizeMsg{Width: 160, Height: 30})
 	d := nt3d.DefaultCamera()
-	want := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}.CameraFor(mesh, m.frameAspect())
+	want := document.View{Alpha: d.Elevation, Beta: d.Azimuth, Projection: d.Projection}.CameraFor(mesh, m.frameAspect())
 	if got := m.widget.Camera(); got.Distance != want.Distance || m.home.Distance != want.Distance {
 		t.Fatalf("after the size came: camera %v home %v, want %v", got.Distance, m.home.Distance, want.Distance)
 	}
 	moved := m.widget.Camera()
-	moved.Alpha += 10
+	moved.Elevation += 10
 	send(m, m.widget.SetCamera(moved))
 	send(m, tea.WindowSizeMsg{Width: 60, Height: 40})
-	if got := m.widget.Camera(); got.Alpha != moved.Alpha || got.Distance != moved.Distance {
+	if got := m.widget.Camera(); got.Elevation != moved.Elevation || got.Distance != moved.Distance {
 		t.Fatalf("a resize moved the camera the user had placed: %+v", got)
 	}
 	if m.home.Distance == want.Distance {

@@ -19,21 +19,23 @@ a version published after the migration. Existing tags are unchanged.
 
 ## Build and run
 
-Requires Go **1.26.11+** and [Task](https://taskfile.dev/) for the development
+Requires Go **1.26.12+** and [Task](https://taskfile.dev/) for the development
 commands. Without Task, build with `go build -o gloss ./cmd/gloss`. Go's
 automatic toolchain selection can download that version. Dependencies are
 pinned in `go.mod`, including published releases of ntpicture, ntsvg, ntpdf,
 ntqrcode, nt3d, nttypeset, and ntfonts. No NT-library sibling checkout is required. The separate
 demo and typesetting experiment use the same release pins and reference this
 Gloss checkout. Bubble Tea's renderer, `github.com/charmbracelet/ultraviolet`, is
-taken from the `perf/consolidated` branch of `github.com/neomantra/ultraviolet`
-by a `replace` directive pinned to a commit, until that branch's renderer
+taken from the `perf/consolidated-rebased` branch of `github.com/neomantra/ultraviolet`
+by a `replace` directive pinned to a commit, the one nt3d pins, until that branch's renderer
 changes are upstream (a Kitty placeholder grid frame costs about 40% less;
 `BenchmarkTerminalFrame` in `internal/app` measures it). The SVG rasterizer
 `github.com/srwiley/rasterx` is replaced by `github.com/neomantra/rasterx`,
 which fills even-odd paths with holes as SVG asks; ntsvg and nttypeset are
-built against it, and since Go does not apply a dependency's `replace`, `go.mod` and
-`examples/demo/go.mod` both name it. A module with a
+built against it. `github.com/gogpu/wgpu` is replaced by nt3d's pin of
+`github.com/neomantra/wgpu`, whose Metal backend no longer leaks a command
+buffer each frame. Go does not apply a dependency's `replace`, so `go.mod` and
+`examples/demo/go.mod` both name all three. A module with a
 `replace` cannot be installed with `go install …@latest`, so install from a
 clone. Clone with `--recurse-submodules` (or run `git submodule update
 --init`) to get the documentation theme.
@@ -503,8 +505,8 @@ regenerate notices, and validate with workspaces disabled. NT libraries use
 published versions; keep sibling checkout overrides in the ignored workspaces.
 Booba is published as `nimbleterminal.dev/booba` from
 [`NimbleTerminal/booba`](https://github.com/NimbleTerminal/booba), including its
-`serve` package and `cmd/booba-assets` tool. Keep `quic-go` at v0.64.1 until
-Booba's `webtransport-go` supports the changed HTTPStream API in v0.65.0.
+`serve` package and `cmd/booba-assets` tool. `quic-go` and `webtransport-go`
+follow the versions Booba requires.
 
 The standalone library's `examples/qrcode` demonstrates two components and
 has native and WASM builds. Real terminal/font/tmux and phone-camera checks
@@ -802,8 +804,8 @@ task build-wasm-site               # static site in web/dist
 task web-check                     # browser helper tests; Node 18+
 ```
 
-`examples/demo` pins the same Bubble Tea WASM fork used by the NTCharts demos;
-this replacement does not affect the native CLI. Samples are compiled into the
+`examples/demo` builds on upstream Bubble Tea, which runs under `GOOS=js` since
+v2.3.0, and carries the same `replace` pins as `go.mod`. Samples are compiled into the
 app with `go:embed` and read through the same document loaders. User files are never uploaded to the public site. URL drops and app `?src=`
 links fetch directly in the browser with CORS, credentials omitted, no referrer,
 a one-minute deadline, and a streamed byte limit; the app's **Open URL…**

@@ -30,7 +30,7 @@ func TestViewFlags(t *testing.T) {
 	// The projection alone changes it for the camera there would have been.
 	opts, _, err = parse([]string{"--projection", "perspective", "model.stl"}, &bytes.Buffer{})
 	want := nt3d.DefaultCamera()
-	if err != nil || len(opts.Views) != 1 || opts.Views[0].Alpha != want.Alpha || opts.Views[0].Beta != want.Beta || opts.Views[0].Distance != want.Distance || opts.Views[0].Projection != nt3d.Perspective {
+	if err != nil || len(opts.Views) != 1 || opts.Views[0].Alpha != want.Elevation || opts.Views[0].Beta != want.Azimuth || opts.Views[0].Distance != want.Distance || opts.Views[0].Projection != nt3d.Perspective {
 		t.Fatalf("%+v %v", opts.Views, err)
 	}
 	if opts, _, err = parse([]string{"model.stl"}, &bytes.Buffer{}); err != nil || opts.Views != nil {

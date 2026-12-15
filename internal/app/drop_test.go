@@ -211,7 +211,7 @@ func TestDropLeavesTheCameraAlone(t *testing.T) {
 	m.kind = "stl"
 	m.widget = widget.New(nil, 80, 28, widget.WithRenderMode(nt3d.Software))
 	camera := m.widget.Camera()
-	camera.Beta += 30
+	camera.Azimuth += 30
 	m.widget.SetCamera(camera)
 	_, cmd := m.Update(tea.PasteMsg{Content: samples + "shapes.svg " + samples + "readme.md"})
 	if cmd == nil {

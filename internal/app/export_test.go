@@ -76,7 +76,7 @@ func TestExportFollowsTheCamera(t *testing.T) {
 	m.widget = widget.New(nil, 100, 28, widget.WithRenderMode(nt3d.Software))
 	for _, beta := range []float64{40, 130} {
 		camera := m.widget.Camera()
-		camera.Beta = beta
+		camera.Azimuth = beta
 		m.widget.SetCamera(camera)
 		_, cmd := m.Update(press("e"))
 		if cmd == nil {
@@ -215,13 +215,13 @@ func TestViewerStartsFromTheViewAskedFor(t *testing.T) {
 	m := viewing(t, Options{Files: []string{"part.stl"}, Settings: document.Settings{Render3D: "software", Views: views}}, "")
 	m.Update(document.Result{Generation: m.generation, Kind: "stl", Page: 1, Pages: 1, Mesh: mesh})
 	want := views[0].CameraFor(mesh, m.frameAspect())
-	if got := m.widget.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
+	if got := m.widget.Camera(); got.Elevation != 89 || got.Azimuth != -90 || got.Distance != want.Distance {
 		t.Fatalf("camera %+v, want the first view asked for, fitted: %+v", got, want)
 	}
 	// Reset returns there, not to nt3d's own view.
 	m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
 	m.Update(press("f"))
-	if got := m.widget.Camera(); got.Alpha != 89 || got.Beta != -90 || got.Distance != want.Distance {
+	if got := m.widget.Camera(); got.Elevation != 89 || got.Azimuth != -90 || got.Distance != want.Distance {
 		t.Fatalf("after reset: %+v", got)
 	}
 	plain := viewing(t, Options{Files: []string{"part.stl"}, Settings: document.Settings{Render3D: "software"}}, "")
@@ -229,8 +229,8 @@ func TestViewerStartsFromTheViewAskedFor(t *testing.T) {
 	// With no view asked for, the default angles, at a distance fitted to
 	// the mesh rather than nt3d's own.
 	d := nt3d.DefaultCamera()
-	fitted := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}.CameraFor(mesh, plain.frameAspect())
-	if got := plain.widget.Camera(); got.Alpha != d.Alpha || got.Distance != fitted.Distance || got.Distance == d.Distance {
+	fitted := document.View{Alpha: d.Elevation, Beta: d.Azimuth, Projection: d.Projection}.CameraFor(mesh, plain.frameAspect())
+	if got := plain.widget.Camera(); got.Elevation != d.Elevation || got.Distance != fitted.Distance || got.Distance == d.Distance {
 		t.Fatalf("with no view asked for: %+v, want %+v", got, fitted)
 	}
 }

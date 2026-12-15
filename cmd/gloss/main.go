@@ -341,7 +341,7 @@ func parse(args []string, out io.Writer) (options, bool, error) {
 	case f.Changed("projection"):
 		// The camera there would have been, otherwise projected.
 		at := nt3d.DefaultCamera()
-		opts.Views = []document.View{{Alpha: at.Alpha, Beta: at.Beta, Distance: at.Distance}}
+		opts.Views = []document.View{{Alpha: at.Elevation, Beta: at.Azimuth, Distance: at.Distance}}
 	}
 	if err != nil {
 		return opts, false, fmt.Errorf("--view/--camera: %w", err)

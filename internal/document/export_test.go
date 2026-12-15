@@ -174,9 +174,9 @@ func TestGPUDrawsTheMesh(t *testing.T) {
 	if img.At(2, 2) != img.At(253, 253) {
 		t.Fatal("the corners differ: something is drawn at the edge")
 	}
-	camera.Beta += 90
+	camera.Azimuth += 90
 	side := camera
-	side.Alpha = 0
+	side.Elevation = 0
 	both, ok := gpuSnapshot(mesh, 256, []shot{{camera, worldLight}, {side, worldLight}})
 	if !ok || len(both) != 2 {
 		t.Fatal("the GPU was lost")
@@ -325,7 +325,7 @@ func TestContactSheetIsDrawnOnTheGPUAtOnce(t *testing.T) {
 	if len(*asked) != 1 || len((*asked)[0]) != 6 {
 		t.Fatalf("the GPU was asked %d times: %v", len(*asked), *asked)
 	}
-	if (*asked)[0][4].camera.Alpha != 89 || (*asked)[0][0].camera.Beta != -90 {
+	if (*asked)[0][4].camera.Elevation != 89 || (*asked)[0][0].camera.Azimuth != -90 {
 		t.Fatalf("cameras %+v", (*asked)[0])
 	}
 }

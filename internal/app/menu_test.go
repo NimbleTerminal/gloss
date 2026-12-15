@@ -125,13 +125,13 @@ func TestPreviewMouseCoordinatesAndCapture(t *testing.T) {
 		m.Update(tea.MouseClickMsg{X: left + 20, Y: 10, Button: tea.MouseLeft})
 		m.Update(tea.MouseMotionMsg{X: left + 23, Y: 12, Button: tea.MouseLeft})
 		m.Update(tea.MouseReleaseMsg{X: 1, Y: 12, Button: tea.MouseLeft})
-		if m.preview.widget.Camera().Beta != before.Beta {
+		if m.preview.widget.Camera().Azimuth != before.Azimuth {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
 	after := m.preview.widget.Camera()
-	if after.Beta != before.Beta-6 || after.Alpha != before.Alpha+4 {
+	if after.Azimuth != before.Azimuth+6 || after.Elevation != before.Elevation+4 {
 		t.Fatalf("preview orbit failed: %+v -> %+v", before, after)
 	}
 	m.Update(tea.MouseMotionMsg{X: left + 30, Y: 12, Button: tea.MouseLeft})

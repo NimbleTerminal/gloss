@@ -129,8 +129,8 @@ func (v meshViewer) update(msg tea.Msg) tea.Cmd {
 	// viewer, drag the object instead. Preserve picking, pan, and keys.
 	if motion, ok := msg.(tea.MouseMotionMsg); ok && motion.Mod&tea.ModShift == 0 {
 		after := m.widget.Camera()
-		if after.Beta != before.Beta {
-			after.Beta = 2*before.Beta - after.Beta
+		if after.Azimuth != before.Azimuth {
+			after.Azimuth = 2*before.Azimuth - after.Azimuth
 			return tea.Batch(cmd, m.widget.SetCamera(after))
 		}
 	}

@@ -1040,7 +1040,7 @@ func (m *Model) showMesh(v document.Result, cleanup tea.Cmd) tea.Cmd {
 	// view asked for, or the default angles at a distance that shows
 	// the whole of it, as an export would.
 	d := nt3d.DefaultCamera()
-	home := document.View{Alpha: d.Alpha, Beta: d.Beta, Projection: d.Projection}
+	home := document.View{Alpha: d.Elevation, Beta: d.Azimuth, Projection: d.Projection}
 	m.homeView = &home
 	switch {
 	case len(m.settings.Views) > 0:

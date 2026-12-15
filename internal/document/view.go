@@ -119,7 +119,7 @@ func (v View) CameraFor(mesh *Mesh, aspect float64) nt3d.Camera {
 		aspect = 1
 	}
 	camera := nt3d.DefaultCamera()
-	camera.Alpha, camera.Beta, camera.Projection, camera.AutoRotate = math.Max(-89, math.Min(89, v.Alpha)), v.Beta, v.Projection, false
+	camera.Elevation, camera.Azimuth, camera.Projection, camera.AutoRotate = math.Max(-89, math.Min(89, v.Alpha)), v.Beta, v.Projection, false
 	if v.Distance > 0 {
 		camera.Distance = v.Distance
 		return camera

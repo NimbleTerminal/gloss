@@ -5,7 +5,7 @@
 A visual pager for the terminal: like `less`, for images, SVGs, PDFs, STL, 3MF, OBJ and PLY
 meshes, Markdown, Mermaid diagrams, HTML, plain text, JSON, Jupyter notebooks, Word, Excel,
 Grist, and CSV files.
-Written in Go (module `nimbleterminal.dev/gloss`, Go 1.26.11+) on Bubble
+Written in Go (module `nimbleterminal.dev/gloss`, Go 1.26.12+) on Bubble
 Tea, ntsvg, ntpdf, ntpicture, and nt3d. The README is the
 short introduction; the user reference is the guide on the documentation site
 (`docs/hugo/content/guide`); DEVELOP.md is for working on gloss. Keep them and
@@ -217,12 +217,13 @@ Update source docs and regenerate the generated guide pages with `task docs`.
   Kitty rendering, direct half-block fallback, fit errors, and image cleanup.
 - Booba uses `nimbleterminal.dev/booba` (`NimbleTerminal/booba`), including
   `serve` and the demo's `cmd/booba-assets` tool. NT dependencies use published
-  pins; sibling overrides belong in ignored workspaces. Keep `quic-go` v0.64.1
-  until `webtransport-go` supports v0.65's changed HTTPStream API.
+  pins; sibling overrides belong in ignored workspaces. `quic-go` and
+  `webtransport-go` follow the versions Booba requires.
 - `web`: the browser demo site and the page `--serve` shows; has its own
   Node-tested helpers (`node --test web/*.test.mjs`).
 - `examples`: small original runnable fixtures; `examples/demo` is a separate
-  Go module pinning the Bubble Tea WASM fork used by the NTCharts demos.
+  Go module, the browser demo, on upstream Bubble Tea (`GOOS=js` since
+  v2.3.0) with gloss's own `replace` pins.
 - `docs/hugo`: the documentation site (Hugo, hugo-book theme as a submodule),
   published at `/docs/` beside the demo. The guide pages (`content/guide`) are
   written by hand, except *For LLMs* and *Development*, which are generated
@@ -859,12 +860,15 @@ Uses [Task](https://taskfile.dev/); without it, `go build -o gloss ./cmd/gloss`.
   the animated WebP (needs `gif2webp`), and the Grist ones (needs `python3`).
 
 Version is stamped via `-ldflags "-X main.version=$VERSION"`. Dependencies are
-pinned in `go.mod`; builds use `-mod=readonly`. Bubble Tea's renderer,
-`github.com/charmbracelet/ultraviolet`, is replaced by the `neomantra` fork's
-`perf/consolidated` branch, and `github.com/srwiley/rasterx` by
-`github.com/neomantra/rasterx` (ntsvg and nttypeset draw even-odd SVG holes
-with it; a dependency's `replace` is not inherited, so gloss and the demo module
-carry it themselves). See DEVELOP.md; either rules out `go install …@latest`.
+pinned in `go.mod`; builds use `-mod=readonly`. Three are replaced by forks,
+each the pin its NT library asks downstream to carry: Bubble Tea's renderer,
+`github.com/charmbracelet/ultraviolet`, by the `neomantra` fork's
+`perf/consolidated-rebased` branch (nt3d's pin); `github.com/srwiley/rasterx`
+by `github.com/neomantra/rasterx` (ntsvg and nttypeset draw even-odd SVG holes
+with it); and `github.com/gogpu/wgpu` by `github.com/neomantra/wgpu` (nt3d's
+pin: native Metal frames without per-frame leaks). A dependency's `replace` is
+not inherited, so gloss and the demo module carry all three themselves. See
+DEVELOP.md; they rule out `go install …@latest`.
 
 ## Conventions
 

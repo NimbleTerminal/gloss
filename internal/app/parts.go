@@ -133,7 +133,7 @@ func (m *Model) assembled(r partsResult) tea.Cmd {
 	}
 	// The part fills the picture, seen from where the camera was.
 	camera := m.widget.Camera()
-	fit := document.View{Alpha: camera.Alpha, Beta: camera.Beta, Projection: camera.Projection}.CameraFor(r.mesh, m.frameAspect())
+	fit := document.View{Alpha: camera.Elevation, Beta: camera.Azimuth, Projection: camera.Projection}.CameraFor(r.mesh, m.frameAspect())
 	return tea.Batch(shown, m.widget.SetCamera(fit))
 }
 

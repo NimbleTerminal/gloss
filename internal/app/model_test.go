@@ -28,24 +28,25 @@ func TestMouseOrbitDirection(t *testing.T) {
 		m.Update(tea.MouseClickMsg{X: 20, Y: 10, Button: tea.MouseLeft})
 		m.Update(tea.MouseMotionMsg{X: 23, Y: 12, Button: tea.MouseLeft})
 		m.Update(tea.MouseReleaseMsg{X: 23, Y: 12, Button: tea.MouseLeft})
-		if m.widget.Camera().Beta != before.Beta {
+		if m.widget.Camera().Azimuth != before.Azimuth {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
 	after := m.widget.Camera()
-	if after.Beta != before.Beta-6 || after.Alpha != before.Alpha+4 {
+	// The scene turns with the cursor: a drag right turns it right.
+	if after.Azimuth != before.Azimuth+6 || after.Elevation != before.Elevation+4 {
 		t.Fatalf("orbit: before=%+v after=%+v", before, after)
 	}
 	m.Update(tea.MouseClickMsg{X: 20, Y: 10, Button: tea.MouseLeft, Mod: tea.ModShift})
 	m.Update(tea.MouseMotionMsg{X: 23, Y: 10, Button: tea.MouseLeft, Mod: tea.ModShift})
 	m.Update(tea.MouseReleaseMsg{X: 23, Y: 10, Button: tea.MouseLeft, Mod: tea.ModShift})
 	pan := m.widget.Camera()
-	if pan.Beta != after.Beta || pan.Target == after.Target {
+	if pan.Azimuth != after.Azimuth || pan.Target == after.Target {
 		t.Fatal("shift-drag must pan without orbiting")
 	}
 	m.Update(tea.KeyPressMsg{Code: tea.KeyRight})
-	if m.widget.Camera().Beta != pan.Beta+5 {
+	if m.widget.Camera().Azimuth != pan.Azimuth+5 {
 		t.Fatal("keyboard orbit direction changed")
 	}
 }
