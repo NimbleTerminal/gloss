@@ -214,7 +214,10 @@ func trimAddress(address string) string {
 	for {
 		before := address
 		address = strings.TrimRight(address, ".,;:!?")
-		if i := strings.IndexAny(")]}", address[len(address)-1:]); len(address) > 0 && i >= 0 {
+		if address == "" {
+			return ""
+		}
+		if i := strings.IndexAny(")]}", address[len(address)-1:]); i >= 0 {
 			if strings.Count(address, "([{"[i:i+1]) < strings.Count(address, ")]}"[i:i+1]) {
 				address = address[:len(address)-1]
 			}
