@@ -98,20 +98,36 @@ tasks:
       - go build -mod=readonly -o /dev/null ./...
       - go vet -mod=readonly ./...
   fuzz:
-    desc: Fuzz the loaders, one target after another (FUZZTIME=60s; FUZZ=FuzzParseSTL for just one)
+    desc: Run every fuzz target in the module, one after another (FUZZTIME=60s; FUZZ="FuzzParseSTL FuzzText" for some)
     vars:
       FUZZTIME: '{{.FUZZTIME | default "60s"}}'
     cmds:
-      # Each target runs on its own, as go test -fuzz requires; a failure does
-      # not stop the others, and fails the task at the end.
+      # Each target runs on its own, in its own package, as go test -fuzz
+      # requires; a failure does not stop the others, and fails the task at
+      # the end. A name in FUZZ that matches no target is a failure too.
       - |
-        failed=0
-        targets="{{.FUZZ}}"
-        [ -n "$targets" ] || targets=$(grep -ho '^func Fuzz[A-Za-z0-9_]*' internal/document/fuzz_test.go | cut -d' ' -f2)
-        for t in $targets; do
-          go test ./internal/document -run '^$' -fuzz "^${t}\$" -fuzztime {{.FUZZTIME}} || failed=1
+        failed=0 ran=""
+        for file in $(grep -rl --include='*_test.go' '^func Fuzz' cmd internal | sort); do
+          for t in $(grep -o '^func Fuzz[A-Za-z0-9_]*' "$file" | cut -d' ' -f2); do
+            case " {{.FUZZ}} " in "  "|*" $t "*) ;; *) continue ;; esac
+            ran="$ran $t"
+            go test "./$(dirname "$file")" -run '^$' -fuzz "^${t}\$" -fuzztime {{.FUZZTIME}} || failed=1
+          done
+        done
+        for t in {{.FUZZ}}; do
+          case "$ran " in *" $t "*) ;; *) echo "fuzz: no target named $t" >&2; failed=1 ;; esac
         done
         exit $failed
+  bench:
+    desc: Run the benchmarks COUNT times each, for benchstat (BENCH=TerminalFrame for some; COUNT=6)
+    vars:
+      BENCH: '{{.BENCH | default "."}}'
+      COUNT: '{{.COUNT | default "6"}}'
+    cmds:
+      # Compare two runs with benchstat (golang.org/x/perf/cmd/benchstat):
+      # task bench > old.txt, make the change, task bench > new.txt, then
+      # benchstat old.txt new.txt.
+      - go test -mod=readonly -run '^$' -bench '{{.BENCH}}' -benchmem -count {{.COUNT}} ./...
   # The checkers are run at versions named here, not @latest, so the gate
   # changes only when this file does. They are not tool directives in go.mod:
   # their dependencies would join the product's module graph.
