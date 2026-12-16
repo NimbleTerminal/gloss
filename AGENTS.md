@@ -835,6 +835,10 @@ Uses [Task](https://taskfile.dev/); without it, `go build -o gloss ./cmd/gloss`.
   changes in sibling modules. A test (`internal/tools/taskcheck`) fails if a file the binary
   uses is missing from them, as when a package outside `internal/` is added.
 - `task test` — `go test ./...`; `task test-race`, `task vet`
+- `task fuzz` — every `func Fuzz` target in `cmd` and `internal`, one after
+  another (`FUZZTIME`, `FUZZ="FuzzA FuzzB"`); weekly in CI. A fuzz target
+  goes beside the code it fuzzes, for gloss's own code at a trust boundary.
+  `task bench` — every benchmark `COUNT` times, for `benchstat`.
 - `task ci` — the full gate: `fmt-check`, `go-tidy-check`, `go-verify`,
   `test-race`, `vet`, `cross-windows`, `staticcheck`, `vulncheck` (both at
   versions named in `Taskfile.yml`, not `@latest`), `build`,

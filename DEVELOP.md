@@ -28,8 +28,9 @@ demo and typesetting experiment use the same release pins and reference this
 Gloss checkout. Bubble Tea's renderer, `github.com/charmbracelet/ultraviolet`, is
 taken from the `perf/consolidated-rebased` branch of `github.com/neomantra/ultraviolet`
 by a `replace` directive pinned to a commit, the one nt3d pins, until that branch's renderer
-changes are upstream (a Kitty placeholder grid frame costs about 40% less;
-`BenchmarkTerminalFrame` in `internal/app` measures it). The SVG rasterizer
+changes are upstream (against upstream's `39a2990`, a Kitty placeholder frame
+costs about half as much, a text frame 10–25% less; `BenchmarkTerminalFrame`
+in `internal/app` measures it: run it with the `replace` and without). The SVG rasterizer
 `github.com/srwiley/rasterx` is replaced by `github.com/neomantra/rasterx`,
 which fills even-odd paths with holes as SVG asks; ntsvg and nttypeset are
 built against it. `github.com/gogpu/wgpu` is replaced by nt3d's pin of
@@ -58,7 +59,8 @@ The pager's `?` help heading shows the host build version (`dev` when unstamped)
 
 ```sh
 task test
-task fuzz                       # fuzz each loader, 60s apiece (FUZZTIME=5m, FUZZ=FuzzParseSTL)
+task fuzz                       # every fuzz target, 60s apiece (FUZZTIME=5m, FUZZ="FuzzParseSTL FuzzText")
+task bench > new.txt            # every benchmark six times, for benchstat (BENCH=Search, COUNT=10)
 task ci                         # formatting, modules, race tests, vet (also for Windows), build, notices, docs
 ```
 
@@ -69,7 +71,20 @@ fixtures; `task gen-assets` regenerates the PNG, HEIC, JPEG XL, PDF, the block-l
 STL, and, with `python3`, the Grist document, which is written by hand to
 Grist's layout rather than saved from Grist.
 
-GitHub Actions runs `task ci` on Linux and macOS for pushes and pull requests. Windows is only
+Fuzz targets sit beside the code they fuzz, in any package; `task fuzz` finds
+them by their `func Fuzz` line. They fuzz gloss's own code where untrusted
+input crosses into it (the loaders, a confined worker's answer, the names of
+dropped files and of an OBJ's side files, links in text, `termsafe.Text`), not
+the libraries' decoders, which fuzz their own. A crash leaves its input under
+that package's `testdata/fuzz` as a seed: keep it with the fix.
+
+Benchmarks are in `internal/app`: a terminal frame (`BenchmarkTerminalFrame`),
+a mesh and a picture on screen, a piped patch, and search over text and a
+sheet (`BenchmarkSearch`). Nothing runs them on a schedule; compare a change
+with `task bench` before and after, and `benchstat`.
+
+GitHub Actions runs `task ci` on Linux and macOS for pushes and pull requests,
+and every fuzz target for a minute each on Mondays. Windows is only
 cross-compiled and vetted (`task cross-windows`), not tested.
 
 ## Recording the showcase
