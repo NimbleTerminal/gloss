@@ -25,6 +25,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	booba "nimbleterminal.dev/booba/serve"
@@ -471,9 +472,8 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request) {
 			fail(http.StatusRequestEntityTooLarge, "too many multipart fields")
 			return
 		}
-		// Only the last element of the name is the page's to choose.
-		name := path.Base(strings.ReplaceAll(part.FileName(), `\`, "/"))
-		if part.FileName() == "" || name == "." || name == ".." || name == "/" || !usableName(name) {
+		name, ok := dropName(part.FileName())
+		if !ok {
 			continue
 		}
 		if len(paths) == maxDrops || (s.webPick != nil && len(s.webPick.files)+len(paths) >= maxWebPickFiles) {
@@ -641,11 +641,22 @@ func (s *Server) folder() (string, error) {
 	return s.dir, nil
 }
 
+// dropName is the name a dropped file is kept under: only the last element
+// of the name the page sent, whichever separator it used, and false when
+// that is no name a file can be kept under.
+func dropName(sent string) (string, bool) {
+	name := path.Base(strings.ReplaceAll(sent, `\`, "/"))
+	if sent == "" || name == "." || name == ".." || name == "/" || !usableName(name) {
+		return "", false
+	}
+	return name, true
+}
+
 // usableName says whether a dropped file's name is safe to keep it under, on
 // any system: no control characters, and on Windows none of the characters
 // that name a stream, a device, or a pattern, nor the device names themselves.
 func usableName(name string) bool {
-	if strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+	if strings.ContainsFunc(name, unicode.IsControl) {
 		return false
 	}
 	if runtime.GOOS != "windows" {
